@@ -1,0 +1,15 @@
+{
+  "name": "Ten Foot Drifts",
+  "short_name": "Ten Foot Drifts",
+  "description": "It snowed for ninety days, and you have the only working snowplough.",
+  "start_url": "../index.html",
+  "scope": "../",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#E6EEF9",
+  "theme_color": "#33496B",
+  "icons": [
+    { "src": "touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "app-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
