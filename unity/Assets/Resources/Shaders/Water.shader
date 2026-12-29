@@ -52,7 +52,7 @@ Shader "TenFoot/Water"
             }
             half4 frag(V i) : SV_Target
             {
-                float t = _TF_WetN.w; float3 v = _WorldSpaceCameraPos-i.ws; float dist = length(v); v /= dist; float2 p = i.ws.xz, suv = GetNormalizedScreenSpaceUV(i.cs); half fine = exp(-dist*.012), thaw = i.uv.z, edge = i.c.r; half foam = 0, body = 1, floe = 0, floeEdge = 0, shelf = 0; float2 g; half3 deep, shallow; half3 absorb = half3(1.1, .22, .16);
+                float t = _TF_WetN.w; float3 v = _WorldSpaceCameraPos-i.ws; float dist = length(v); v /= dist; float2 p = i.ws.xz, suv = GetNormalizedScreenSpaceUV(i.cs); half fine = exp(-dist*.012), thaw = i.uv.z, edge = i.c.r; half foam = 0, body = 1, floe = 0, floeEdge = 0, shelf = 0; float in1 = -1; float2 g; half3 deep, shallow; half3 absorb = half3(1.1, .22, .16);
                 half shade = SunShadow(i.ws); half3 amb = Ambient(half3(0, 1, 0)), sun = _TF_SunCol.rgb*shade*saturate(_TF_SunDir.y*1.5+.15), lit = sun*.45+amb;
                 if (_Kind < .5)
                 {   // the spring: small busy ripples, and rings where it bubbles up
@@ -67,7 +67,8 @@ Shader "TenFoot/Water"
                     float2 d0 = p+t*float2(.05, .035)*open, wp = d0+(SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, d0*.05).rg-.5)*1.4, cell = floor(wp/5.5), f = wp/5.5-cell; float m1 = 9, m2 = 9; float2 id = 0;
                     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float2 o = float2(x, y), h = W_Hash(cell+o+31), r = o+.5+(h-.5)*.8-f; float d = dot(r, r); if (d < m1) { m2 = m1; m1 = d; id = h; } else m2 = min(m2, d); }
                     float isle = -9; for (int k = 0; k < _TF_IsleN; k++) { float2 q = p-_TF_Isle[k].xy; isle = max(isle, _TF_Isle[k].z+(SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, q*.035+k*.37).a-.5)*3.2-length(q)); }
-                    float gap = sqrt(m2)-sqrt(m1), need = lerp(-.05, 1.35, open)*(.55+.9*id.x)-(id.y > .86 ? .62 : 0), in1 = max(isle > -1.2 ? -1 : gap-need*.62, isle*.18); floe = smoothstep(0, .02+dist*.0006, in1); floeEdge = floe*smoothstep(.16, .02, in1); shelf = (half)((1-floe)*smoothstep(-.26, -.01, in1)); body = lerp(saturate(open*4), 1, floe);
+                    float gap = sqrt(m2)-sqrt(m1), need = lerp(-.05, 1.35, open)*(.55+.9*id.x)-(id.y > .86 ? .62 : 0); in1 = max(isle > -1.2 ? -1 : min(gap-need*.62, (edge-.085)*7), isle*.18); // none aground in the shallows
+                    floe = smoothstep(0, .02+dist*.0006, in1); floeEdge = floe*smoothstep(.16, .02, in1); shelf = (half)((1-floe)*smoothstep(-.26, -.01, in1)); body = lerp(saturate(open*4), 1, floe);
                     foam = saturate(1-abs(in1)*22)*.25*(1-floe)*fine;
                 }
                 else if (_Kind < 2.5)
@@ -81,6 +82,8 @@ Shader "TenFoot/Water"
                 {   // a puddle: a dark film with the sky in it
                     float n = SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, p*.16).b-.5, r = i.uv.x+n*.55; body = smoothstep(.86, .70, r)*smoothstep(.35, .8, thaw)*(1-.6*smoothstep(.95, 1, thaw)*step(i.c.b, .35)); if (body < .01) discard; edge = saturate(1-r); g = Slope(p*1.4, t*.5, fine)*.07; deep = half3(.03, .035, .04); shallow = half3(.06, .06, .06);
                 }
+                // a floe is a slab, not a stain: where the line of sight comes in under its lid, you see its broken side
+                float2 px = ddx(p), py = ddy(p), dIn = float2(ddx(in1), ddy(in1)); float det = px.x*py.y-px.y*py.x; float2 up = abs(det) > 1e-9 ? float2(dIn.x*py.y-dIn.y*px.y, dIn.y*px.x-dIn.x*py.x)/det : 0; float lid = in1+clamp(dot(up, v.xz/max(v.y, .12))*.24, -.35, .35); half side = (half)(floe*(1-smoothstep(-.004, .012+dist*.0004, lid)));
                 half3 n = normalize(half3(g.x, 1, g.y)); if (_TF_On[2] < .5) n = half3(0, 1, 0); n = normalize(lerp(n, half3(0, 1, 0), floe));
                 half fr = .02+.98*pow(1-saturate(dot(n, v)), 5); float3 r = reflect(-v, n); r.y = abs(r.y)+.02; half3 sky = Sky(normalize(r)); half4 m = TF_Reflect(i.cs, i.ws, n, .12+.25*(1-fine)); half3 mir = lerp(sky, m.rgb, m.w); fr = min(1, fr+m.w*(_Kind > .5 && _Kind < 1.5 ? .17 : .07));
                 // what is under it
@@ -105,8 +108,10 @@ Shader "TenFoot/Water"
                 float3 hv = normalize(v+_TF_SunDir.xyz); float s = saturate(dot(hv, normalize(float3(n.x*1.3, n.y, n.z*1.3)))); c += _TF_SunCol.rgb*shade*(pow(s, 1400)*24+pow(s, 160)*.5)*(1-floe);
                 int ln = min(_TF_LampN, 12); for (int k = 0; k < ln; k++) { float3 l = _TF_Lamp[k].xyz-i.ws; float d2 = dot(l, l), rg = _TF_Lamp[k].w*2.2; if (d2 > rg*rg) continue; float ls = saturate(dot(normalize(l*rsqrt(d2)+v), n)); half at = saturate(1-d2/(rg*rg)); c += _TF_LampCol[k].rgb*(at*at*(pow(ls, 260)*2.2+pow(ls, 24)*.05)); }
                 if (floe > .001)
-                {   // snow-dusted ice with a bright broken rim and blue under it
-                    half grain = SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, p*.23).b; half3 ice = lerp(half3(.50, .68, .76), half3(.86, .92, .96), smoothstep(.35, .6, grain)); half3 il = ice*(sun*.8+amb*.95); il = lerp(il, mir, fr*.5+.04); il += half3(.02, .10, .13)*floeEdge+floeEdge*.25*lit; c = lerp(c, il, floe); a = max(a, floe);
+                {   // snow-dusted ice, drifted by the wind, with a bright broken rim, blue sides and blue under it
+                    half4 rip = SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, p*.23), rip2 = SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, p*.071+.3); half grain = rip.b; half3 fn = normalize(half3((rip.r-.5)*.55+(rip2.r-.5)*.75-up.x*floeEdge*1.6, 1, (rip.g-.5)*.55+(rip2.g-.5)*.75-up.y*floeEdge*1.6)); half fl = saturate(dot(fn, _TF_SunDir.xyz)*1.25+.08);
+                    half bare = smoothstep(.50, .30, grain*.5+rip2.b*.5); half3 ice = lerp(half3(.84, .90, .95), half3(.34, .56, .66), bare); half3 il = ice*(_TF_SunCol.rgb*shade*fl*.74+Ambient(fn)*.88); il = lerp(il, mir, bare*fr*.6+.03); il += floeEdge*.10*lit;
+                    half3 wallC = lerp(half3(.10, .34, .42), half3(.42, .72, .80), saturate(lid*3+.9+grain*.4))*(sun*.35+amb*.9); il = lerp(il, wallC, side); c = lerp(c, il, floe); a = max(a, floe);
                 }
                 foam = saturate(foam); c = lerp(c, half3(.86, .93, .95)*(sun*.75+amb), foam*.85); a = saturate(max(a, foam*body));
                 // the edge melts into the bank instead of cutting it

@@ -120,7 +120,11 @@ half3 LandColour(float3 ws, float3 info, float4 cs)
         int2 mid = clamp(int2(p), 0, 1023); float4 here = _TF_Surf.Load(int3(mid, 0)); road.w = (half)(here.z*16); road.z = here.w > .5 ? 1 : 0; float region = floor(here.y*255+.5);
         int kind = (int)clamp(best, 0, 7); bool ice = kind == 3; if (cliff < .5 && !ice || far > 0) kind = 6; half wet = saturate(.32+clim.b*.75+(half)saturate(rim*2.2)*.45*(1-cover)*smoothstep(.25, .0, (half)deep)+(kind == 1 ? .12 : 0)-(kind == 0 ? .15 : 0)+(kind == 1 || kind == 4 || kind == 5 ? thaw*.30 : 0)); // spring runs down the streets
         Face g; [branch] if (ice) g = IceFace(ws, ng, v, dx, dy, big, small, polish); else g = GroundKind(kind, ws, ng, dx, dy, big, small, clim, wet, road);
-        [branch] if (kind != 1 && kind != 6 && !ice) { half turf = (half)smoothstep(.50, .78, bw); g.albedo *= lerp(half3(.50, .46, .42), half3(1, 1, 1), turf); g.ao *= lerp(.75, 1, turf); } // two grounds meet in a line of dark soil, not in a cut
+        [branch] if (kind != 1 && kind != 6 && !ice) { half turf = (half)smoothstep(.50, .78, bw); g.albedo *= lerp(half3(.74, .71, .66), half3(1, 1, 1), turf); g.ao *= lerp(.88, 1, turf); } // two grounds meet in a line of dark soil, not in a cut
+        [branch] if (kind == 0 && TF_ON(1) > .5)
+        {   // a green is never one green: lush in the hollows, straw where the snow lay longest, darker where it is damp
+            half4 t3 = Noise4L(float2(p.x*.021+p.y*.012, p.y*.021-p.x*.012), max(0, log2(px*12))); half4 t4 = Noise4L(p*.071+3.1, max(0, log2(px*36))); half pat = t3.g*.6+t4.b*.4; g.albedo *= lerp(half3(.66, .80, .62), half3(1.22, 1.08, .86), smoothstep(.34, .66, pat)); g.albedo = lerp(g.albedo, g.albedo.g*half3(1.22, .98, .50), smoothstep(.56, .72, t4.g*.55+t3.a*.45)*.55);
+        }
         [branch] if (kind == 0 && dist < 120 && TF_ON(1) > .5)
         {   // grass in clumps, and in spring daisies, buttercups and clover where they feel like it
             half close = (half)saturate(1.5-dist/32), mid = (half)saturate(1.4-dist/90); half4 t2 = Noise4L(float2(p.x*.173+p.y*.091+small.r*.35, p.y*.173-p.x*.091+big.g*.6), max(0, log2(px*100))); half clump = t2.g*.65+small.b*.35; g.albedo *= lerp(half3(1, 1, 1), lerp(half3(.72, .78, .70), half3(1.20, 1.16, .98), smoothstep(.30, .70, clump)), mid)*lerp(1, .84+.32*tuft.g, close); g.n = normalize(g.n+half3(tuft.r-.5, 0, tuft.b-.5)*.30*close+half3(t2.r-.5, 0, t2.b-.5)*.22*mid);
