@@ -1,24 +1,56 @@
 # Tests
 
-What was run on 29 December 2026, on Linux (OpenGL, AMD graphics), with the development player. No real save was touched: the save tests ran in a temporary folder.
+What was run on 29 December 2026, on one Linux computer (AMD graphics, Chrome). What was not run is at the end.
 
 ## New game to credits, on its own
 
-The autopilot plays by the same rules as everybody else: same prices, same heat, same snow. Where it had help, the table says so.
+The autopilot plays by the same rules as everybody else: same prices, same heat, same snow. In the fast runs the truck slides along walls and does not get stuck. In the honest runs it is the real truck, and "helped" counts how often the test had to lift it out, which a player does with "Radio for a tow".
 
-| Run | Truck | Game time | Real time | Errors | Roads | Places | Thaws | Freed |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `-autofast 64 -autoquit 1` | simplified, slides along walls | 0:21:13 | 26 s | 0 | 166 of 173 | 102 of 111 | 4 | 0 |
-| `-auto 64 -autoquit 1` | the real one | 3:00:01 | 174 s | 0 | 166 of 173 | 102 of 111 | 4 | 12 |
+| Build | Truck | Game time | Errors | Roads | Places | Thaws | Helped |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Linux 1.0.1, release | fast | 0:21:08 | 0 | 166 of 173 | 102 of 111 | 4 | 0 |
+| Browser 1.0.1, release | fast | 0:20:55 | 0 | 166 of 173 | 102 of 111 | 4 | 0 |
+| Linux 1.0.1, development player | the real one | 2:15:24 | 0 | 166 of 173 | 102 of 111 | 4 | 8 |
+| Linux 1.0.1, development player, again | the real one | 2:19:41 | 0 | 167 of 173 | 102 of 111 | 4 | 3, and 2 tows |
 
-Both reached `AUTO DONE`, after the machine was given the form.
+- Seven roads and nine places are left over in every run. They are optional, and nothing here tested them.
+- One honest run of an earlier 1.0.1 never finished. Spoon Mere had thawed, and the autopilot tried to drive straight across the water to the avalanche. The truck does stop at the shore, as it should. The autopilot now goes round.
 
-- "Freed" is how often the autopilot was stuck and was put right by the test, which a player cannot do. In the honest run that was 12 times, and once more it gave up on Moira's car at 74 % and the test cleared the rest. So this run proves that the game can be finished without an error. It does not prove that a real truck never gets stuck.
-- The seven roads and nine places left over are optional. They were not tested here.
-- Both runs used current C# put into a slightly older player. The fast one is the final code; the honest one ran before two last changes to the light and snow in the machine room. At `-auto 16` the same honest run should take about eleven minutes; that is worked out, not timed.
-- Not run: the web build with `?auto=8`, Windows, macOS, Android.
+## The browser game, played with every kind of input
+
+Before the release, from a local server. 0 console errors in every one of them.
+
+| Input | Window | Pictures a second | Result |
+| --- | --- | --- | --- |
+| Keyboard | 1440 x 900 | 60 | Enter starts, W and S plough and back up |
+| Mouse | 1366 x 768 | 59 | drives; after a reload the money and the cleared snow were still there |
+| Gamepad (simulated) | 1280 x 720 | 59 | starts, drives, hints name the stick |
+| Touch (emulated), upright | 360 x 800 | 58 | thumb stick works, radio is clear of the truck |
+| Touch (emulated), on its side | 844 x 390 | 56 | thumb stick works; the stick can cover part of the job card |
+
+## Balance
+
+`docs/BALANCE.md` has the bot and the numbers. With the 1.0.1 rules: careful 2:39:38, sloppy 1:40:59, idle 3:11:01. All three reach the ending.
+
+## People who had never seen it
+
+- **A fresh player with only the live page** (an AI agent, not a person) understood the verb at once and wanted the next blade. It took 105 seconds to open the first road and thought others would give up before that. That road is now quicker, the arrow points at the strip that was missed, and roads in one street are numbered.
+- **Three hostile art reviews** (also AI agents): 6.5, then 6.8, then 7.0 out of 10. The worst faults of the last one were fixed afterwards: the blower that threw a glass pipe, sheets that cut holes in the powder, cut walls in steps. No fourth review was held, so there is no score for the released version.
+
+## The twelve techniques
+
+Each has a pair of pictures in `docs/graphics`, on and off, taken from the development player of this version. Every pair differs, by 1.8 to 10.7 percent of the picture.
+
+## Downloads
+
+- All four files and `SHA256SUMS.txt` were made by `tools/release.sh`, and every zip was tested after packing.
+- Linux: unpacked and played to the credits by the autopilot.
+- macOS: Apple silicon, signed ad hoc. Android: signed (v2), 64-bit, aligned for 16 KB pages.
+- Repository, downloads and website were searched for home folders, email addresses, keys and tokens: clean, apart from the authors named inside Unity's own libraries.
 
 ## Saves
+
+Run with the development player, on 1.0.0. The save code has not changed since.
 
 `16 of 16`. No exception in any of them.
 
@@ -59,3 +91,11 @@ Looked at as pictures from the development player, not as a film with sound.
 | Credits card | good; a money message can peep out behind its top edge |
 | One more day | the button is there; what follows was not looked at |
 
+## Not tested
+
+- Windows and macOS: the files were checked, but the game was never started there.
+- Android: signed, 64-bit and aligned for 16 KB pages, but never installed on a phone.
+- Touch was tested as emulation in Chrome, not on a real phone. No other browser was tried.
+- The gamepad was a simulated one.
+- No person has played it from start to finish. Three hours of play were only ever done by the autopilot and the balance bot.
+- The seven optional roads and nine optional places.

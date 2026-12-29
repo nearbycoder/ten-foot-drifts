@@ -17,22 +17,22 @@
   "downloads": {
     "windows": {
       "url": "https://github.com/nearbycoder/ten-foot-drifts/releases/latest/download/ten-foot-drifts-1.0.1-windows.zip",
-      "bytes": 127266807,
+      "bytes": 127260017,
       "size": "127 MB"
     },
     "mac": {
       "url": "https://github.com/nearbycoder/ten-foot-drifts/releases/latest/download/ten-foot-drifts-1.0.1-mac.zip",
-      "bytes": 118833053,
+      "bytes": 118828907,
       "size": "119 MB"
     },
     "linux": {
       "url": "https://github.com/nearbycoder/ten-foot-drifts/releases/latest/download/ten-foot-drifts-1.0.1-linux.zip",
-      "bytes": 131371099,
+      "bytes": 131378499,
       "size": "131 MB"
     },
     "android": {
       "url": "https://github.com/nearbycoder/ten-foot-drifts/releases/latest/download/ten-foot-drifts-1.0.1-android.apk",
-      "bytes": 102427288,
+      "bytes": 102428404,
       "size": "102 MB"
     }
   },
