@@ -20,3 +20,4 @@
 - **"Radio for a tow" is in the pause menu.** The hill is full of corners, and a tow costs nothing.
 - **Small incomes are told by the minute.** "£0.1 a second" sounds like nothing; "£6 a minute" is the same money.
 - **No link-time optimisation in the browser build.** It took longer than everything else together, and the game runs at 60 pictures a second without it.
+- **The web build reads every texture again for each half**, and logs the format each one got. Unity ignores the phone setting for textures it already has, and a log line is the only way to notice.

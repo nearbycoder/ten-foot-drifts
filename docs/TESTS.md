@@ -93,6 +93,21 @@ Looked at as pictures from the development player, not as a film with sound.
 | Credits card | good; a money message can peep out behind its top edge |
 | One more day | the button is there; what follows was not looked at |
 
+## The phone half of the web build
+
+Rebuilt after 1.0.1; the release files did not change. The phone half used to keep four of its six packed textures in the computers' format (DXT5), which a phone has to unpack to four bytes a pixel.
+
+| | Before | Now |
+| --- | --- | --- |
+| Textures in ASTC, phone half | 2 of 6 (the two arrays) | 6 of 6 |
+| Packed textures held while playing, phone half | 4.74 MB ASTC and 2.00 MB DXT5 | 5.63 MB ASTC |
+| Phone pack, compressed / unpacked | 45.49 / 58.84 MB | 44.82 / 58.13 MB |
+| Desktop pack, compressed / unpacked | 50.56 / 64.25 MB | 50.54 / 64.23 MB |
+
+- The desktop half has DXT5 back on all six, its unpacked contents match the old ones in a sampled comparison, and posed pictures differ by no more than the falling snow.
+- The graphics chip here cannot read ASTC. The phone half was looked at through the Radeon driver's own unpacking (`vk_require_astc=true`) and through SwiftShader, not on a phone.
+- With `vk_require_astc=true` distant walls and trees get pink specks. That is the driver: it spoils the 8 x 8 level of texture arrays. SwiftShader and Unity's own unpacking of the same file show none.
+
 ## Not tested
 
 - Windows and macOS: the files were checked, but the game was never started there.
