@@ -28,6 +28,8 @@ Before the release, from a local server. 0 console errors in every one of them.
 | Touch (emulated), upright | 360 x 800 | 58 | thumb stick works, radio is clear of the truck |
 | Touch (emulated), on its side | 844 x 390 | 56 | thumb stick works; the stick can cover part of the job card |
 
+After the release, on the live page: the autopilot reached the credits in 0:20:56 with 0 errors at 56 pictures a second. Mouse with a reload, the simulated gamepad and both phone sizes were played again: 59 to 60 pictures a second, 0 console errors. The website was opened at 360, 768, 1440 and 2560 pixels wide: 0 errors, and all 19 links work.
+
 ## Balance
 
 `docs/BALANCE.md` has the bot and the numbers. With the 1.0.1 rules: careful 2:39:38, sloppy 1:40:59, idle 3:11:01. All three reach the ending.
@@ -44,7 +46,7 @@ Each has a pair of pictures in `docs/graphics`, on and off, taken from the devel
 ## Downloads
 
 - All four files and `SHA256SUMS.txt` were made by `tools/release.sh`, and every zip was tested after packing.
-- Linux: unpacked and played to the credits by the autopilot.
+- After the release all four were downloaded again and matched their checksums. The downloaded Linux zip was unpacked and played to the credits by the autopilot, 0 errors.
 - macOS: Apple silicon, signed ad hoc. Android: signed (v2), 64-bit, aligned for 16 KB pages.
 - Repository, downloads and website were searched for home folders, email addresses, keys and tokens: clean, apart from the authors named inside Unity's own libraries.
 
