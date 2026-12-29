@@ -8,3 +8,9 @@
 - **Materials travel in the vertices** (colour, occlusion, pattern layer, gloss, metal, glow), so a whole village is a handful of draw calls with one shader.
 - **Hired drivers never fail and never block the road.** They are ghosts to your blade.
 - **No PhysX.** One truck, a height field and boxes: a small kinematic model is steadier in the browser and the same at any frame rate.
+- **The bar moves from the first metre.** A half-cleared road counts for half on the sign at the top, but the thaw still asks for every piece to be open.
+- **Orange light on blue snow is pink.** The beacon only glimmers by day, and headlights are for the dark.
+- **Wind ridges have a fixed direction**, a second one in patches. Ridges that followed today's wind would crawl over the fields.
+- **Models are packed by byte plane** (`tools/packmodels.py`, `ModelPack.cs`): the same models, half the download.
+- **Web sound is 96 kbit/s.** Unity always asks for 160; `tools/webbin/ffmpeg` answers for it.
+- **Release first, pictures after.** The early page went live at 11:43 without the website, because the site still had stand-in pictures and those must never pass for the game.

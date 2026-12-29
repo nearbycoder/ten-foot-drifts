@@ -89,9 +89,9 @@ Shader "TenFoot/Water"
                 else if (_Clear > .5)
                 {
                     float2 uv = suv+g*(.10*saturate(3/dist)); float raw = Depth01(uv); float3 b = Behind(uv, raw); if (dot(b-i.ws, v) > 0) { uv = suv; raw = Depth01(uv); b = Behind(uv, raw); }
-                    float through = min(length(b-i.ws), 14); half3 under = SampleSceneColor(uv); float depth = max(0, i.ws.y-b.y); if (_Kind > 1.5) through = min(through, .5);
-                    if (_Kind < .5) { half3 web = CausticRaw(float3(b.x, min(b.y, i.ws.y-.08), b.z), half3(0, 1, 0)); web /= 1+Luma(web)*.5; under = under*(1+web*2)+web*half3(.05, .16, .15)*exp(-depth*.5); foam = max(foam, smoothstep(.22, .02, depth+(.12*sin(t*1.3+p.x*2+p.y))*.4)*smoothstep(.40, .62, SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, p*.35+t*.01).b+.12)); }
-                    half3 keep = exp(-absorb*through*(_Kind < .5 ? .85 : 1.4)); c = under*keep+lerp(scatter, deep*lit*2, saturate(depth*.45))*(1-keep.g*.55-keep.r*.45);
+                    float through = min(length(b-i.ws), 14); half3 under = SampleSceneColor(uv), web = 0; float depth = max(0, i.ws.y-b.y); if (_Kind > 1.5) through = min(through, .5);
+                    if (_Kind < .5) { web = CausticRaw(float3(b.x, min(b.y, i.ws.y-.08), b.z), half3(0, 1, 0)); web /= 1+Luma(web)*.4; under = under*(1+web*2); web *= half3(.22, .46, .42)*exp(-depth*.35); foam = max(foam, smoothstep(.22, .02, depth+(.12*sin(t*1.3+p.x*2+p.y))*.4)*smoothstep(.40, .62, SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, p*.35+t*.01).b+.12)); }
+                    half3 keep = exp(-absorb*through*(_Kind < .5 ? .85 : 1.4)); c = under*keep+lerp(scatter, deep*lit*2, saturate(depth*.45))*(1-keep.g*.55-keep.r*.45)+web;   // the net of light stays readable through a metre or two of water
                     a = body; if (_Kind > 2.5) c = under*.55;
                 }
                 else
