@@ -206,6 +206,12 @@ namespace TenFoot
             for (int i = 0; i < 10; i++) { float s = (i - 4.5f) * w; V2 p = q + e * s + f * (b.Vee ? .2f - MathF.Abs(s) * .84f : .2f); float d = MathF.Min(Depth(p.X, p.Z), b.Bite), a = d * w; if (i == 0 || i == 9) a += d * d * (.5f / WallTan); if (i < 5) l += a; else r += a; }
         }
 
+        /// <summary>0 beside ground that has been cleared and should stay so .. 1 half a metre from it. Snow that lands there thins out along a smooth line, not along the squares of the map.</summary>
+        float Shy(int cx, int cy)
+        {
+            if (cx < 2 || cy < 2 || cx >= N - 2 || cy >= N - 2) return 1; int n = 0; for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { int x = cx + i, y = cy + j, k = (3 - Math.Abs(i)) * (3 - Math.Abs(j)); var d = D[(y >> 6) * CN + (x >> 6)]; if (d != null && d[(y & 63) << 6 | x & 63] <= BareMax && OwnerCell(x, y) > 0) n += k; }
+            float u = 1 - n * (1 / 38f); return u <= 0 ? 0 : u * u * (3 - 2 * u); // 81 is all of it
+        }
         bool Clean(V2 p) { int x = (int)(p.X * 4), y = (int)(p.Z * 4); return p.X >= 0 && p.Z >= 0 && x < N && y < N && OwnerCell(x, y) > 0 && Raw(x, y) <= BareMax; }
         /// <summary>Where the bank may go: right beside the blade, or past the lane that is already clean.</summary>
         void Measure(ref Track t, in Blade b, V2 q, float yaw, float skew, float half, float ds, float bend)
@@ -249,7 +255,7 @@ namespace TenFoot
                         ref Bank k2 = ref (right ? ref br : ref bl); float u = (e - k2.Start) / k2.Width;
                         if (u > 0 && u < 1 && !(old <= BareMax && OwnerCell(cx, cy) > 0))
                         {
-                            float sh = u < Crest ? u / Crest : (1 - u) / (1 - Crest); sh = sh * sh * (3 - 2 * sh); float h = k2.Peak * sh * (1 + lump[(cy & (NT - 1)) * NT + (cx & (NT - 1))] * .5f); float cap = MathF.Max(BankCap + .35f, nd + .9f), top = nd + h; top = Soft(top, cap); if (e < k2.Start + 1.5f && k2.Off <= .5f) top = Lower(top, wall, .3f); if (top > nd) { nd = top; cut = true; h *= 260; if (st < 128 || nd > .05f) { int ch = (int)MathF.Min(Packed - 1, (st < 128 ? st : 0) + h); if (ch != st) S[c][i] = (byte)Math.Max(ch, 1); } }
+                            float sh = u < Crest ? u / Crest : (1 - u) / (1 - Crest); sh = sh * sh * (3 - 2 * sh); float h = k2.Peak * sh * Shy(cx, cy) * (1 + lump[(cy & (NT - 1)) * NT + (cx & (NT - 1))] * .5f); float cap = MathF.Max(BankCap + .35f, nd + .9f), top = nd + h; top = Soft(top, cap); if (e < k2.Start + 1.5f && k2.Off <= .5f) top = Lower(top, wall, .3f); if (top > nd) { nd = top; cut = true; h *= 260; if (st < 128 || nd > .05f) { int ch = (int)MathF.Min(Packed - 1, (st < 128 ? st : 0) + h); if (ch != st) S[c][i] = (byte)Math.Max(ch, 1); } }
                         }
                     }
                     if (!cut) continue; if (cutBy > 0) { float v = cutBy * CellArea; if (right) vr += v; else vl += v; if (S[c][i] == 0) S[c][i] = 30; }
@@ -277,7 +283,7 @@ namespace TenFoot
             for (int cy = y0; cy < y1; cy++) for (int cx = x0; cx < x1; cx++)
             {
                 float px = (cx + .5f) * Cell - at.X, pz = (cy + .5f) * Cell - at.Z, s = px * r.X + pz * r.Z, f = (px * n.X + pz * n.Z + (b.Vee ? MathF.Abs(s) * .84f : 0)) * side; if (f <= 0 || f > reach) continue; float e = MathF.Abs(s) - half, dist = e > 0 ? MathF.Sqrt(e * e + f * f) : f; if (dist > reach) continue;
-                int c = Touch(cx, cy), i = (cy & 63) << 6 | cx & 63, old = D[c][i]; float d = old * Unit, wall = (d > b.Bite ? d - b.Bite : 0) + dist * WallTan; if (wall >= d) continue; Put(c, i, cx, cy, old, (int)(wall * 256)); if (S[c][i] == 0) S[c][i] = 30; Mark(c); hit = true;
+                int c = Touch(cx, cy), i = (cy & 63) << 6 | cx & 63, old = D[c][i]; float d = old * Unit, wall = (d > b.Bite ? d - b.Bite : 0) + Foot(dist); if (wall >= d) continue; Put(c, i, cx, cy, old, (int)(wall * 256)); if (S[c][i] == 0) S[c][i] = 30; Mark(c); hit = true;
             }
             if (hit) Changed(x0, y0, x1, y1); if (side < 0 || b.Cast == Cast.Far || b.Vee) return;
             const float tail = 1.3f; R = half + 5; x0 = Math.Max(0, (int)((at.X - R) * 4)); x1 = Math.Min(N, (int)((at.X + R) * 4) + 1); y0 = Math.Max(0, (int)((at.Z - R) * 4)); y1 = Math.Min(N, (int)((at.Z + R) * 4) + 1);
@@ -325,7 +331,7 @@ namespace TenFoot
             for (int cy = y0; cy < y1; cy++) for (int cx = x0; cx < x1; cx++)
             {
                 float px = (cx + .5f) * Cell - at.X, pz = (cy + .5f) * Cell - at.Z, u = 1 - MathF.Sqrt(px * px + pz * pz) * ir; if (u <= 0) continue; u = u * u * (3 - 2 * u); float l = lump[(cy & (NT - 1)) * NT + (cx & (NT - 1))]; int h = (int)(metres * u * (1 + l * lumpy) * 256 + .5f); if (h <= 0) continue;
-                int c = Touch(cx, cy), i = (cy & 63) << 6 | cx & 63, old = D[c][i]; if (!anew && old <= BareMax && OwnerCell(cx, cy) > 0) continue; int now = Math.Min(65000, old + h); Put(c, i, cx, cy, old, now); if (anew && h > 40) P[c][i >> 6] &= ~(1ul << (i & 63)); S[c][i] = (byte)Math.Min(Packed - 1, Math.Max(S[c][i] & 127, h)); Mark(c);
+                int c = Touch(cx, cy), i = (cy & 63) << 6 | cx & 63, old = D[c][i]; if (!anew) { if (old <= BareMax && OwnerCell(cx, cy) > 0) continue; h = (int)(h * Shy(cx, cy)); } int now = Math.Min(65000, old + h); Put(c, i, cx, cy, old, now); if (anew && h > 40) P[c][i >> 6] &= ~(1ul << (i & 63)); S[c][i] = (byte)Math.Min(Packed - 1, Math.Max(S[c][i] & 127, h)); Mark(c);
             }
             Changed(x0, y0, x1, y1);
         }
@@ -350,7 +356,7 @@ namespace TenFoot
             }
             Changed(x0, y0, x1, y1);
         }
-        struct Pot { public float Radius, Due; } readonly Pot[] pots = new Pot[6]; int potNext;
+        int rnd; struct Pot { public float Radius, Due; } readonly Pot[] pots = new Pot[6]; int potNext;
         /// <summary>Warmth: takes the snow down evenly with a soft edge and returns the square metres bared that pay. Tiny steps are saved up so nothing is lost to rounding.</summary>
         public float Melt(V2 at, float radius, float metresPerSecond, float dt)
         {
@@ -359,6 +365,7 @@ namespace TenFoot
             for (int cy = y0; cy < y1; cy++) for (int cx = x0; cx < x1; cx++)
             {
                 float px = (cx + .5f) * Cell - at.X, pz = (cy + .5f) * Cell - at.Z, u = 1 - MathF.Sqrt(px * px + pz * pz) * ir; if (u <= 0) continue; int ch = (cy >> 6) * CN + (cx >> 6), i = (cy & 63) << 6 | cx & 63, old = D[ch] != null ? D[ch][i] : Virgin(cx, cy); if (old == 0) continue; u = Mth.Clamp01(u * 2); int h = (int)(m * u * u * (3 - 2 * u) * 256 + .5f); if (h == 0) continue; if (D[ch] == null) Touch(cx, cy);
+                if (old < 220 && cx > 0 && cy > 0 && cx < N - 1 && cy < N - 1) { int hi = Math.Max(Math.Max(Raw(cx - 1, cy), Raw(cx + 1, cy)), Math.Max(Raw(cx, cy - 1), Raw(cx, cy + 1))); if (hi - old > 70) h = Math.Min(h, (h * old + rnd++ % hi) / hi); } // the foot of a wall shrinks with the wall, so its clean line stays where the blade drew it
                 if (Put(ch, i, cx, cy, old, Math.Max(0, old - h)) == 3) paid++; if (S[ch][i] < 50) S[ch][i] = 50; Mark(ch); hit = true;
             }
             if (hit) Changed(x0, y0, x1, y1); return paid * CellArea;

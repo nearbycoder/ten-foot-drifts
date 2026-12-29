@@ -43,6 +43,13 @@ namespace TenFoot
             }
             return hit;
         }
+        /// <summary>Trees and posts closer than r to this point: which way to lean to have none of them in your face.</summary>
+        public static V2 Shy(V2 p, float r)
+        {
+            V2 away = default; if (all.Length == 0) return away; int x0 = Mathf.Clamp((int)((p.X - r) / Sq), 0, N - 1), x1 = Mathf.Clamp((int)((p.X + r) / Sq), 0, N - 1), z0 = Mathf.Clamp((int)((p.Z - r) / Sq), 0, N - 1), z1 = Mathf.Clamp((int)((p.Z + r) / Sq), 0, N - 1);
+            for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) for (int k = from[z * N + x], e = from[z * N + x + 1]; k < e; k++) { ref W w = ref all[idx[k]]; if (w.R <= 0) continue; float dx = p.X - w.X, dz = p.Z - w.Z, d = Mathf.Sqrt(dx * dx + dz * dz); if (d < r) away += d > .05f ? new V2(dx / d, dz / d) * (r - d) : new V2(r, 0); }
+            float l = away.Len; return l > r ? away * (r / l) : away;
+        }
         /// <summary>How far along a..b before the first wall, 0..1 (1 is clear). Things smaller than least across are ignored, and so is a wall you start inside.</summary>
         public static float Ray(V2 a, V2 b, float fat = 0, float least = 0)
         {
@@ -74,7 +81,8 @@ namespace TenFoot
         public float Charge, Revs, Surge, HornT = 99;
         /// <summary>Which way she is really going (she slides a little), how fast she turns (radians a second) and how fast she speeds up.</summary>
         public V2 Vel; public float YawRate, Accel;
-        public bool Reversing, OnIce, Bare; public Surf Under; public float BladeWidth = 3, DepthAhead, BladeLift;
+        public bool Reversing, OnIce, Bare; public Surf Under; public float BladeWidth = 3, DepthAhead, BladeLift; /// <summary>How high what is on the front stands: the camera has to see over it.</summary>
+        public float BladeTall = 1.3f;
         /// <summary>Where smoke comes out, and the end of the burner bar.</summary>
         public Vector3 Exhaust, FlameAt;
         /// <summary>Set by a set piece: nothing stops her.</summary>
@@ -102,7 +110,7 @@ namespace TenFoot
                 float dt = stepped == Time.frameCount ? 0 : Mathf.Clamp(Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.deltaTime, 0, .05f), turn = Mth.Angle(Yaw, yaw); if (dt > 0) { YawRate = Mth.Damp(YawRate, turn / dt, 6, dt); Steer = Mth.Damp(Steer, Mathf.Clamp(YawRate / Mathf.Max(.5f, Mathf.Abs(speed) / 6.6f), -1, 1), 5, dt); }
                 Pos = p; Yaw = yaw; stuckT = 0; escaping = false; if (Body != null && G.C != null) { Pose(dt); Lights(); } return;
             }
-            Pos = p; Yaw = yaw; Vel = default; speed = Steer = YawRate = Accel = Load = Charge = Surge = boostT = throttle = backT = stuckT = lastSpeed = grade = met = DepthAhead = 0; Reversing = Boosting = escaping = wasBoost = false; path = null; placed = false; Last = default; sledgeYaw = yaw;
+            Pos = p; Yaw = yaw; Vel = default; speed = Steer = YawRate = Accel = Load = Charge = Surge = boostT = throttle = backT = stuckT = lastSpeed = grade = met = DepthAhead = 0; Reversing = Boosting = escaping = wasBoost = false; path = null; placed = false; Last = default; sledgeYaw = yaw; settle = .25f;
             if (Body != null && G.C != null) { Pose(0); Lights(); } if (G.Eye != null && G.Eye.Cam != null && G.Boot != null && G.Boot.Ready) G.Eye.Snap();
         }
         /// <summary>Drive along a line by herself (the way home). Null stops it. Walls do not count, the blade is up unless you say so.</summary>
@@ -158,7 +166,7 @@ namespace TenFoot
 
             // steering: the nearer to where you point, the less wheel
             bool chains = T.Chains; float av = Mathf.Abs(f), fast = Mathf.Clamp01(av / 16), aim01 = want > 0 && !(behind && !Reversing) ? Mathf.Clamp(err / .6f, -1, 1) * Mathf.Clamp01(want * 1.6f) : 0; Steer = Mth.Damp(Steer, aim01, OnIce && !chains ? 4.5f : aim01 == 0 ? 9 : 6.5f, dt);
-            float rate = Mathf.Clamp(av / 6.6f, want > 0 ? .62f : 0, turnCap) * (1 - (chains ? .1f : .3f) * fast); if (OnIce && !chains) rate *= .72f; YawRate = Mth.Damp(YawRate, Steer * rate, OnIce && !chains ? 4 : 11, dt); if (av < .15f && want == 0) YawRate *= Mathf.Exp(-12 * dt);
+            float rate = Mathf.Clamp(av / 5.4f, want > 0 ? .72f : 0, turnCap * 1.18f) * (1 - (chains ? .1f : .3f) * fast); if (OnIce && !chains) rate *= .72f; YawRate = Mth.Damp(YawRate, Steer * rate, OnIce && !chains ? 4 : 11, dt); if (av < .15f && want == 0) YawRate *= Mathf.Exp(-12 * dt);
 
             // pushing and stopping, with two storeys of weight behind it
             float goal = brake ? 0 : cap * want * dirS; throttle = Mathf.MoveTowards(throttle, want > 0 && !brake ? 1 : 0, dt * (want > 0 ? 4.5f : 6)); float a; float s = f * dirS, g = goal * dirS;
@@ -179,9 +187,16 @@ namespace TenFoot
             T.Blade.Bite = bite; T.Blade.Throw = thrown; Vel = Fwd * f + Fwd.Right * lat; if (float.IsNaN(Vel.X + Vel.Z + Pos.X + Pos.Z)) { Vel = default; Pos = was; f = 0; } speed = f; float moved = (Pos - was).Len; travelled += moved;
             // never stuck: if she has pushed for two seconds and got nowhere, she is quietly put where she fits
             if (want > .3f && !auto && moved < .35f * dt && !escaping && !(behind && !Reversing)) stuckT += dt; else stuckT = Mathf.Max(0, stuckT - dt * 3); if (stuckT > 1.8f) Free(dYaw);
-            Accel = Mth.Damp(Accel, Mathf.Clamp((f - lastSpeed) / dt, -30, 30), 14, dt); lastSpeed = f; load01 = Mathf.Clamp01(G.R.Load01); Load = Mth.Damp(Load, down ? load01 : 0, load01 > Load ? 9 : 4.5f, dt);
+            Nestle(dt); Accel = Mth.Damp(Accel, Mathf.Clamp((f - lastSpeed) / dt, -30, 30), 14, dt); lastSpeed = f; load01 = Mathf.Clamp01(G.R.Load01); Load = Mth.Damp(Load, down ? load01 : 0, load01 > Load ? 9 : 4.5f, dt);
         }
 
+        float settle; static readonly float[] nest = { 2.2f, -.5f, -2.9f };
+        /// <summary>Two tonnes an axle: where she backs into a drift, or is put down in one, the snow under her gives way. Otherwise only her roof would show.</summary>
+        void Nestle(float dt)
+        {
+            bool put = settle > 0; settle -= dt; if (!put && (!Reversing || speed > -.2f) || G.Snow == null) return; float most = put ? 9 : 8 * dt;
+            for (int i = put ? 0 : 1; i < 3; i++) { var p = Pos + Fwd * nest[i]; float d = G.Snow.Depth(p.X, p.Z); if (d > .95f) G.Snow.Add(p, 2.2f, -Mathf.Min(d - .7f, most)); }
+        }
         static readonly float[] cz = { 3.45f, 1.5f, -.6f, -2.6f }, cr = { .95f, 1.2f, 1.2f, 1.1f };
         /// <summary>Four discs along her length slide off whatever they touch, and turn her while they do it.</summary>
         void Bump(ref float f, ref float lat, float h)
@@ -268,7 +283,7 @@ namespace TenFoot
         {
             float range = Mathf.Clamp(G.R.T.LightRange > 1 ? G.R.T.LightRange : 26, 10, 120); int lv = G.R.Level("lights"); var r = sprung != null ? sprung.rotation : Body.rotation; var o = sprung != null ? sprung : Body; var d = r * Quaternion.Euler(5.5f, 0, 0) * Vector3.forward; var dl = r * Quaternion.Euler(5.5f, -3.5f, 0) * Vector3.forward; var dr = r * Quaternion.Euler(5.5f, 3.5f, 0) * Vector3.forward; float cone = Mathf.Cos((27 + lv * 4) * Mathf.Deg2Rad);
             Vector4 V(Vector3 p, float w) => new(p.x, p.y, p.z, w); beam[0] = V(o.TransformPoint(new Vector3(-.79f, 1.3f, 3.45f)), range); beam[1] = V(dl, cone); beam[2] = V(o.TransformPoint(new Vector3(.79f, 1.3f, 3.45f)), range); beam[3] = V(dr, cone);
-            float flick = 1 - .06f * Mathf.Clamp01(Charge) * Mathf.PerlinNoise(Time.time * 9, 0), k = (1 + .35f * lv) * flick * Mathf.Lerp(.14f, 1, Mathf.SmoothStep(0, 1, (Shader.GetGlobalVector(idTime).z - .2f) / .55f)); /* they are for the dark: by day they only blow the snow out */ var c = new Vector4(1.0f * k, .86f * k, .62f * k, 1); if (lv > 1) c = Vector4.Lerp(c, new Vector4(k, .95f * k, .84f * k, 1), .5f); beamCol[0] = beamCol[1] = c; Shader.SetGlobalVectorArray(idBeam, beam); Shader.SetGlobalVectorArray(idBeamCol, beamCol); var b = Body.position; Shader.SetGlobalVector(idTruck, new Vector4(b.x, b.y, b.z, Yaw));
+            float flick = 1 - .06f * Mathf.Clamp01(Charge) * Mathf.PerlinNoise(Time.time * 9, 0), k = (1 + .35f * lv) * flick * Mathf.Lerp(.12f, .55f, Mathf.SmoothStep(0, 1, (Shader.GetGlobalVector(idTime).z - .2f) / .55f)); /* they are for the dark: by day they only blow the snow out */ var c = new Vector4(1.0f * k, .86f * k, .62f * k, 1); if (lv > 1) c = Vector4.Lerp(c, new Vector4(k, .95f * k, .84f * k, 1), .5f); beamCol[0] = beamCol[1] = c; Shader.SetGlobalVectorArray(idBeam, beam); Shader.SetGlobalVectorArray(idBeamCol, beamCol); var b = Body.position; Shader.SetGlobalVector(idTruck, new Vector4(b.x, b.y, b.z, Yaw));
         }
 
         // ---------------------------------------------------------------- what is bolted on
@@ -298,12 +313,12 @@ namespace TenFoot
             exhaustAt = T.Boost && Models.Has("stack") ? new Vector3(-.93f, 3.4f, .68f) : new Vector3(-1.15f, .6f, -1.3f);
             if (T.Sledge) { sledge = Add("sledge", transform, Vector3.zero); }
             // the blade
-            bladeId = string.IsNullOrEmpty(T.BladeId) ? "blade_1" : T.BladeId; if (!Models.Has(bladeId)) bladeId = Models.Has("blade_1") ? "blade_1" : bladeId; bool head = bladeId == "blower" || bladeId == "rotary"; var bl = Models.Spawn(bladeId, tilt, 0, head).transform; by[bladeId] = bl; bladeTurn = BladeAngle(T.Blade); if (head) { auger = Middle(Node(bl, "auger")); fan = Axle(Node(bl, "fan"), new Vector3(0, 1.7f, 0)); var ch = Node(bl, "chute"); if (ch != null) chute = Axle(ch, new Vector3(0, 1.245f, -.02f)); }
+            bladeId = string.IsNullOrEmpty(T.BladeId) ? "blade_1" : T.BladeId; if (!Models.Has(bladeId)) bladeId = Models.Has("blade_1") ? "blade_1" : bladeId; bool head = bladeId == "blower" || bladeId == "rotary"; var bl = Models.Spawn(bladeId, tilt, 0, head).transform; by[bladeId] = bl; bladeTurn = BladeAngle(T.Blade); tilt.localPosition = new Vector3(0, 0, Mathf.Abs(bladeTurn) * .0072f); /* held at a slant, its near end swings back into the push frame: the pins sit a hand further out */ BladeTall = Models.Has(bladeId) ? Mathf.Clamp(Models.Bound(bladeId).max.y, 1, 5) : 1.3f; if (bladeId == "rotary" && by.TryGetValue("probe", out var pole)) { var pb = MeshBounds(pole); pole.localPosition = new Vector3(0, BladeTall - .75f, .55f); } // the pole looks over the top of it if (head) { auger = Middle(Node(bl, "auger")); fan = Axle(Node(bl, "fan"), new Vector3(0, 1.7f, 0)); var ch = Node(bl, "chute"); if (ch != null) chute = Axle(ch, new Vector3(0, 1.245f, -.02f)); }
             if (T.WingR) wingR = Wing("wing_r", 1); if (T.WingL) wingL = Wing("wing_l", -1);
             for (int i = 0; i < 4; i++)
             {
                 hub[i] = Make("hub" + i, Body); roll[i] = Make("roll", hub[i]); string m = i >= 2 && Models.Has("wheel_rear") ? "wheel_rear" : "wheel"; bool left = (i & 1) == 0; var w = Models.Spawn(m, roll[i]).transform; flip[i] = false; w.localRotation = Quaternion.Euler(0, left ? 180 : 0, 0); hub[i].localPosition = new Vector3(left ? -Track : Track, Wheel, i < 2 ? AxleF : AxleR);
-                if (T.Chains && i >= 2 && Models.Has("chains")) { var c = Models.Spawn("chains", roll[i]).transform; c.localRotation = w.localRotation; by["chains"] = c; }
+                if (T.Chains && i >= 2 && Models.Has("chains")) { var c = Models.Spawn(m == "wheel_rear" && Models.Has("chains_rear") ? "chains_rear" : "chains", roll[i]).transform; c.localRotation = w.localRotation; by["chains"] = c; }
             }
             if (!first) foreach (var k in by.Keys) if (!had.Contains(k) && k != "chains") fresh[k] = 0; placed = false; if (G.C != null && Pos.X > 0) Pose(0);
         }

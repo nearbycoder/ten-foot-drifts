@@ -29,7 +29,7 @@ namespace TenFoot
         public bool Refund(string id)
         {
             if (!CanRefund(id)) return false; var u = Find(id); double back = 0; int l = Level(id); while (l > 0) { S.Levels[id] = --l; back += Price(id); } S.Levels.Remove(id); S.Off.Remove(id); if (u.Coin == Coin.Pounds) S.Pounds += back; else S.Biscuits += back;
-            if (u.Group == "blade" && !BladeOn()) BestBlade(); Refit(); Say(Ev.Toast, text: u.Name + " went back. Full refund. No hard feelings."); return true;
+            if (u.Group == "blade" && !BladeOn()) BestBlade(); Refit(); Say(Ev.Toast, text: u.Name + " went back. Every penny returned."); return true;
         }
         bool BladeOn() { foreach (var o in all) if (o.Group == "blade" && Active(o.Id)) return true; return false; }
         void BestBlade() { for (int i = all.Length - 1; i >= 0; i--) if (all[i].Group == "blade" && Level(all[i].Id) > 0) { S.Off.Remove(all[i].Id); return; } }
@@ -49,12 +49,12 @@ namespace TenFoot
             else if (L("blade_v") > 0) { b.Width = 4; b.Bite = 2.3f; b.Throw = 3.6f; b.Angle = 0; b.Cast = Cast.Both; b.Vee = true; push = 1.7f; bid = "blade_v"; }
             else if (L("blade_2") > 0) { b.Width = 3.8f; b.Bite = 1.4f; b.Throw = 2.9f; push = 1.2f; bid = "blade_2"; }
             int mb = L("mouldboard"), ed = L("edge"); b.Bite *= MathF.Pow(1.18f, mb); b.Width += .1f * mb; push *= MathF.Pow(1.08f, ed) * MathF.Pow(1.04f, mb); b.Scrape = ed > 0 || L("carbide") > 0;
-            var t = new Stats { BladeId = bid }; t.Push = push * (float)Math.Pow(Balance.SpringPush, springs) * MathF.Pow(Balance.EnginePush, L("engine")) * MathF.Pow(1.08f, L("ballast")); t.TopSpeed = 8 + .8f * L("gearbox") + .1f * L("engine"); t.Turn = 1 + .06f * L("gearbox") + (L("chains") > 0 ? .35f : 0) + .05f * L("ballast");
+            var t = new Stats { BladeId = bid }; t.Push = push * (float)Math.Pow(Balance.SpringPush, springs) * MathF.Pow(Balance.EnginePush, L("engine")) * MathF.Pow(1.08f, L("ballast")); t.TopSpeed = 8 + .8f * L("gearbox") + .1f * L("engine") + .5f * springs; t.Turn = 1 + .06f * L("gearbox") + (L("chains") > 0 ? .35f : 0) + .05f * L("ballast");
             t.HeatMax = MathF.Pow(1.27f, L("heater")); t.HeatDrain = MathF.Pow(.88f, L("rug")) * (L("cat") > 0 ? .85f : 1); t.StoveFloor = L("cat") > 0 ? .14f : 0; t.WarmReach = Level("sp_urns") > 0 ? 2 : 1;
             t.Flame = L("flame") > 0; t.MeltRadius = 2.6f + .7f * L("flame_long"); t.MeltRate = 1.6f + .8f * L("flame_long"); t.Brine = L("brine") > 0; t.BrineWidth = t.Brine ? 4.2f + 1.4f * L("brine_wide") + (L("beet") > 0 ? 1 : 0) : 0;
             t.LightRange = 30 + 16 * L("lights"); t.Boost = L("boost") > 0; t.BoostPower = t.Boost ? 2.2f + .55f * L("boost_long") : 0; t.ChargeTime = 1.5f - .2f * L("boost_long"); t.AutoBoost = Level("sp_brass") > 0; if (t.AutoBoost && !t.Boost) { t.Boost = true; t.BoostPower = 2.2f; }
             t.Horn = L("horn") > 0; t.HornRange = t.Horn ? 70 : 6; t.Tow = L("tow") > 0; t.TowRange = t.Tow ? 9.5f : 0; t.Chains = L("chains") > 0; t.Sledge = L("sledge") > 0; t.Flask = L("flask") > 0; t.Probe = L("probe") > 0; t.Aerial = L("aerial") > 0; t.Cat = L("cat") > 0; t.WingR = L("wing_r") > 0; t.WingL = L("wing_l") > 0 && t.WingR; t.WingWidth = 1.7f;
-            t.Grit = L("grit") > 0; t.Dispatch = Level("dispatch") > 0; t.Rotary = bid == "rotary"; t.Bus = L("bus") > 0; t.TeaStall = Level("teastall") > 0; t.Market = L("market") > 0; t.SnowPrice = t.Market ? .16f : 0; t.IceRate = (L("carbide") > 0 ? 1.1f : .3f) * (Level("sp_skaters") > 0 ? 3 : 1); t.Skaters = Level("sp_skaters") > 0; t.Anglers = Level("sp_anglers") > 0; t.Guide = Level("sp_guide") > 0; t.Projectionist = Level("sp_cinema") > 0;
+            t.Grit = L("grit") > 0; t.Dispatch = Level("dispatch") > 0; t.Rotary = bid == "rotary"; t.Bus = L("bus") > 0; t.TeaStall = Level("teastall") > 0; t.Market = L("market") > 0; t.SnowPrice = t.Market ? .28f : 0; t.IceRate = (L("carbide") > 0 ? 1.1f : .3f) * (Level("sp_skaters") > 0 ? 3 : 1); t.Skaters = Level("sp_skaters") > 0; t.Anglers = Level("sp_anglers") > 0; t.Guide = Level("sp_guide") > 0; t.Projectionist = Level("sp_cinema") > 0;
             t.Drivers = S.Drivers.Count; t.DriverSpeed = 6 * MathF.Pow(1.16f, L("driver_fast")) * (Level("sp_trams") > 0 ? 2 : 1); t.TownRate = (float)Math.Pow(Balance.FundPay, L("roadfund")); t.DigRate = 1;
             t.Blade = b; T = t; payMul = (1 + .12 * ed) * (1 + .12 * L("gritbins")) * (1 + .08 * L("lights")) * (L("beet") > 0 ? 1.15 : 1); trafficMul = t.TownRate * (t.Grit ? 1.35 : 1) * (L("bunting") > 0 ? 1.3 : 1) * (Level("sp_skaters") > 0 ? 1.5 : 1) * (L("beet") > 0 ? 1.3 : 1) * (1 + .1 * L("gritbins")) * (1 + .02 * Math.Min(60, S.Homes)); stale = true; FindWarm();
         }
@@ -67,7 +67,7 @@ namespace TenFoot
         public float SpeedLimit(float depth, float slope, bool ice)
         {
             if (float.IsNaN(depth)) depth = 0; if (float.IsNaN(slope)) slope = 0; float v = T.TopSpeed / (1 + Resist(depth, Here)); if (slope > 0 && !T.Guide) v /= 1 + slope * (T.Chains ? 1.1f : 2.6f) / MathF.Sqrt(MathF.Max(1, T.Push * .35f)); else if (slope < 0) v *= 1 + MathF.Min(.18f, -slope * .8f);
-            if (ice && !T.Chains) v *= .86f; if (iced > 0) v = MathF.Min(v * .3f, 1.6f); return MathF.Max(.8f, v);
+            if (ice && !T.Chains) v *= .86f; if (iced > 0) v = MathF.Min(v * .3f, 1.6f); return iced > 0 ? MathF.Max(.8f, v) : MathF.Max(1.2f, v);
         }
     }
 }

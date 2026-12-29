@@ -9,7 +9,7 @@ namespace TenFoot
         public static readonly List<Upgrade> All = new()
         {
             // ---- blades: one on the front at a time, swapped for nothing
-            U("blade_2", "The Proper Blade", "Wider than the one that came with the lorry, and nobody has driven it into a church.", Slot.Blade, 40, group: "blade", big: true, model: "blade_2"),
+            U("blade_2", "The Proper Blade", "Wider than the one that came with the lorry, and nobody has driven it into a church.", Slot.Blade, 38, group: "blade", big: true, model: "blade_2"),
             U("blade_v", "The Vee", "Splits a drift down the middle and throws half each way. Deep snow stops arguing.", Slot.Blade, 2400, group: "blade", big: true, from: Region.Lake, model: "blade_v"),
             U("blower", "The Blower", "Eats snow at the front and posts it over the hedge. No banks. Aim the chute at things.", Slot.Blade, 38000, group: "blade", big: true, from: Region.Pass, model: "blower"),
             U("rotary", "The Rotary", "Came off a train. Does not know it is not on a train.", Slot.Blade, 850000, group: "blade", big: true, from: Region.City, model: "rotary"),
@@ -30,7 +30,7 @@ namespace TenFoot
             U("sledge", "Passenger Sledge", "Carries people home. They bring biscuits, and they tell people about you.", Slot.Back, 8500, big: true, from: Region.Lake, model: "sledge"),
             U("ballast", "Ballast", "Two tonnes of sandbags. She stops bouncing off things.", Slot.Back, 90, 4, 2.7, tune: true, model: "ballast"),
             // ---- engine
-            U("engine", "Engine Tune", "She coughs less, and pushes more.", Slot.Engine, 45, 8, 1.95, tune: true),
+            U("engine", "Engine Tune", "She coughs less, and pushes more.", Slot.Engine, 45, 8, 2.1, tune: true),
             U("gearbox", "Gearbox", "Finds third. Third was behind the seat.", Slot.Engine, 60, 6, 2.3, tune: true),
             U("boost", "Run-Up", "Hold to wind her up, let go to hit the drift like you mean it.", Slot.Engine, 220, big: true, model: "stack"),
             U("boost_long", "Bigger Run-Up", "You may want to warn the drift.", Slot.Engine, 500, 3, 2.6, needs: "boost", tune: true),

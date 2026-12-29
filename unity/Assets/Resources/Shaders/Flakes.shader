@@ -25,7 +25,7 @@ Shader "TenFoot/Flakes"
                     float3 mid = cam+look*box*.36, move = float3(_FxDrift.x, -_FxDrift.y*v.b.w, _FxDrift.z); float3 h = frac(v.p+(move-mid)/box); float3 ws = mid+(h-.5)*box; float3 e = .5-abs(h-.5); float a = saturate(min(e.x, min(e.y, e.z))*9);
                     float g = GroundH(ws.xz); if (ws.y < g) return Gone(); half thaw = ClimateAt(ws.xz).r; a *= saturate(1-thaw*1.6); if (a < .01) return Gone();
                     float calm = 1-hard*.8; ws.xz += float2(sin(t*(.7+v.b.y)+ph), cos(t*(.6+v.p.x)+ph*1.7))*.22*calm; float3 vel = float3(_TF_Wind.x, -v.b.w*(1+hard), _TF_Wind.z); vel += .9*calm*float3(cos(t*(.7+v.b.y)+ph), 0, -sin(t*(.6+v.p.x)+ph*1.7))*.22;
-                    float3 F = cam-ws; float dist = max(length(F), .05); F /= dist; float3 k = vel-F*dot(vel, F); float l = length(k); float3 U = l > .01 ? k/l : float3(0, 1, 0), R = normalize(cross(U, F)); float size = v.b.x, px = dist/(abs(UNITY_MATRIX_P[1][1])*_ScreenParams.y)*1.5, big = max(size, px); a *= pow(size/big, 1.3); float len = big+l*.011*(.35+hard); a *= pow(big/len, .55); a *= saturate((dist-.35)*1.3);
+                    float3 F = cam-ws; float dist = max(length(F), .05); F /= dist; float3 k = vel-F*dot(vel, F); float l = length(k); float3 U = l > .01 ? k/l : float3(0, 1, 0), R = normalize(cross(U, F)); float size = v.b.x, px = dist/(abs(UNITY_MATRIX_P[1][1])*_ScreenParams.y)*1.5, big = max(size, px); a *= pow(size/big, 1.3); float len = big+l*.011*(.05+1.3*hard); a *= pow(big/len, .55); a *= saturate((dist-.35)*1.3);
                     ws += R*v.a.x*big+U*v.a.y*len; o.cs = TransformWorldToHClip(ws); half3 lc = 0; float3 from = 0; FxLamps(ws, lc, from); half3 bc = 0; FxBeams(ws, bc, from); half towards = saturate(dot(-F, _TF_SunDir.xyz)); half3 c = FxSunCol()*FxShadow(ws)*(.55+1.4*towards*towards*towards)+_TF_SkyMid.rgb*.55+_TF_SkyTop.rgb*.35+lc*1.3+bc*1.6; c *= half3(.93, .96, 1); float f = FxFogAmount(ws); c = lerp(c, FxFogCol(ws), f); a *= 1-f*.6;
                     o.q = float4(v.a.xy, kind, len/big); o.c = half4(min(c, 24), a*.92); o.u = 0; return o;
                 }
@@ -49,7 +49,7 @@ Shader "TenFoot/Flakes"
             half4 frag(V i) : SV_Target
             {
                 float2 q = i.q.xy; half a = i.c.a;
-                if (i.q.z < .5) { q.y = sign(q.y)*max(abs(q.y)*i.q.w-(i.q.w-1), 0); half r = saturate(1-dot(q, q)); a *= r*(.6+.4*r); return half4(i.c.rgb*a, a*.4); /* mostly light: a flake in front of a lit window must not look like ash */ }
+                if (i.q.z < .5) { q.y = sign(q.y)*max(abs(q.y)*i.q.w-(i.q.w-1), 0); half r = saturate(1-dot(q, q)); a *= r*r*(.55+.45*r)*1.15; return half4(i.c.rgb*a, a*.4); /* mostly light: a flake in front of a lit window must not look like ash */ }
                 if (i.q.z < 1.5) { half n = SAMPLE_TEXTURE2D(_FxNoise, sampler_FxNoise, i.u.xy).r, m = SAMPLE_TEXTURE2D(_FxNoise, sampler_FxNoise, i.u.zw).g; half s = smoothstep(.36, .80, n*.65+m*.45); a *= s*saturate(1-q.y*q.y); return half4(i.c.rgb*a, a); }
                 if (i.q.z < 2.5) { half r = length(half2(q.x*(1.1+.35*q.y), q.y)); a *= smoothstep(1, .8, r); return half4(i.c.rgb*(.82+.25*r)*a, a); }
                 half r = saturate(1-length(q)); r *= r; a *= r*(1+3*r*r*r); return half4(i.c.rgb*a, a*.25);

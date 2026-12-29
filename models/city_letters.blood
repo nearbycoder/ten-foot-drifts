@@ -13,6 +13,12 @@ pub fn text(s: str, h: f32, depth: f32, bevel: f32) -> bloodshot.Mesh3D {
     for b in std.bytes.of_str(s) { match find(b.to_u64()) { .Some { value } => { put(mut m, glyph(value, h, depth, bevel), at(x * h, 0.0, 0.0)); x += LW[value] }, .None => { x += 0.34 } } }
     m
 }
+/// The same words for a distant viewer: only their faces.
+pub fn text_flat(s: str, h: f32) -> bloodshot.Mesh3D {
+    let t = text(s, h, 0.05, 0.0); let o = mesh(); let i = 0u64
+    while i + 2 < t.indices.len() { let a = t.positions[t.indices[i].to_u64()]; let b = t.positions[t.indices[i + 1].to_u64()]; let c = t.positions[t.indices[i + 2].to_u64()]; if b.sub(a).cross(c.sub(a)).unit().z > 0.7 { flat3(mut o, a, b, c) }; i += 3 }
+    o
+}
 pub fn glyph(i: u64, h: f32, depth: f32, bevel: f32) -> bloodshot.Mesh3D {
     let m = mesh(); let c = LG[i * 3 + 1]; let end = c + LG[i * 3 + 2]
     while c < end {

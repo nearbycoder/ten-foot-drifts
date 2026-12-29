@@ -32,9 +32,9 @@ namespace TenFoot
             {
                 var to = cam - board; stations.Add(new Station { Name = name, Slots = slots, Cam = cam, Board = board, Look = look, Wide = wide, BW = bw, BH = bh, Yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, Lamp = slots.Length == 0 ? Vector3.zero : new Vector3(board.x, 0, board.z) + new Vector3(to.x, 0, to.z).normalized * 1.15f + Vector3.up * 2.9f });
             }
-            S("Front", new(-2.9f, 1.95f, 6.1f), new(4.6f, 0, 4.3f), new(1.15f, 1.05f, 3.16f), 74, 3.7f, 2.0f, Slot.Blade, Slot.Front);
-            S("Back", new(-5.1f, 2.15f, -5.25f), new(2.2f, 0, -5.0f), new(.04f, 1.05f, -3.9f), 66, 2.6f, 1.9f, Slot.Back);
-            S("Engine", new(-3.3f, 2.05f, 5.9f), new(-4.9f, 0, .6f), new(-2.95f, 1.15f, .9f), 72, 2.6f, 1.9f, Slot.Engine);
+            S("Front", new(-2.9f, 1.95f, 6.1f), new(4.6f, 0, 4.3f), new(1.5f, 1.3f, 3.2f), 79, 3.7f, 2.0f, Slot.Blade, Slot.Front);
+            S("Back", new(-5.1f, 2.15f, -5.25f), new(2.2f, 0, -5.0f), new(.04f, 1.38f, -3.9f), 68, 2.6f, 1.9f, Slot.Back);
+            S("Engine", new(-3.3f, 2.05f, 5.9f), new(-4.9f, 0, .6f), new(-2.95f, 1.36f, .9f), 74, 2.6f, 1.9f, Slot.Engine);
             S("Cab", new(3.9f, 2.7f, -4.0f), new(4.9f, 0, 1.2f), new(3.1f, 1.45f, .94f), 72, 2.6f, 1.9f, Slot.Cab);
             S("Crew", new(-2.6f, 1.75f, -.6f), new(-3.9f, 0, -5.6f), new(-3.1f, .85f, -5.6f), 68, 3.9f, 1.2f, Slot.Crew, Slot.Spring);
             S("Town", new(-2.4f, 2.4f, 1.9f), new(-4.7f, 0, 3.9f), new(-4.3f, .72f, 4.25f), 70, 2.3f, 1.4f, Slot.Town);
@@ -142,7 +142,7 @@ namespace TenFoot
         }
         readonly Transform[] motes = new Transform[3];
         /// <summary>Specks that hang about in the beam.</summary>
-        static Mesh Dust(int k) { var b = new Models.Batch(); uint c = Models.Col(k == 0 ? 0xC4D8F0u : 0xF4DDB4u, .34f), u = Models.Surf(16, 0, .1f); for (int i = 0; i < 90; i++) { var p = new Vector3(Noise.Hash(i, 1, k) - .5f, Noise.Hash(i, 2, k) - .5f, Noise.Hash(i, 3, k) - .5f); p = Vector3.Scale(p, new Vector3(5.6f, 3.2f, 5)); float r = .0035f + .0045f * Noise.Hash(i, 4, k); b.Rod(p - Vector3.up * r, p + Vector3.up * r, r, r * .6f, 4, c, u); } return b.Build("dust"); }
+        static Mesh Dust(int k) { var b = new Models.Batch(); uint c = Models.Col(k == 0 ? 0xA8BCD8u : 0xE8C88Cu, .10f), u = Models.Surf(16, 0, .1f); for (int i = 0; i < 70; i++) { var p = new Vector3(Noise.Hash(i, 1, k) - .5f, Noise.Hash(i, 2, k) - .5f, Noise.Hash(i, 3, k) - .5f); p = Vector3.Scale(p, new Vector3(5.6f, 3.2f, 5)); float r = .0016f + .0022f * Noise.Hash(i, 4, k); b.Rod(p - Vector3.up * r, p + Vector3.up * r, r, r * .6f, 4, c, u); } return b.Build("dust"); }
         void Drift() { if (Calm) return; for (int i = 0; i < 3; i++) if (motes[i]) { motes[i].localRotation = Quaternion.Euler(Mathf.Sin(clock * .11f + i) * 7, clock * (i == 1 ? -1.7f : 1.4f), Mathf.Cos(clock * .09f + i) * 6); var p = motes[i].localPosition; p.y = 1.9f + Mathf.Sin(clock * .17f + i * 2) * .22f; motes[i].localPosition = p; } }
         static Mesh Stove()
         {
@@ -186,12 +186,15 @@ namespace TenFoot
         Item lit; void Items(float dt)
         {
             if (restock && flights.Count == 0 && (restockAt -= dt) <= 0) Restock();
-            Drift(); soonAt -= dt; if (dirty || soonAt <= 0) { dirty = false; soonAt = .4f; Soon(); } var f = focus >= 0 && focus < items.Count ? items[focus] : null; if (f != lit) { lit = f; Spot(f); }
+            Drift(); Bolts_(dt); soonAt -= dt; if (dirty || soonAt <= 0) { dirty = false; soonAt = .4f; Soon(); } var f = focus >= 0 && focus < items.Count ? items[focus] : null; if (f != lit) { lit = f; Spot(f); }
             for (int i = 0; i < items.Count; i++) { var it = items[i]; it.Want = Hanging(it) ? 1 : 0; Settle(it, dt); }
         }
+        // one bolt after another, each a little tighter
+        int bolts; float boltAt; Vector3 boltP;
+        void Bolts_(float dt) { if (bolts <= 0 || (boltAt -= dt) > 0) return; bolts--; boltAt = .13f; Play("bolt", .6f, 1.18f - .06f * bolts); shake += .08f; if (G.Fx) G.Fx.Burst("sparks", boltP + root.TransformVector(new Vector3((bolts - 1) * .28f, .12f * (bolts & 1), .1f)), .45f); }
         void Settle(Item it, float dt)
         {
-            bool look = focus >= 0 && focus < items.Count && items[focus] == it; it.Lift = Mth.Damp(it.Lift, look ? 1 : 0, 10, dt); it.Shake = Mathf.Max(0, it.Shake - dt * 2.5f); it.Can = it.Wait <= 0 && G.R.Level(it.U.Id) < it.U.Max; float br = it.Kind == Kind.Person ? 1 + .15f * it.Lift : (it.Can ? 1.12f + (Calm ? 0 : .10f * Mathf.Sin(clock * 3.4f + it.Phase)) : .82f) + .3f * it.Lift; if (Mathf.Abs(br - it.Bright) > .015f) { it.Bright = br; Warm(it.Body, br); } if (it.Kind == Kind.Person) { it.Pivot.localPosition = it.Home; it.Pivot.localRotation = it.Turn; Person(it, dt); return; }
+            bool look = focus >= 0 && focus < items.Count && items[focus] == it; it.Lift = Mth.Damp(it.Lift, look ? 1 : 0, 10, dt); it.Shake = Mathf.Max(0, it.Shake - dt * 2.5f); it.Can = it.Wait <= 0 && G.R.Level(it.U.Id) < it.U.Max; float br = it.Kind == Kind.Person ? 1 + .15f * it.Lift : (it.Can ? 1.4f + (Calm ? 0 : .16f * Mathf.Sin(clock * 3.4f + it.Phase)) : 1.0f) + .35f * it.Lift; if (Mathf.Abs(br - it.Bright) > .015f) { it.Bright = br; Warm(it.Body, br); } if (it.Kind == Kind.Person) { it.Pivot.localPosition = it.Home; it.Pivot.localRotation = it.Turn; Person(it, dt); return; }
             if (it.Outline) { bool bare = it.Show < .98f || it.Lift > .02f || it.Flying; if (it.Outline.activeSelf != bare) it.Outline.SetActive(bare); } if (it.Flying) return; it.Show = Mathf.MoveTowards(it.Show, it.Want, dt * (it.Want > it.Show ? 4 : 9)); bool on = it.Show > .01f; if (it.Body.activeSelf != on) it.Body.SetActive(on); if (!on) return;
             float live = Calm ? 0 : 1, e = it.Lift, pop = it.Show < 1 ? Back(it.Show) : 1; it.Spin = look ? it.Spin + dt * live : Mth.Damp(it.Spin, 0, 6, dt); float no = Mathf.Sin(it.Shake * 40) * it.Shake * 9; bool bought = it.Kind == Kind.Map && G.R.Level(it.U.Id) > 0;
             if (it.Kind == Kind.Map) { it.Pivot.localPosition = it.Home + Vector3.up * (.10f * e + (bought ? 0 : .012f)); it.Pivot.localRotation = it.Turn * Quaternion.Euler(0, it.Spin * 34 + no, 0); it.Pivot.localScale = Vector3.one * (it.Fit * pop * (1 + .12f * e)); return; }
@@ -218,7 +221,7 @@ namespace TenFoot
         Vector3 Truck_(Vector3 p) => new Vector3(p.x, p.y, p.z + truckZ + Mark);
         void Fly(Item it, bool back, Action land)
         {
-            it.Flying = true; it.Body.SetActive(true); var f = new Flight { It = it, Back = back, Land = land, For = Calm ? .12f : back ? .42f : .46f }; var tr = Truck_(it.TruckAt); if (back) { f.A = tr; f.Z = it.Home; f.Ra = Quaternion.identity; f.Rz = it.Turn; f.Sa = 1; f.Sz = it.Fit; it.Lift = 0; } else { f.A = it.Pivot.localPosition; f.Z = tr; f.Ra = it.Pivot.localRotation; f.Rz = Quaternion.identity; f.Sa = it.Pivot.localScale.x; f.Sz = 1; } flights.Add(f); if (Tall && !back) { peek = .95f; peekAt = tr; Hold(cam, .28f); }
+            it.Flying = true; it.Body.SetActive(true); var f = new Flight { It = it, Back = back, Land = land, For = Calm ? .12f : back ? .42f : .46f }; var tr = Truck_(it.TruckAt); if (back) { f.A = tr; f.Z = it.Home; f.Ra = Quaternion.identity; f.Rz = it.Turn; f.Sa = 1; f.Sz = it.Fit; it.Lift = 0; } else { f.A = it.Pivot.localPosition; f.Z = tr; f.Ra = it.Pivot.localRotation; f.Rz = Quaternion.identity; f.Sa = it.Pivot.localScale.x; f.Sz = 1; } flights.Add(f); if (!back) { if (Tall) { peek = .95f; peekAt = tr; Hold(cam, .28f); } else if (!Calm) { leanT = f.For + .75f; leanAt = tr; } }
         }
         void Flights(float dt)
         {
@@ -239,7 +242,7 @@ namespace TenFoot
         /// <summary>It has reached her: bolts, sparks, and she sits down a little on her springs.</summary>
         void Bolted(Item it)
         {
-            G.Truck.Refit(); dirty = restock = true; restockAt = .55f; var p = root.TransformPoint(Truck_(it.TruckAt)); Play("buy", 1, UnityEngine.Random.Range(.97f, 1.04f)); Play("bolt", .7f); if (G.Fx) { G.Fx.Burst("sparks", p, it.U.Big ? 1.2f : .6f); if (it.U.Big) G.Fx.Burst("puff", root.TransformPoint(Truck_(new Vector3(it.TruckAt.x, .1f, it.TruckAt.z))), .5f); } shake += it.U.Big ? .42f : .24f; Stamped(it);
+            G.Truck.Refit(); dirty = restock = true; restockAt = .55f; var p = root.TransformPoint(Truck_(it.TruckAt)); Play("buy", 1, UnityEngine.Random.Range(.97f, 1.04f)); Play("bolt", .7f); if (G.Fx) { G.Fx.Burst("sparks", p, it.U.Big ? 1.2f : .6f); if (it.U.Big) G.Fx.Burst("puff", root.TransformPoint(Truck_(new Vector3(it.TruckAt.x, .1f, it.TruckAt.z))), .5f); } shake += it.U.Big ? .42f : .24f; bolts = it.U.Big ? 3 : 1; boltAt = .17f; boltP = p; Stamped(it);
         }
         void Plant(Item it) { if (!G.R.Buy(it.U.Id)) return; it.Lift = 2.6f; it.Spin = 0; it.Show = .6f; dirty = restock = true; restockAt = .7f; G.Truck.Refit(); Play("stamp", .8f); Play("coin", .6f); if (G.Fx) G.Fx.Burst("puff", root.TransformPoint(it.Home), .25f); shake += .14f; Stamped(it); }
         /// <summary>Up off the bench, biscuits in the tin, one hand in the air.</summary>

@@ -83,7 +83,7 @@ Shader "TenFoot/Bow"
                 clip(alpha-.02);
                 half3 L = _TF_SunDir.xyz; half sh = i.from.w, nl = dot(Nb, L), w = saturate(nl*.70+.30); w *= lerp(1, w, .6); half3 sun = FxSunCol()*sh; half deep = blown > .5 ? 0 : smoothstep(.10, .32, v)*smoothstep(.64, .48, v)*_BowC.w; half3 cave = lerp(half3(1, 1, 1), half3(.50, .64, .84), deep); // the inside of the curl is blue
                 half3 alb = half3(.92, .95, .985); half3 sky = FxSky(Nb)*cave*lerp(.85, 1.12, n1.r); half back = saturate(dot(-V0, normalize(L+N*.35))); back = back*back*back*.8+.22*saturate(-dot(N, L)); half through = (1-thick)*_TF_On[6];
-                half3 c = sun*(w*lerp(half3(1, 1, 1), cave, .6)+back*through*half3(.86, .95, 1)*.8)+sky+half3(.05, .11, .19)*(sun*.4+_TF_SkyMid.rgb*.5)*(.4+through);
+                half3 c = sun*(w*lerp(half3(1, 1, 1), cave, .6)+back*through*half3(.70, .88, 1)*.6)+sky+half3(.05, .11, .19)*(sun*.4+_TF_SkyMid.rgb*.5)*(.4+through);
                 half ln = dot(Nb, i.from.xyz); c += i.lamp.rgb*(saturate(ln*.6+.4)+through*(.35+.4*saturate(-ln))); half3 H = normalize(L+V0); half gl = saturate(n2.r*n2.g*4-1.75)*pow(saturate(dot(Nb, H)), 6); c += pow(1-nv, 3)*_TF_On[9]*(sun*.12+_TF_SkyMid.rgb*.22)*cave;
                 c = FxTame(c, FxWhite(i.lamp.rgb))*alb*lerp(.70, 1.06, smoothstep(.22, .62, lumps)); c += gl*sun*.8;
                 c = lerp(c, i.fog.rgb, i.fog.a); return half4(min(c, 40)*alpha, alpha);

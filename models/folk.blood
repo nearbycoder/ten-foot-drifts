@@ -272,8 +272,9 @@ pub fn thinned(m: Model, name: str, share: f32, least: f32) -> Model {
     let o = Model { name: name.clone() }
     for q in m.parts {
         let n = q.mesh.indices.len() / 3; if n == 0 { continue }; let lo = q.mesh.positions[0]; let hi = lo; for c in q.mesh.positions { lo = lo.min(c); hi = hi.max(c) }; if hi.sub(lo).length() < least { continue }
-        let want = mx(8.0, n.to_f32() * share).to_u32(); let g = q.mesh.welded(0.0004).decimated(bloodshot.DecimateSpec { target_tris: want, crease_deg: 75.0, preserve_border: true }); let d: Vec<u32> = []
-        if q.dye.len() == q.mesh.positions.len() { for c in g.positions { let best = 1.0e9f32; let k = 0u64; for i in 0..q.mesh.positions.len() { let e = q.mesh.positions[i].distance_sq(c); if e < best { best = e; k = i } }; d.push(q.dye[k]) } }
+        let hat = q.node == "head" && n > 420 && q.mat != "skin" && q.mat != "skin2" && q.mat != "skin3" && q.mat != "hair" && q.mat != "hair_grey"; let want = mx(8.0, n.to_f32() * share * (if hat { 2.2 } else { 0.9 })).to_u32(); // a hat is how you know somebody from afar
+         let g = q.mesh.welded(0.0004).decimated(bloodshot.DecimateSpec { target_tris: want, crease_deg: 75.0, preserve_border: !hat }); let d: Vec<u32> = []; if hat && q.mat == "wool_red" { for i in 0..g.positions.len() { let c = v(0.0, 1.42, -0.02); g.positions[i] = c.add(g.positions[i].sub(c).mul(1.075)) } }
+        if q.dye.len() == q.mesh.positions.len() && !(hat && q.mat == "wool_red") { for c in g.positions { let best = 1.0e9f32; let k = 0u64; for i in 0..q.mesh.positions.len() { let e = q.mesh.positions[i].distance_sq(c); if e < best { best = e; k = i } }; d.push(q.dye[k]) } }
         o.parts.push(Part { node: q.node.clone(), mat: q.mat.clone(), mesh: move g, dye: move d })
     }
     o
@@ -838,7 +839,7 @@ pub fn make_folk(name: str) -> Option<Model> {
     if name == "station_main_far" { return .Some(thinned(station_main(), name, 0.09, 1.0)) }
     if name == "person_a_far" { return .Some(thinned(person_a(), name, 0.21, 0.07)) }
     if name == "person_b_far" { return .Some(thinned(person_b(), name, 0.21, 0.07)) }
-    if name == "person_c_far" { return .Some(thinned(person_c(), name, 0.21, 0.07)) }
+    if name == "person_c_far" { let o = thinned(person_c(), name, 0.21, 0.07); o.add("head", "wool_red", ball(v(0.0, 1.258, -0.048), v(0.168, 0.182, 0.156), 1u32)); return .Some(o) }
     if name == "person_d_far" { return .Some(thinned(person_d(), name, 0.21, 0.07)) }
     if name == "person_e_far" { return .Some(thinned(person_e(), name, 0.21, 0.07)) }
     if name == "person_f_far" { return .Some(thinned(person_f(), name, 0.21, 0.07)) }

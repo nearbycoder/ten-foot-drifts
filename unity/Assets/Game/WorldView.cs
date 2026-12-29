@@ -18,7 +18,7 @@ namespace TenFoot
         /// <summary>One kind of thing: a model in one colour, with its winter and summer clothes.</summary>
         internal sealed class Kind
         {
-            public string Name; public uint Paint; public Bounds B; public float R, H, NearTo; public bool Real, Tree, Lamp, HasSnow, HasLeaf; public Vector3 LampAt; public Moving[] Moves = Array.Empty<Moving>(); public Vector3[] Chimneys;
+            public string Name; public uint Paint; public Bounds B; public float R, H, NearTo; public bool Real, Tree, Lamp, HasSnow, HasLeaf, Melts; public Vector3 LampAt; public Moving[] Moves = Array.Empty<Moving>(); public Vector3[] Chimneys;
             /// <summary>[lod, coat]: coat 0 whole with snow on it, 1 whole with leaves, 2 bare. Lod 0 near, 1 far, 2 a shape on the horizon.</summary>
             public readonly Run[] Runs = new Run[9], Plain = new Run[3], Shade = new Run[3]; public Run Snow, Leaf, Rest;
         }
@@ -49,7 +49,7 @@ namespace TenFoot
         internal Kind KindOf(string model, uint paint = 0)
         {
             model = Cast(model); var key = (model ?? "", paint); if (kinds.TryGetValue(key, out var k)) return k; k = new Kind { Name = key.Item1, Paint = paint, Real = Models.Has(model), B = Models.Bound(model) }; kinds[key] = k;
-            var b = k.B; k.R = Mathf.Max(b.extents.magnitude, .1f); k.H = b.max.y; string n = k.Name; k.Tree = n.StartsWith("pine") || n.StartsWith("oak") || n.StartsWith("birch") || n.StartsWith("apple") || n.StartsWith("tree"); k.Lamp = n.Contains("lamp") && !n.Contains("roof") || n.Contains("streetlight") || n.StartsWith("lantern"); k.HasSnow = Models.Has(model, "snow"); k.HasLeaf = Models.Has(model, "leaf");
+            var b = k.B; k.R = Mathf.Max(b.extents.magnitude, .1f); k.H = b.max.y; string n = k.Name; k.Tree = n.StartsWith("pine") || n.StartsWith("oak") || n.StartsWith("birch") || n.StartsWith("apple") || n.StartsWith("tree"); k.Lamp = n.Contains("lamp") && !n.Contains("roof") || n.Contains("streetlight") || n.StartsWith("lantern"); k.HasSnow = Models.Has(model, "snow"); k.Melts = n == "ice_fall" || n == "snowman" || n.StartsWith("icicle"); k.HasLeaf = Models.Has(model, "leaf");
             var lp = Models.Raw(n, "lamp"); k.LampAt = lp != null ? lp.B.center : new Vector3(b.center.x, b.max.y - .35f, b.center.z);
             string far = n + "_far"; bool hasFar = Models.Has(far); for (int c = 0; c < 3; c++) { k.Runs[c] = Make(Coat(n, paint, c, k), true); k.Runs[3 + c] = hasFar ? Make(Coat(far, paint, c, k), false) : Share(k.Runs[c]); k.Runs[6 + c] = k.Tree ? Make(Dot(k, c), false) : k.Runs[3 + c]; }
             int tris = 0; foreach (var q in Models.Find(n).Parts) tris += q.I.Length / 3; k.NearTo = tris > 25000 ? .55f : tris > 14000 ? .7f : tris > 7000 ? .85f : 1;
@@ -142,7 +142,7 @@ namespace TenFoot
                     if (!Seen(new Vector3(t.P.x, t.P.y + k.B.center.y * t.S, t.P.z), t.R + (d < shadowFar ? 9 : .5f))) continue;
                     if (t.OnPack) { if (t.P.y != t.M.m13 || G.PackLevel < 1) { t.P.y = G.Floor(t.P.x, t.P.z); t.M.m13 = t.P.y; } } else if (t.Reg == 3 && G.PackLevel > .02f && t.P.y + k.H * t.S < G.Floor(t.P.x, t.P.z) - .1f) continue; // under the pack: nobody will see it before the thaw
                     Things++; if (t.Awake) Wake(ref t, dt); float th = ThawAt(t.P, t.Reg); int lod = d < Mathf.Clamp(t.R * 16, 34, 130) * nearK * k.NearTo ? 0 : k.Tree && d > dotFrom ? 2 : 1; var s = new Vector4(t.Lit, -1, t.Phase, 0);
-                    float grow = Mathf.Clamp01((far - d) / (far * .1f)); if (grow < 1 || t.Grow != 1) { var m = t.M; Size(ref m, grow * grow * (3 - 2 * grow) * t.Grow); Dress(k, ref t, m, s, th, lod, d); } else Dress(k, ref t, t.M, s, th, lod, d);
+                    float grow = Mathf.Clamp01((far - d) / (far * .1f)); if (k.Melts && th > 0) { if (th >= 1) continue; grow *= 1 - th; } if (grow < 1 || t.Grow != 1) { var m = t.M; Size(ref m, grow * grow * (3 - 2 * grow) * t.Grow); Dress(k, ref t, m, s, th, lod, d); } else Dress(k, ref t, t.M, s, th, lod, d);
                 }
             }
         }

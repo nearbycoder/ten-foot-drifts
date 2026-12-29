@@ -21,7 +21,7 @@ namespace TenFoot
         /// <summary>Title shot, relative to the truck: degrees round from behind, metres away, degrees up. Acts or the UI may change it.</summary>
         public static Vector3 TitlePose = new(148, 9.6f, 11);
 
-        Vector3 piv, pivV; float yaw, yawV, dist = 15, elev = 33, orbYaw, orbPitch, orbT = 9, near = 1, lift, fov = 52, fovKick, trauma, stop, kick, slow; bool ready, holding; float holdK, holdDur = 1, holdT; Vector3 hAt, hLook, fAt; Quaternion fRot = Quaternion.identity; float hFov, fFov; int holdFrame = -9; float driftT, seed, side; static float[] tune;
+        Vector3 piv, pivV; float yaw, yawV, dist = 15, elev = 33, orbYaw, orbPitch, orbT = 9, near = 1, lift, fov = 52, fovKick, trauma, stop, kick, slow; bool ready, holding; float holdK, holdDur = 1, holdT; Vector3 hAt, hLook, fAt; Quaternion fRot = Quaternion.identity; float hFov, fFov; int holdFrame = -9; float driftT, seed, side; Vector3 nudge;
 
         void Awake() { Make(); }
         void Make()
@@ -46,7 +46,7 @@ namespace TenFoot
         /// <summary>Give it back, over so many seconds.</summary>
         public void Release(float seconds = 1) { if (!holding) return; holding = false; fAt = transform.position; fRot = transform.rotation; fFov = Cam.fieldOfView; holdDur = Mathf.Max(0, seconds); holdT = 0; holdK = holdDur <= 0 ? 0 : 1; }
         /// <summary>Straight to where it belongs, no gliding: after a load or a jump.</summary>
-        public void Snap() { ready = false; orbYaw = orbPitch = 0; near = 1; lift = 0; trauma = kick = 0; TitleK = G.Boot != null && G.Boot.Mode == Mode.Title ? 1 : 0; Step(1 / 60f); }
+        public void Snap() { ready = false; nudge = Vector3.zero; side = -14; orbYaw = orbPitch = 0; near = 1; lift = 0; trauma = kick = 0; TitleK = G.Boot != null && G.Boot.Mode == Mode.Title ? 1 : 0; Step(1 / 60f); }
 
         static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); }
         static float D(float rate, float dt) => 1 - Mathf.Exp(-rate * dt);
@@ -70,25 +70,25 @@ namespace TenFoot
             var lk = G.Inp != null ? G.Inp.Look : Vector2.zero; if (lk.sqrMagnitude > 1e-5f && !title) { orbYaw = Mathf.Repeat(orbYaw + lk.x + 180, 360) - 180; orbPitch = Mathf.Clamp(orbPitch - lk.y, -24, 42); orbT = 0; } else orbT += ud;
             if (orbT > (av > 1.5f ? 1.3f : 6)) { float k = D(av > 1.5f ? 1.9f : .8f, dt); orbYaw -= orbYaw * k; orbPitch -= orbPitch * k; }
             // how far and how high
-            slow = Mathf.Lerp(slow, Mathf.Clamp01(deep * .8f + (1 - Mathf.Clamp01(av / 5)) * .45f), D(1.3f, dt)); if (tune == null) { tune = new float[] { 12.4f, 8.3f, 5.2f, -11, 52 }; var ta = Boot.Arg("eye"); if (ta != null) { var q = ta.Split(','); for (int i = 0; i < q.Length && i < 5; i++) tune[i] = float.Parse(q[i], System.Globalization.CultureInfo.InvariantCulture); } }
-            float back = tune[0] + fast * 2.2f + wide * .8f - slow * .9f, up = tune[1] + fast * .8f + wide * .55f - slow * .5f; back += tallK * .6f; up += tallK * 5.5f; back += kick * 1.6f;
+            slow = Mathf.Lerp(slow, Mathf.Clamp01(deep * .8f + (1 - Mathf.Clamp01(av / 5)) * .45f), D(1.3f, dt)); float hi = Mathf.Clamp(tr.BladeTall - 1.7f, 0, 2.6f), back = 12.8f + fast * 2.2f + wide * .75f + hi * .6f - slow * .9f, up = 8.6f + fast * .8f + wide * .55f + hi * 1.2f - slow * .4f; back += tallK * .6f; up += tallK * 5.5f; back += kick * 1.6f;
             float wantD = Mathf.Sqrt(back * back + up * up), wantE = Mathf.Atan2(up, back) * Mathf.Rad2Deg; dist = Mathf.Lerp(dist, wantD, D(2.4f, dt)); elev = Mathf.Lerp(elev, wantE, D(2.4f, dt)); kick = Mathf.MoveTowards(kick, 0, dt * 1.5f);
             // a little to the side the snow is not thrown to: the bank grows in the picture, and the clean strip runs out of the corner of it
-            var bl = G.R.T.Blade; float wantS = tune[3] * (bl.Cast == Cast.Left ? -1 : 1) * (1 - tallK * .45f); side = Mathf.Lerp(side, wantS, D(1.1f, dt));
-            float ye = yaw * Mathf.Rad2Deg + orbYaw, el = Mathf.Clamp(elev + orbPitch, 6, 76), di = dist, aheadM = tune[2] + fast * 2.5f - tallK * .8f; ye += side;
+            var bl = G.R.T.Blade; float wantS = -14 * (bl.Cast == Cast.Left ? -1 : 1) * (1 - tallK * .45f); side = Mathf.Lerp(side, wantS, D(1.1f, dt));
+            float ye = yaw * Mathf.Rad2Deg + orbYaw, el = Mathf.Clamp(elev + orbPitch, 6, 76), di = dist, aheadM = 5 + fast * 2.5f - tallK * .8f; ye += side;
             // the title: round the front, low, drifting
             float sway = Mathf.Sin(driftT * .09f) * 13, tYaw = tr.Yaw * Mathf.Rad2Deg + TitlePose.x + sway; float dy = Mathf.DeltaAngle(ye, tYaw); if (dy < 0) dy += 360; ye += dy * tk; el = Mathf.Lerp(el, TitlePose.z + Mathf.Sin(driftT * .13f + 1) * 1.5f + tallK * 6, tk); di = Mathf.Lerp(di, TitlePose.y * (1 + tallK * .55f), tk); aheadM = Mathf.Lerp(aheadM, 1.2f, tk);
             Heading = (yaw + orbYaw * Mathf.Deg2Rad); if (tk > .02f) Heading = Mathf.LerpAngle(Heading * Mathf.Rad2Deg, tr.Yaw * Mathf.Rad2Deg, Mathf.Clamp01(tk * 4)) * Mathf.Deg2Rad;
 
             // stand there, and look over the blade
             float yr = ye * Mathf.Deg2Rad, er = el * Mathf.Deg2Rad; var dir = new Vector3(-Mathf.Sin(yr) * Mathf.Cos(er), Mathf.Sin(er), -Mathf.Cos(yr) * Mathf.Cos(er)); var hub = piv + Vector3.up * Mathf.Lerp(.3f, 1.1f, tk);
-            float clear = Clear(hub, dir, di); near = clear < near ? Mathf.Lerp(near, clear, D(14, ud)) : Mathf.Lerp(near, clear, D(1.6f, ud)); float r = Mathf.Max(3.6f, di * near); if (near < .98f) { er = Mathf.Lerp(er, Mathf.Max(er, 58 * Mathf.Deg2Rad), Mathf.Clamp01((1 - near) * 1.15f)); dir = new Vector3(-Mathf.Sin(yr) * Mathf.Cos(er), Mathf.Sin(er), -Mathf.Cos(yr) * Mathf.Cos(er)); }
-            var at = hub + dir * r; float need = Lift(hub, at); lift = need > lift ? Mathf.Lerp(lift, need, D(9, ud)) : Mathf.Lerp(lift, need, D(1.8f, ud)); at.y += lift; float floor = Top(at.x, at.z) + .7f; if (at.y < floor) at.y = floor;
+            float clear = Clear(hub, dir, di); near = clear < near ? Mathf.Lerp(near, clear, D(10, ud)) : Mathf.Lerp(near, clear, D(1.3f, ud)); float r = di; // a wall behind her: do not creep up on her, climb. As far out as there is room, and the rest of the way up
+            if (near < .99f) { float room = di * Mathf.Cos(er) * near; er = Mathf.Max(er, Mathf.Min(Mathf.Acos(Mathf.Clamp01(room / di)), 79 * Mathf.Deg2Rad)); r = Mathf.Clamp(room / Mathf.Cos(er), Mathf.Min(9, di), di); dir = new Vector3(-Mathf.Sin(yr) * Mathf.Cos(er), Mathf.Sin(er), -Mathf.Cos(yr) * Mathf.Cos(er)); }
+            var at = hub + dir * r; var shy = tk > .5f ? default : Walls.Shy(new V2(at.x, at.z), 2.4f); nudge = Vector3.Lerp(nudge, new Vector3(shy.X, 0, shy.Z), D(3.5f, ud)); at += nudge * (1 - tk); float need = Lift(hub, at); lift = need > lift ? Mathf.Lerp(lift, need, D(9, ud)) : Mathf.Lerp(lift, need, D(1.8f, ud)); at.y += lift; float floor = Top(at.x, at.z) + .7f; if (at.y < floor) at.y = floor;
             float ahead = Mathf.Cos(orbYaw * Mathf.Deg2Rad) * aheadM; var look = piv + new Vector3(f.X, 0, f.Z) * 0 + Quaternion.Euler(0, ye * (1 - tk) + tr.Yaw * Mathf.Rad2Deg * tk, 0) * Vector3.forward * Mathf.Lerp(Mathf.Max(ahead, 1.5f), aheadM, tk) + Vector3.up * Mathf.Lerp(.7f, 1.75f, tk);
             var rot = Quaternion.LookRotation((look - at).sqrMagnitude > .01f ? look - at : Vector3.forward);
 
             // width of view
-            fovKick = Mathf.Lerp(fovKick, calm ? 0 : kick * 7, D(9, dt)); float wantF = Mathf.Lerp(tune[4], tune[4] + 7, fast * fast) + tallK * 11; wantF = Mathf.Lerp(wantF, 40 + tallK * 12, tk); fov = Mathf.Lerp(fov, wantF, D(3, dt)); float fv = Mathf.Clamp(fov + fovKick, 20, 80);
+            fovKick = Mathf.Lerp(fovKick, calm ? 0 : kick * 7, D(9, dt)); float wantF = Mathf.Lerp(52, 59, fast * fast) + tallK * 11; wantF = Mathf.Lerp(wantF, 40 + tallK * 12, tk); fov = Mathf.Lerp(fov, wantF, D(3, dt)); float fv = Mathf.Clamp(fov + fovKick, 20, 80);
             // set pieces
             if (holding || holdK > 0)
             {
@@ -104,6 +104,6 @@ namespace TenFoot
         /// <summary>How much higher the camera has to stand so that no ground or snow is between it and her.</summary>
         static float Lift(Vector3 hub, Vector3 at) { float need = 0; for (int i = 3; i <= 10; i++) { float t = i / 10f; var q = Vector3.Lerp(hub, at, t); float over = Top(q.x, q.z) + (i == 10 ? 1.3f : .45f) - q.y; if (over > 0) need = Mathf.Max(need, over / t); } return Mathf.Min(need, 14); }
         /// <summary>How much of the way back is free of walls, 0..1. Trees and posts do not count: one of those in the picture for a moment is better than a camera that jumps.</summary>
-        static float Clear(Vector3 hub, Vector3 dir, float far) { var a = new V2(hub.x, hub.z); var d = new V2(dir.x, dir.z) * far; float t = Walls.Ray(a, a + d, .7f, 5); float len = d.Len; return t >= 1 || len < .1f ? 1 : Mathf.Clamp((t * len - .5f) / len, .12f, 1); }
+        static float Clear(Vector3 hub, Vector3 dir, float far) { var a = new V2(hub.x, hub.z); var d = new V2(dir.x, dir.z) * far; float t = Walls.Ray(a, a + d, .7f, 5); float len = d.Len; return t >= 1 || len < .1f ? 1 : Mathf.Clamp((t * len - .5f) / len, .1f, 1); }
     }
 }

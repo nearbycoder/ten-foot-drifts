@@ -88,11 +88,11 @@ Shader "TenFoot/World"
                 else if (L == 18) { s.rough = .04+.12*wn.g*TF_ON(3); s.albedo *= .30; s.metal = .25; snowy = .5; }
                 else if (L == 21) { half4 q = Noise4(i.os.xy*2.1+i.os.z); s.albedo *= 1+(q.g-.5)*.18*TF_ON(1); s.through = half3(1.0, .32, .18)*.8; s.thick = .45; snowy = 0; }
                 else if (L == 23) { half4 q = Noise4(i.os.xz*.35+i.os.y*.29); s.n = normalize(gn+(half3(q.g, q.r, q.b)-.5)*.5*TF_ON(2)); s.albedo *= lerp(1, .75+.5*q.r, TF_ON(1)); s.through = lerp(half3(.7, 1.0, 1.15), half3(1.1, .8, .45), step(s.albedo.b, s.albedo.r))*1.2; s.thick = .1; s.rough = saturate(s.rough+q.b*.35*TF_ON(3)); snowy = .6; }
-                else if (L == 20) { half3 c = s.albedo; half k = life*(.94+.06*sin(_TF_Time.x*2.1+i.ws.x)); glow += c*c*k*(4.5+4.5*_TF_Time.z)*i.at.w; s.albedo = c*(.45-.25*k); s.through = 1; s.thick = .2; snowy = .4; }
+                else if (L == 20) { half3 c = s.albedo; half k = life*(.94+.06*sin(_TF_Time.x*2.1+i.ws.x)); glow += c*c*k*(5.0+13.0*_TF_Time.z*_TF_Time.z)*i.at.w; s.albedo = c*(.45-.25*k); s.through = 1; s.thick = .2; snowy = .4; }
                 else if (L == 22) { glow = s.albedo*(1.2+i.col.a*10)*i.at.w; snowy = .3; }
                 else if (L == 19)
                 {
-                    half3 base = s.albedo; half fz = 1-thaw, fr = saturate(wn.g*1.6-.62+shut*.8)*fz; glow += Room(i.os, on, gn, v, life, base)*(1.35+1.0*_TF_Time.z)*(1-fr*.35); s.albedo = lerp(half3(.012, .018, .028), half3(.45, .54, .64), fr*.5*(1-life*.7)); s.rough = .05+fr*.5; s.metal = .1; s.n = normalize(gn+(wn.rga-.5)*.02); snowy = .35;
+                    half3 base = s.albedo; half fz = 1-thaw, fr = saturate(wn.g*1.6-.62+shut*.8)*fz; glow += Room(i.os, on, gn, v, life, base)*(1.35+1.9*_TF_Time.z*_TF_Time.z)*(1-fr*.35); s.albedo = lerp(half3(.012, .018, .028), half3(.45, .54, .64), fr*.5*(1-life*.7)); s.rough = .05+fr*.5; s.metal = .1; s.n = normalize(gn+(wn.rga-.5)*.02); snowy = .35;
                 }
                 // years of weather: dirt where the air never moves, streaks down walls, splashes near the ground
                 half wall = saturate(1-abs(gn.y)*1.6);

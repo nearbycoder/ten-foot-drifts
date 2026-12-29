@@ -132,7 +132,7 @@ namespace TenFoot
                 natural = H; var level = new List<float>(); foreach (var a in areas) level.Add(a.Ice ? c.LakeY : float.IsNaN(a.Y) ? PadLevel(new V2(a.X, a.Z), .25f) : a.Y); var sl = new List<float>(); foreach (var s in sites) sl.Add(PadLevel(s.Pos, .7f));
                 for (int i = 0; i < areas.Count; i++) if (!areas[i].Ice) { var a = areas[i]; Flat(a.X, a.Z, a.HX + 1, a.HZ + 1, a.Yaw, level[i], 11, a.Oval); }
                 for (int i = 0; i < sites.Count; i++) { var s = sites[i]; if (OnLake(s.Pos)) continue; float y = sl[i]; for (int k = 0; k < areas.Count; k++) if (!areas[k].Ice && Inside(areas[k], s.Pos)) y = level[k]; if (s.Model == "tunnel_portal") y = Halt; bool small = s.HX < 4.5f; Flat(s.Pos.X, s.Pos.Z, small ? s.HX * .6f : s.HX - 1, small ? s.HZ * .6f : s.HZ - 1, s.Yaw, y, small ? 4 : 9); }
-                Flat(311, 714.9f, 10, 3.6f, 0, Halt, 4); // the line runs level into the hill
+                Flat(314, 714.5f, 8, 9.5f, 0, Halt, 6); // the line runs level into the hill
             }
             bool OnLake(V2 p, float k = 1) { float dx = (p.X - c.LakeCentre.X) / c.LakeRX, dz = (p.Z - c.LakeCentre.Z) / c.LakeRZ; return dx * dx + dz * dz < k; }
             static bool Inside(AreaPlan a, V2 p) { Turn(a.Yaw, out float s, out float k); float dx = p.X - a.X, dz = p.Z - a.Z, lx = (dx * k - dz * s) / a.HX, lz = (dx * s + dz * k) / a.HZ; return a.Oval ? lx * lx + lz * lz < 1 : MathF.Abs(lx) < 1 && MathF.Abs(lz) < 1; }
@@ -159,7 +159,7 @@ namespace TenFoot
             {
                 foreach (var s in sites)
                 {
-                    var (fx, fz) = Foot(s.Model); fx *= s.Scale; fz *= s.Scale; if (fx + fz < 4 || OnLake(s.Pos) || s.Model == "tunnel_portal") continue; V2 front = s.Pos + V2.Dir(s.Yaw) * (fz + 1.5f); float y = .35f * Bi(H, s.Pos.X, s.Pos.Z) + .65f * Bi(H, front.X, front.Z); float hx = fx + .8f, hz = fz + .8f, soft = 5, R = MathF.Sqrt(hx * hx + hz * hz) + soft; Turn(s.Yaw, out float sn, out float cs);
+                    var (fx, fz) = Foot(s.Model); fx *= s.Scale; fz *= s.Scale; if (fx + fz < 2.6f || OnLake(s.Pos) || s.Kind == SiteKind.Spring || s.Model == "tunnel_portal") continue; V2 front = s.Pos + V2.Dir(s.Yaw) * (fz + 1.5f); float y = .35f * Bi(H, s.Pos.X, s.Pos.Z) + .65f * Bi(H, front.X, front.Z); float hx = fx + .8f, hz = fz + .8f, soft = fx + fz < 4 ? 3 : 5, R = MathF.Sqrt(hx * hx + hz * hz) + soft; Turn(s.Yaw, out float sn, out float cs);
                     for (int z = Math.Max(0, (int)(s.Pos.Z - R)); z <= Math.Min(Size, s.Pos.Z + R); z++) for (int x = Math.Max(0, (int)(s.Pos.X - R)); x <= Math.Min(Size, s.Pos.X + R); x++)
                     { float dx = x - s.Pos.X, dz = z - s.Pos.Z, ex = MathF.Max(0, MathF.Abs(dx * cs - dz * sn) - hx), ez = MathF.Max(0, MathF.Abs(dx * sn + dz * cs) - hz), d = MathF.Sqrt(ex * ex + ez * ez); if (d >= soft) continue; int i = z * W + x; H[i] = Mth.Lerp(H[i], y, (1 - Mth.Smooth(0, soft, d)) * Mth.Smooth(-.2f, 2.5f, near[i])); }
                 }
@@ -176,7 +176,8 @@ namespace TenFoot
             {
                 const float K = .74f, KD = K * 1.4142f, Far = 1e6f; int n = W * W; var E = new float[n]; var F = new float[n]; var lo = new float[n]; var hi = new float[n]; var still = new bool[n]; Array.Fill(E, Far); Array.Fill(F, -Far);
                 for (int i = 0; i < n; i++) if (near[i] <= .4f) Seed(i);
-                foreach (var a in areas) if (!a.Ice) Raster(a.X, a.Z, a.HX + 1, a.HZ + 1, a.Yaw, a.Oval, 1, (i, x, z) => Seed(z * W + x)); foreach (var s in sites) { var (fx, fz) = Foot(s.Model); if (fx + fz > 4 && !OnLake(s.Pos)) Raster(s.Pos.X, s.Pos.Z, fx + 1.5f, fz + 1.5f, s.Yaw, false, 1, (i, x, z) => Seed(z * W + x)); }
+                foreach (var a in areas) if (!a.Ice) Raster(a.X, a.Z, a.HX + 1, a.HZ + 1, a.Yaw, a.Oval, 1, (i, x, z) => Seed(z * W + x)); foreach (var s in sites) { var (fx, fz) = Foot(s.Model); if (fx + fz > 2.6f && !OnLake(s.Pos)) Raster(s.Pos.X, s.Pos.Z, fx + 1.5f, fz + 1.5f, s.Yaw, false, 1, (i, x, z) => Seed(z * W + x)); }
+                Raster(314, 714.5f, 8.5f, 9.5f, 0, false, 1, (i, x, z) => Seed(z * W + x));
                 void Seed(int i) { still[i] = true; E[i] = F[i] = lo[i] = hi[i] = H[i]; }
                 void Step(int i, int j, float d) { if (still[i]) return; float e = E[j] + d; if (e < E[i]) { E[i] = e; lo[i] = lo[j]; } e = F[j] - d; if (e > F[i]) { F[i] = e; hi[i] = hi[j]; } }
                 for (int z = 1; z < W - 1; z++) for (int x = 1; x < W - 1; x++) { int i = z * W + x; Step(i, i - 1, K); Step(i, i - W, K); Step(i, i - W - 1, KD); Step(i, i - W + 1, KD); }
@@ -328,6 +329,8 @@ namespace TenFoot
                 for (int i = 0; i < main.Pts.Length && main.Len[i] < 110; i += 2) { V2 p = main.Pts[i]; float hold = 1 - Mth.Smooth(58, 105, main.Len[i]); for (int z = (int)p.Z - 13; z <= p.Z + 13; z++) for (int x = (int)p.X - 13; x <= p.X + 13; x++) { float d = (new V2(x, z) - p).Len, k = (1 - Mth.Smooth(5.5f, 13, d)) * hold; if (k <= 0) continue; int q = z * W + x; float want = .55f + (Noise.Value(x * .11f, z * .11f, 91) - .5f) * .1f; S[q] = Mth.Lerp(S[q], want, k * .5f); } }
                 // clear at the depot door, so the truck stands on tarmac
                 V2 o = c.Start; V2 f = V2.Dir(c.StartYaw); for (int z = (int)o.Z - 14; z <= o.Z + 14; z++) for (int x = (int)o.X - 14; x <= o.X + 14; x++) { V2 d = new V2(x, z) - o; float al = d.Dot(f), ac = MathF.Abs(d.Dot(f.Right)); float k = Mth.Smooth(2.2f, 5, al) + Mth.Smooth(4.5f, 8, ac); S[z * W + x] *= Mth.Clamp01(k + .02f); }
+                // and none of it on the depot floor: it has a roof
+                V2 h = V2.Dir(c.DepotYaw); for (int z = (int)c.Depot.Z - 12; z <= c.Depot.Z + 12; z++) for (int x = (int)c.Depot.X - 12; x <= c.Depot.X + 12; x++) { V2 d = new V2(x, z) - c.Depot; if (MathF.Abs(d.Dot(h)) < 7.4f && MathF.Abs(d.Dot(h.Right)) < 8.5f) S[z * W + x] = 0; }
             }
 
             void Finish()

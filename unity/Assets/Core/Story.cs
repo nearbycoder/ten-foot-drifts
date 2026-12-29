@@ -13,7 +13,7 @@ namespace TenFoot
         /// <summary>Something happened. A story cue plays all of its lines once; the others give one line each time and start again when they have all been heard.</summary>
         public void Cue(string id)
         {
-            if (!cues.TryGetValue(id, out var q)) return; bool all = StoryLines.Whole(id); if (all) { int first = id.StartsWith("thaw") || id is "notice" or "ending" ? 0 : -1; if (first == 0) { queue.RemoveAll(l => l.Cue is "roads" or "low" || l.Cue.StartsWith("site") || l.Cue.StartsWith("buy")); gap = MathF.Min(gap, .8f); } /* big news goes first */ foreach (var l in q) if (!Used(l) && !queue.Contains(l)) { if (first >= 0) queue.Insert(first++, l); else queue.Add(l); } return; }
+            if (!cues.TryGetValue(id, out var q)) return; bool all = StoryLines.Whole(id); if (all) { int first = id.StartsWith("thaw") || id is "notice" or "ending" ? 0 : -1; if (id == "ending") { queue.Clear(); gap = MathF.Min(gap, .8f); } else if (first == 0) { queue.RemoveAll(l => l.Cue is "roads" or "low" || l.Cue.StartsWith("site") || l.Cue.StartsWith("buy")); gap = MathF.Min(gap, .8f); } /* big news goes first */ foreach (var l in q) if (!Used(l) && !queue.Contains(l)) { if (first >= 0) queue.Insert(first++, l); else queue.Add(l); } return; }
             if (queue.Count > 3) return; StoryLine pick = null; foreach (var l in q) if (!Used(l) && !queue.Contains(l)) { pick = l; break; }
             if (pick == null && StoryLines.Again(id)) { foreach (var l in q) r.S.Flags.Remove(l.Key); pick = q[(int)(Rand() * q.Count) % q.Count]; } if (pick != null) { if (id is "low" or "iced" or "towed") queue.Insert(0, pick); else queue.Add(pick); }
         }
@@ -22,8 +22,8 @@ namespace TenFoot
         public void Tick(float dt)
         {
             if (!begun) { begun = true; if (r.S.PlayTime < 5) Cue("start"); for (int i = 1; i <= r.S.Act; i++) if (!r.S.Ended) Cue("act" + i); }
-            if (r.S.TotalPounds > 3) Once("first"); if (r.S.Homecoming) Once("home"); quiet += dt; if ((gap -= dt) > 0) return; if (queue.Count > 0) { var l = queue[0]; queue.RemoveAt(0); Say(l); idle = 70 + 45 * Rand(); return; }
-            if (r.S.ThawRegion >= 0) return; if (quiet > 15 && (look -= dt) < 0) { look = 1; if (Why()) { idle = 70 + 45 * Rand(); return; } } if ((idle -= dt) > 0) return; idle = 70 + 45 * Rand(); Chat();
+            if (r.S.TotalPounds > 3) Once("first"); if (r.S.Homecoming || r.S.Ended && (r.C.Depot - r.Truck).Len2 < 1600) Once("home"); /* over the last picture, not after it */ quiet += dt; if ((gap -= dt) > 0) return; if (queue.Count > 0) { var l = queue[0]; queue.RemoveAt(0); Say(l); idle = 70 + 45 * Rand(); return; }
+            if (r.S.ThawRegion >= 0 || r.S.Ended && !r.S.Homecoming) return; if (quiet > 15 && (look -= dt) < 0) { look = 1; if (Why()) { idle = 70 + 45 * Rand(); return; } } if ((idle -= dt) > 0) return; idle = 70 + 45 * Rand(); Chat();
         }
         void Once(string id) { if (Has(id)) Cue(id); }
         /// <summary>The mystery comes out with the road, not with the clock: a slow driver and a fast one both know everything before the machine.</summary>
@@ -106,7 +106,7 @@ namespace TenFoot
             // ---- cold
             L("low", P, "Your windows are going white, love. Somewhere warm, soon.", "That is frost on the inside. The inside is meant to be your side.", "The stove is down to one lump. There is a kettle on wherever there is a light on."); L("low", M, "You are getting cold. I can tell from the steering. Go and sit by somebody's fire."); L("low", P, "If you cannot feel your feet, they are the ones on the pedals. Go and get warm.");
             L("iced", P, "She has iced over. Stay put. Somebody always comes. It is that sort of county.", "Right, that is ice. Hazards on. There is a rope on its way, and a man attached to it.");
-            L("towed", P, "They found you with a rope and a flask. They always do. Nobody is counting.", "Back in the warm. Nothing lost but a bit of dignity, and we keep a spare."); L("towed", M, "I towed you in. You were asleep. You said 'left a bit', and you were right."); L("towed", P, "The man who towed you says not to mention it. He has mentioned it to everybody.", "Towed in again. It was tomato soup this time. Standards are rising.", "You have been towed. It happens to everybody. It happens to you quite a lot.");
+            L("towed", P, "They found you with a rope and a flask. They always do. Nobody is counting.", "Back in the warm. They have stopped asking how you do it. They just bring the rope."); L("towed", M, "I towed you in. You were asleep. You said 'left a bit', and you were right."); L("towed", P, "The man who towed you says not to mention it. He has mentioned it to everybody.", "Towed in again. It was tomato soup this time. Standards are rising.", "You have been towed. It happens to everybody. It happens to you quite a lot.");
             L("avalanche", P, "That was the sound of a mountain putting its shopping down.", "The slope has come down. The seismograph at the school drew a hat."); L("avalanche", T, "Minutes. A noise was heard. The committee resolved not to ask."); L("avalanche", M, "Dad did that with a trumpet. He could not play the trumpet. It never seemed to matter.");
             L("route", M, "I have got that. Wide at the gate, slow at the corner, and you hum at the end.", "Again? No, no. I liked it. I will do it till the wheels come off.");
 

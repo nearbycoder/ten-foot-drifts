@@ -55,7 +55,7 @@ namespace TenFoot
 
         // ---------------------------------------------------------------- hands on the controls
         static bool horn, use, any; static void Hands(Inp i) { i.Move = stick; i.Boost = boost; if (horn) i.Horn = true; if (use) i.Use = true; if (any) i.Tap = i.Any = true; horn = use = any = false; }
-        static void Steer(V2 to, float amount = 1) { var d = to - G.Truck.Pos; float a = d.Yaw - G.Eye.Heading; stick = d.Len < .05f ? Vector2.zero : new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * amount; }
+        static void Steer(V2 to, float amount = 1, bool reverse = false) { var d = to - G.Truck.Pos; float yaw = d.Yaw, off = Mth.Angle(G.Truck.Yaw, yaw); if (!reverse && Mathf.Abs(off) > 1.25f) { if (Mathf.Abs(off) < 2.6f || turning == 0) turning = off > 0 ? 1 : -1; yaw = G.Truck.Yaw + turning * 1.25f; } else turning = 0; /* round in a circle: pointing her straight back would make her reverse with the blade up */ float a = yaw - G.Eye.Heading; stick = d.Len < .05f ? Vector2.zero : new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * amount; }
 
         /// <summary>Once per step of the game, after everything else in it.</summary>
         public static void Tick(float dt)
@@ -74,7 +74,7 @@ namespace TenFoot
         }
 
         // ---------------------------------------------------------------- what to do
-        sealed class Job { public string Name; public List<V2> Path = new(); public int At; public float Since, Best, Still; public V2 Last; public int Seg = -1, Site = -1, Slope = -1; public bool Warm, Work, Goal; public Action Then; public int Tries; }
+        sealed class Job { public string Name; public List<V2> Path = new(); public int At, WorkAt; public float Since, Best, Still; public V2 Last; public int Seg = -1, Site = -1, Slope = -1; public bool Warm, Work, Goal; public Action Then; public int Tries; }
         static Job job; static readonly Dictionary<int, int> tried = new();
         static void Play(float dt)
         {
@@ -86,7 +86,7 @@ namespace TenFoot
             // the leash
             if (!job.Warm && !r.InWarm && !Fast) { V2 w = r.NearestWarm(t.Pos); float away = (w - t.Pos).Len; if (r.SecondsLeft < away / Mathf.Max(2, r.T.TopSpeed * .5f) * 1.6f + 6) { job = Go("get warm", w); job.Warm = true; if (r.T.Flask && s.FlaskFull) r.UseFlask(); } }
             if (job.Warm && r.InWarm) { stick = Vector2.zero; if (s.Heat > .97f) job = null; else return; if (job == null) return; }
-            if (job.Slope >= 0 && (G.C.Slopes[job.Slope].Trigger - t.Pos).Len < G.C.Slopes[job.Slope].TriggerRadius * .55f + 3) { if (s.SlopeGone[job.Slope]) { job = null; return; } if ((job.Still += dt) > .5f) { job.Still = 0; if (job.Tries++ % 2 == 0) horn = true; else r.Horn(t.Pos, t.Yaw); } return; }
+            if (job.Slope >= 0 && (G.C.Slopes[job.Slope].Trigger - t.Pos).Len < Mathf.Max(6, G.C.Slopes[job.Slope].TriggerRadius * .5f)) { if (s.SlopeGone[job.Slope]) { job = null; return; } if ((job.Still += dt) > .5f) { job.Still = 0; if (job.Tries++ % 2 == 0) horn = true; else r.Horn(t.Pos, t.Yaw); } return; }
             if (job.Seg >= 0 && s.SegOpen[job.Seg] || job.Site >= 0 && s.SiteOpen[job.Site]) { job = null; return; }
             if (Fast) Slide(dt); else Drive(dt);
         }
@@ -121,7 +121,7 @@ namespace TenFoot
         static Job Clear(Segment g, int again)
         {
             var c = G.C; V2 me = G.Truck.Pos; var lanes = new List<(V2 a, V2 b)>(); float w = Mathf.Max(2, G.R.T.Blade.Width * .82f), shift = again * .8f % 2; List<V2> work = new();
-            if (g.RoadId >= 0) { var road = c.Roads[g.RoadId]; float hw = road.HalfWidth + .3f; bool flip = (road.At(g.S0) - me).Len > (road.At(g.S1) - me).Len; int n = Mathf.Max(1, Mathf.CeilToInt(2 * hw / w)); for (int k = 0; k < n; k++) { float off = n == 1 ? 0 : Mathf.Lerp(-hw + w * .5f, hw - w * .5f, k / (n - 1f)) + (again % 2 == 1 ? shift - 1 : 0); bool back = flip ^ k % 2 == 1; float a = g.S0 - 4, b = g.S1 + 4; int m = Mathf.Max(2, (int)((b - a) / 3)); for (int i = 0; i <= m; i++) { float q = Mathf.Clamp(back ? Mathf.Lerp(b, a, i / (float)m) : Mathf.Lerp(a, b, i / (float)m), 0, road.Length); work.Add(road.At(q) + road.Dir(q).Right * off); } } }
+            if (g.RoadId >= 0) { var road = c.Roads[g.RoadId]; float hw = road.HalfWidth + .3f; bool flip = (road.At(g.S0) - me).Len > (road.At(g.S1) - me).Len; int n = Mathf.Max(1, Mathf.CeilToInt(2 * hw / w)); for (int k = 0; k < n; k++) { float off = n == 1 ? 0 : Mathf.Lerp(-hw + w * .5f, hw - w * .5f, k / (n - 1f)) + (again % 2 == 1 ? shift - 1 : 0); bool back = flip ^ (Fast && k % 2 == 1); /* the real one goes forwards, backs up, and takes the next strip, like anybody with a plough */ float a = g.S0 - 5, b = g.S1 + 5; int m = Mathf.Max(2, (int)((b - a) / 3)); for (int i = 0; i <= m; i++) { float q = Mathf.Clamp(back ? Mathf.Lerp(b, a, i / (float)m) : Mathf.Lerp(a, b, i / (float)m), 0, road.Length); work.Add(road.At(q) + road.Dir(q).Right * off); } } }
             else Rows(work, g.Mid, again * .9f, g.Radius + .5f, g.Radius + .5f, w, g.Radius, me, g.Id + 1);
             return Join($"clear {g.Name} #{g.Id}", work, j => j.Seg = g.Id);
         }
@@ -129,10 +129,10 @@ namespace TenFoot
         /// <summary>Rows across a turned box (or a circle), without the places where a wall is, only where there is something of this owner to do.</summary>
         static void Rows(List<V2> to, V2 mid, float yaw, float hx, float hz, float w, float round, V2 me, int owner)
         {
-            V2 f = V2.Dir(yaw), r = f.Right; int n = Mathf.Max(1, Mathf.CeilToInt(2 * hx / w)); bool back = (mid - f * hz - me).Len > (mid + f * hz - me).Len; for (int k = 0; k <= n; k++) { float x = Mathf.Lerp(-hx + w * .4f, hx - w * .4f, k / (float)n), z = round > 0 ? Mathf.Sqrt(Mathf.Max(0, round * round - x * x)) : hz; int m = Mathf.Max(1, (int)(2 * z / 2.5f)); int from = to.Count; bool need = false; for (int i = 0; i <= m; i++) { V2 p = mid + r * x + f * Mathf.Lerp(back ? z : -z, back ? -z : z, i / (float)m); if (G.Snow.Depth(p.X, p.Z) > .04f && G.C.OwnerAt(p.X, p.Z) == owner) need = true; if (!Route.Blocked(p, Fast ? .1f : 1.3f)) to.Add(p); } if (!need) to.RemoveRange(from, to.Count - from); else back = !back; }
+            V2 f = V2.Dir(yaw), r = f.Right; int n = Mathf.Max(1, Mathf.CeilToInt(2 * hx / w)); bool back = (mid - f * hz - me).Len > (mid + f * hz - me).Len; for (int k = 0; k <= n; k++) { float x = Mathf.Lerp(-hx + w * .4f, hx - w * .4f, k / (float)n), z = round > 0 ? Mathf.Sqrt(Mathf.Max(0, round * round - x * x)) : hz; int m = Mathf.Max(1, (int)(2 * z / 2.5f)); int from = to.Count; bool need = false; for (int i = 0; i <= m; i++) { V2 p = mid + r * x + f * Mathf.Lerp(back ? z : -z, back ? -z : z, i / (float)m); if (G.Snow.Depth(p.X, p.Z) > .04f && G.C.OwnerAt(p.X, p.Z) == owner) need = true; if (!Route.Blocked(p, Fast ? .1f : 1.3f)) to.Add(p); } if (!need) to.RemoveRange(from, to.Count - from); else if (Fast) back = !back; }
             if (to.Count == 0) to.Add(mid);
         }
-        static Job Join(string name, List<V2> work, Action<Job> set) { var j = Go(name, work[0]); j.Work = true; j.Path.AddRange(work); set(j); return j; }
+        static Job Join(string name, List<V2> work, Action<Job> set) { var j = Go(name, work[0]); j.Work = true; j.WorkAt = j.Path.Count; j.Path.AddRange(work); set(j); return j; }
 
         // ---------------------------------------------------------------- how to get there
         static void Drive(float dt)
@@ -140,11 +140,11 @@ namespace TenFoot
             var t = G.Truck; var j = job; j.Since += dt; V2 me = t.Pos, nose = me + V2.Dir(t.Yaw) * 2; if (j.At >= j.Path.Count) { bool goal = j.Seg < 0 && j.Site < 0 && !j.Warm && j.Slope < 0; job = null; if (goal && (j.Still += dt) < 0) return; return; }
             float near = j.At == j.Path.Count - 1 ? 2.2f : 3.6f; while (j.At < j.Path.Count && (j.Path[j.At] - me).Len < near) j.At++; if (j.At >= j.Path.Count) return; int look = Mathf.Min(j.At + 1, j.Path.Count - 1); V2 to = (j.Path[look] - j.Path[j.At]).Len < 5 ? j.Path[look] : j.Path[j.At];
             // against something: back off, then a different line
-            if (back > 0) { back -= dt; Steer(me - V2.Dir(t.Yaw + bent) * 6); if (back <= 0) { j.At = Mathf.Min(j.At + 2, j.Path.Count); j.Last = me; j.Still = 0; } return; }
-            Steer(to); j.Still += dt; if ((me - j.Last).Len > 1.2f) { j.Last = me; j.Still = 0; j.Tries = 0; } else if (j.Still > 3.2f) { j.Still = 0; j.Tries++; back = 1.3f; bent = (dice.Next(3) - 1) * .7f; if (j.Tries > 4) { Freed++; Say($"wedged at {me} doing {j.Name}, point {j.At}/{j.Path.Count} {to}, depth {G.Snow.Depth(nose.X, nose.Z):0.0}: lifted on"); Free(false); } }
+            if (back > 0) { back -= dt; Steer(me - V2.Dir(t.Yaw + bent) * 6, 1, true); if (back <= 0) { j.At = Mathf.Min(j.At + 2, j.Path.Count); j.Last = me; j.Still = 0; } return; }
+            bool strip = j.Work && j.At >= j.WorkAt; if (!strip) while (j.At + 1 < j.Path.Count && (j.Path[j.At] - me).Len < 8 && Mathf.Abs(Mth.Angle(t.Yaw, (j.Path[j.At] - me).Yaw)) > 1.3f) j.At++; Steer(to, 1, strip); j.Still += dt; if ((me - j.Last).Len > 1.2f) { j.Last = me; j.Still = 0; j.Tries = 0; } else if (j.Still > 3.2f) { j.Still = 0; j.Tries++; back = 1.3f; bent = (dice.Next(3) - 1) * .7f; if (j.Tries > 4) { Freed++; Say($"wedged at {me} doing {j.Name}, point {j.At}/{j.Path.Count} {to}, depth {G.Snow.Depth(nose.X, nose.Z):0.0}: lifted on"); Free(false); } }
             if (G.R.T.Boost && G.Snow.Depth(nose.X, nose.Z) > 1.1f && time % 4 < 1.4f) boost = true;
         }
-        static float back, bent;
+        static float back, bent; static int turning;
         /// <summary>A helping hand from above.</summary>
         static void Free(bool all)
         {

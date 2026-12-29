@@ -31,15 +31,15 @@ namespace TenFoot
         }
         void Raise((string name, string sub, float seconds, bool big) s)
         {
-            var root = Layer; float k = Mathf.Clamp(Mathf.Min(layerW / 760f, layerH / 620f), .46f, 1.15f), size = (s.big ? 44 : 30) * k, h = (s.big ? 150 : 118) * k; var box = new VisualElement().Dead(); box.style.position = Position.Absolute; box.style.left = box.style.right = 0; box.style.top = Length.Percent(layerH > layerW ? 17 : 12); box.style.alignItems = Align.Center; box.style.overflow = Overflow.Hidden; box.style.height = h + 26 * k;
+            var root = Layer; bool spring = Scene.StartsWith("thaw") || region >= 0 && G.R.S.Thawed[region] && !snowing; float k = Mathf.Clamp(Mathf.Min(layerW / 760f, layerH / 620f), .46f, 1.15f), size = (s.big ? 44 : 30) * k, h = (s.big ? 150 : 118) * k; var box = new VisualElement().Dead(); box.style.position = Position.Absolute; box.style.left = box.style.right = 0; box.style.top = Length.Percent(layerH > layerW ? 17 : 12); box.style.alignItems = Align.Center; box.style.overflow = Overflow.Hidden; box.style.height = h + 26 * k;
             var up = new VisualElement().Dead(); up.style.alignItems = Align.Center; up.style.height = h + 26 * k; float pw = 7 * k;
             var legs = new Pic((p, w, q) => { Draw.Box(p, UI.Hex(0x6E757B), w * .22f, q * .3f, pw, q); Draw.Box(p, UI.Hex(0x9BA3A9), w * .22f, q * .3f, pw * .35f, q); Draw.Box(p, UI.Hex(0x6E757B), w * .78f - pw, q * .3f, pw, q); Draw.Box(p, UI.Hex(0x9BA3A9), w * .78f - pw, q * .3f, pw * .35f, q); }).Fill(); up.Add(legs);
-            var plate = UI.Sign(UI.Green, UI.Cream, 34 * k, 13 * k, region >= 0 && G.R.S.Thawed[region] || G.R.S.Ended && !snowing ? 0 : 1.15f); plate.style.alignItems = Align.Center; plate.style.marginTop = 12 * k; plate.style.maxWidth = layerW - 20; plate.Add(UI.Text(s.name, size, UI.Cream, Face.Sign, TextAnchor.MiddleCenter)); if (!string.IsNullOrEmpty(s.sub)) { var l = UI.Text(s.sub, size * .4f, UI.Yellow, Face.Text, TextAnchor.MiddleCenter, true); l.style.maxWidth = layerW - 60; plate.Add(l); } up.Add(plate); box.Add(up);
-            var drift = new Pic((p, w, q) => Drift(p, w, q)).Dead(); drift.style.position = Position.Absolute; drift.style.bottom = 0; drift.style.height = 34 * k; drift.style.width = Mathf.Min(layerW * .92f, 620 * k); box.Add(drift); root.Add(box); up.style.translate = new Translate(0, h + 50); board = new Board_ { Box = box, Up = up, For = s.seconds, H = h };
+            var plate = UI.Sign(UI.Green, UI.Cream, 34 * k, 13 * k, spring ? 0 : 1.15f); plate.style.alignItems = Align.Center; plate.style.marginTop = 12 * k; plate.style.maxWidth = layerW - 20; plate.Add(UI.Text(s.name, size, UI.Cream, Face.Sign, TextAnchor.MiddleCenter)); if (!string.IsNullOrEmpty(s.sub)) { var l = UI.Text(s.sub, size * .4f, UI.Yellow, Face.Text, TextAnchor.MiddleCenter, true); l.style.maxWidth = layerW - 60; plate.Add(l); } up.Add(plate); box.Add(up);
+            var drift = new Pic((p, w, q) => Drift(p, w, q, spring)).Dead(); drift.style.position = Position.Absolute; drift.style.bottom = 0; drift.style.height = 34 * k; drift.style.width = Mathf.Min(layerW * .92f, 620 * k); box.Add(drift); root.Add(box); up.style.translate = new Translate(0, h + 50); board = new Board_ { Box = box, Up = up, For = s.seconds, H = h };
         }
-        static void Drift(Painter2D p, float w, float h)
+        static void Drift(Painter2D p, float w, float h, bool grass)
         {
-            for (int k = 0; k < 2; k++) { p.fillColor = k == 0 ? UI.Hex(0xC4D4EA) : UI.Hex(0xF4F8FE); p.BeginPath(); p.MoveTo(new Vector2(0, h)); const int n = 22; for (int i = 0; i <= n; i++) { float u = i / (float)n, e = Mathf.Sin(u * Mathf.PI); p.LineTo(new Vector2(u * w, h - h * Mathf.Pow(e, .7f) * (.62f + .3f * Mathf.Sin(u * 9 + k * 1.7f) * e + (k == 0 ? .14f : 0)) + k * h * .1f)); } p.LineTo(new Vector2(w, h)); p.ClosePath(); p.Fill(); }
+            for (int k = 0; k < 2; k++) { p.fillColor = grass ? k == 0 ? UI.Hex(0x4C7432) : UI.Hex(0x6E9C46) : k == 0 ? UI.Hex(0xC4D4EA) : UI.Hex(0xF4F8FE); p.BeginPath(); p.MoveTo(new Vector2(0, h)); const int n = 22; for (int i = 0; i <= n; i++) { float u = i / (float)n, e = Mathf.Sin(u * Mathf.PI); p.LineTo(new Vector2(u * w, h - h * Mathf.Pow(e, .7f) * (.62f + .3f * Mathf.Sin(u * 9 + k * 1.7f) * e + (k == 0 ? .14f : 0)) + k * h * .1f)); } p.LineTo(new Vector2(w, h)); p.ClosePath(); p.Fill(); }
         }
 
         // ---------------------------------------------------------------- hold this
@@ -54,12 +54,12 @@ namespace TenFoot
         }
 
         // ---------------------------------------------------------------- credits, as things at the side of the road
-        sealed class Post { public VisualElement Box; public Vector3 At; public bool On; public float W = 200, H = 90, Fade; }
+        sealed class Post { public VisualElement Box; public Vector3 At; public bool On; public float W = 200, H = 90, Fade, Dim; }
         readonly List<Post> posts = new();
         void Plant(Vector3 at, string small, string large, bool region)
         {
             if (Layer == null) return; Post p = null; foreach (var q in posts) if (!q.On) p = q; if (p == null) { p = new Post(); posts.Add(p); } p.Box?.RemoveFromHierarchy();
-            p.At = at; p.On = true; p.Fade = 0; p.Box = new VisualElement().Dead(); p.Box.style.position = Position.Absolute; p.Box.style.left = p.Box.style.top = 0; p.Box.style.alignItems = Align.Center; p.Box.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(100)); var plate = region ? UI.Sign(UI.Cream, UI.Ink, 26, 12, 6) : UI.Sign(UI.Green, UI.Cream, 26, 12, 6); plate.style.alignItems = Align.Center; var ink = region ? UI.Ink : UI.Cream; if (!string.IsNullOrEmpty(small)) plate.Add(UI.Text(small, 19, region ? UI.InkSoft : UI.Yellow, Face.Text, TextAnchor.MiddleCenter)); plate.Add(UI.Text(large, 33, ink, Face.Sign, TextAnchor.MiddleCenter)); p.Box.Add(plate);
+            p.At = at; p.On = true; p.Fade = p.Dim = 0; p.Box = new VisualElement().Dead(); p.Box.style.position = Position.Absolute; p.Box.style.left = p.Box.style.top = 0; p.Box.style.alignItems = Align.Center; p.Box.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(100)); float lying = G.R.S.Thawed[(int)G.C.RegionOf(at.x, at.z)] ? 0 : 1; var plate = region ? UI.Sign(UI.Cream, UI.Ink, 26, 13, lying) : UI.Sign(UI.Green, UI.Cream, 26, 13, lying); plate.style.alignItems = Align.Center; var ink = region ? UI.Ink : UI.Cream; if (!string.IsNullOrEmpty(small)) plate.Add(UI.Text(small, 19, region ? UI.InkSoft : UI.Yellow, Face.Text, TextAnchor.MiddleCenter)); plate.Add(UI.Text(large, 33, ink, Face.Sign, TextAnchor.MiddleCenter)); p.Box.Add(plate);
             p.Box.Add(new Pic((d, w, h) => { Draw.Box(d, UI.Hex(0x5F666C), w * .2f, 0, 7, h); Draw.Box(d, UI.Hex(0x5F666C), w * .8f - 7, 0, 7, h); }, 150, 74)); p.Box.style.opacity = 0; layer.Insert(0, p.Box);
         }
         void Posts()
@@ -68,8 +68,8 @@ namespace TenFoot
             foreach (var p in posts)
             {
                 if (!p.On) continue; var d = p.At - t.position; float z = Vector3.Dot(d, t.forward); bool gone = Vector3.Dot(p.At - G.At(T.Pos), t.forward) < -3 && z < 6 || z < 1.5f; p.Fade = Mathf.MoveTowards(p.Fade, gone || z > 70 ? 0 : 1, Dt * (gone ? 3 : 1.6f)); if (gone && p.Fade <= 0) { p.On = false; p.Box.RemoveFromHierarchy(); p.Box = null; continue; }
-                if (z < 1.5f) { p.Box.style.opacity = p.Fade; continue; } var r = p.Box.layout; if (r.width > 1) { p.W = r.width; p.H = r.height; } float x = Vector3.Dot(d, t.right) / (z * tan * asp) * .5f + .5f, y = .5f - Vector3.Dot(d, t.up) / (z * tan) * .5f; float s = Mathf.Min(3.1f * layerH / (2 * z * tan) / p.H, (layerW - 16) / p.W, 1.5f); float half = p.W * s * .5f, px = Mathf.Clamp(x * layerW, Mathf.Min(half + 6, layerW * .5f), Mathf.Max(layerW - half - 6, layerW * .5f)), py = Mathf.Clamp(y * layerH, p.H * s + 6, layerH + p.H * s * .3f);
-                p.Box.style.translate = new Translate(px - p.W * .5f, py - p.H); p.Box.style.scale = new Scale(new Vector3(s, s, 1)); p.Box.style.opacity = p.Fade;
+                if (z < 1.5f) { p.Box.style.opacity = p.Fade; continue; } var r = p.Box.layout; if (r.width > 1) { p.W = r.width; p.H = r.height; } float x = Vector3.Dot(d, t.right) / (z * tan * asp) * .5f + .5f, y = .5f - Vector3.Dot(d, t.up) / (z * tan) * .5f; float s = Mathf.Min(Mathf.Clamp(4.2f * layerH / (2 * z * tan) / p.H, .46f * layerH / 720, 1.3f * layerH / 720), (layerW - 16) / p.W); float half = p.W * s * .5f, px = Mathf.Clamp(x * layerW, Mathf.Min(half + 6, layerW * .5f), Mathf.Max(layerW - half - 6, layerW * .5f)), py = Mathf.Clamp(y * layerH, p.H * s + 6, layerH + p.H * s * .3f);
+                p.Box.style.translate = new Translate(px - p.W * .5f, py - p.H); p.Box.style.scale = new Scale(new Vector3(s, s, 1)); if (px - half < Mathf.Min(470, layerW * .4f) && py > layerH - 130) p.Dim = Mathf.MoveTowards(p.Dim, 1, Dt * 3); /* the wireless is there */ p.Box.style.opacity = p.Fade * (1 - p.Dim);
             }
         }
         void ClearPosts() { foreach (var p in posts) { p.Box?.RemoveFromHierarchy(); p.Box = null; p.On = false; } }

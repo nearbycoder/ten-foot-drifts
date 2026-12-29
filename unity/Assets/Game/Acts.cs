@@ -35,7 +35,7 @@ namespace TenFoot
         void Begin(string name, Func<IEnumerator> make) => next.Enqueue((name, make));
         void End()
         {
-            run = null; Scene = ""; skip = false; var t = tidy; tidy = null; try { t?.Invoke(); } catch (Exception e) { Debug.LogException(e); } Cinematic = false;
+            bool on = Scene == "machine"; run = null; Scene = ""; skip = false; var t = tidy; tidy = null; try { t?.Invoke(); } catch (Exception e) { Debug.LogException(e); } Cinematic = on && next.Count > 0;
         }
         void Scenes()
         {
@@ -154,11 +154,16 @@ namespace TenFoot
             var s = G.C.Sites[id]; Take(); tidy = () => GiveBack(); var c = G.At(s.Pos, 2.4f); var to = (T.Pos - s.Pos).Unit; float yaw = to.Yaw + .5f, r = 14 + Mathf.Max(s.HX, s.HZ) * 1.3f;
             for (float t = 0; t < 1 && !skip; t += Dt / 4.2f) { var d = V2.Dir(yaw - (Calm ? 0 : Ease(t) * .5f)); Aim(c + new Vector3(d.X * r, 7 - 2 * t, d.Z * r), c, 42); yield return null; }
         }
+        float Wide_ => layerH > layerW ? .2f : 1;
         /// <summary>One page, second class.</summary>
         IEnumerator Form()
         {
-            Take(); tidy = () => GiveBack(); Sounds("paper", .9f); var p = G.At(T.Pos, 1.8f); float y = T.Yaw + .55f; Sign("The Notice", "One page. Second class post.", 5, false);
-            for (float t = 0; t < 1 && !skip; t += Dt / 4) { var d = V2.Dir(y + (Calm ? 0 : t * .25f)); Aim(p + new Vector3(d.X * 7.5f, 1.2f, d.Z * 7.5f), p, 38); yield return null; }
+            Take(); sheet = Sheet(); tidy = () => { if (sheet) Destroy(sheet); sheet = null; GiveBack(); }; Sounds("paper", .9f); var p = G.At(T.Pos, 1.8f); float y = T.Yaw + .55f; Sign("The Notice", "One page. Second class post.", 5, false);
+            for (float t = 0; t < 1 && !skip; t += Dt / 5.2f)
+            {
+                var d = V2.Dir(y + (Calm ? 0 : t * .25f)); Aim(p + new Vector3(d.X * 7.5f, 1.2f, d.Z * 7.5f), p, 38); var f = (now.Look - now.At).normalized; var q = Quaternion.LookRotation(f); float up = Ease(Mathf.Clamp01((t - .12f) * 5)), gone = Ease(Mathf.Clamp01((t - .84f) * 6));
+                sheet.transform.SetPositionAndRotation(now.At + f * 1.25f + q * new Vector3(.2f * Wide_, Mathf.Lerp(-.75f, -.075f, up) - gone * .8f, 0), q * Quaternion.Euler(8 + 24 * (1 - up), 16 - 22 * t, -5 + 3 * Mathf.Sin(t * 7))); yield return null;
+            }
         }
     }
 }

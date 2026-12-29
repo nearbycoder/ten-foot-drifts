@@ -24,19 +24,19 @@ namespace TenFoot
 
         void BuildRadio()
         {
-            var l = Kids(layers["top"]); float x = Safe.x + (Small ? 10 : 18), xr = Safe.z + (Small ? 10 : 18), yb = Safe.w + (Small ? 10 : 18); radioBox = new VisualElement().Dead(); radioIn = (Mode)(-1); l.Add(radioBox);
+            var l = Kids(layers["top"]); float x = Safe.x + (Small ? 10 : 18), xr = Safe.z + (Small ? 10 : 18), yb = Safe.w + (Small ? 10 : 18); radioBox = new VisualElement().Dead().At(); radioIn = (Mode)(-1); l.Add(radioBox);
             radio = new Btn(Skip, Tone.Quiet) { Hush = 1 }; radio.Back.See(false); radio.style.flexDirection = FlexDirection.Row; radio.style.alignItems = Align.FlexEnd; radioBox.Add(radio); float s = Small ? 54 : 72; dial = new Pic(DrawSet, s, s * .78f); dial.style.flexShrink = 0; radio.Add(dial);
             var talk = Dark(13, 9).Grow(); talk.style.marginLeft = -4; talk.style.marginBottom = 3; radioWho = Text("", Small ? 12 : 13.5f, Glow, Face.Sign); radioText = Text("", Small ? 13 : 14.5f, Cream, Face.Typed, TextAnchor.UpperLeft, true); radioText.enableRichText = true; radioText.style.marginTop = 3; talk.With(radioWho, radioText); radio.Add(talk); radio.See(false); shownChars = -1; if (now != null) { radio.See(true); radioWho.Say(now.Who); }
             var tb = toastBox = new VisualElement().Dead().At(x, 0, xr); tb.style.alignItems = Align.Center; toast = Sign(Cream, Ink, 18, 9, .8f); toast.style.maxWidth = Mathf.Min(W - x - xr, 560); toastText = Text("", Small ? 14 : 16, Ink, Face.Bold, TextAnchor.MiddleCenter, true); toast.Add(toastText); toast.See(toastT >= 0); tb.Add(toast); l.Add(tb); PlaceRadio(); l.Add(popLayer = new VisualElement().Fill().Dead()); RebuildPops();
         }
         VisualElement toastBox; Mode radioIn = (Mode)(-1); bool radioTouch;
-        /// <summary>Lower left while driving. In the depot that is where the stations are, so it stands between the purse and the way out. A thumb goes straight through it.</summary>
+        /// <summary>Lower left. In the depot, upright, the card is down there, so it stands under the purse. A thumb goes straight through it.</summary>
         void PlaceRadio()
         {
             var m = G.Boot.Mode; bool dep = m == Mode.Depot; radioIn = m; radioTouch = G.Inp.Touch; float x = Safe.x + (Small ? 10 : 18), xr = Safe.z + (Small ? 10 : 18), yb = Safe.w + (Small ? 10 : 18); var q = radioBox.style; q.left = x; q.right = q.top = q.bottom = q.width = StyleKeyword.Auto;
-            if (dep) { q.top = Safe.y + (Portrait ? 70 : 10); if (Portrait) q.right = xr; else { float a = Safe.x + (Low ? 318 : 336), b = W - Safe.z - (Low ? 160 : 176); float w = Mathf.Min(Low ? 440 : 520, b - a); q.left = (a + b - w) / 2; q.width = w; } }
+            if (dep && Portrait) { q.top = Safe.y + 70; q.right = xr; }
             else if (Portrait) { q.right = xr; q.bottom = yb + (G.Inp.Touch ? 262 : 146); } else { q.bottom = yb; q.width = Low ? Mathf.Min(300, (W - 240) / 2 - x - 4) : Mathf.Min(430, (W - 300) / 2 - x - 14); }
-            toastBox.style.top = Safe.y + (dep ? Portrait ? 160 : 112 : Portrait ? 244 : Low ? 58 : 76); radio.pickingMode = m == Mode.Play && G.Inp.Touch ? PickingMode.Ignore : PickingMode.Position;
+            toastBox.style.top = Safe.y + (dep ? Portrait ? 160 : Low ? 66 : 96 : Portrait ? 244 : Low ? 58 : 76); radio.pickingMode = m == Mode.Play && G.Inp.Touch ? PickingMode.Ignore : PickingMode.Position;
         }
         /// <summary>A little set with a glowing dial. The needle moves when somebody else comes on.</summary>
         void DrawSet(Painter2D p, float w, float h)
@@ -48,7 +48,7 @@ namespace TenFoot
         void Skip() { if (now == null) return; if (typed < now.Text.Length) typed = now.Text.Length; else { lineT = 999; } }
         void StepRadio(float dt)
         {
-            if (radioIn != G.Boot.Mode || radioTouch != G.Inp.Touch) PlaceRadio(); StepToast(dt); bool wait = G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title; radioBox.See(!wait); if (wait) return; SeatRadio(); if (now == null)
+            if (radioIn != G.Boot.Mode || radioTouch != G.Inp.Touch) PlaceRadio(); StepToast(dt); bool wait = G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title; radioBox.See(!wait); if (wait) return; if (now == null)
             {
                 if (queue.Count == 0) { if (radio.Seen()) { shutT += dt; if (shutT > 0) radio.See(false); } return; }
                 now = queue.Dequeue(); lineT = typed = 0; shownChars = -1; radio.See(true); radioWho.Say(now.Who); dialGoal = .12f + .76f * Noise.Hash(now.Who.Length * 7 + now.Who[0], now.Who[now.Who.Length - 1]);
@@ -57,12 +57,11 @@ namespace TenFoot
             float a = Mathf.Min(1, dialAt == dialGoal ? 1 : dt * 5); dialAt = Mathf.Lerp(dialAt, dialGoal, a); dialTick -= dt; if (dialTick <= 0) { dialTick = .09f; dialGlow = typed < n && !G.Set.ReducedMotion ? .72f + .28f * UnityEngine.Random.value : .85f; dial.Again(); }
             float stay = now.For > 0 ? Mathf.Max(1.2f, now.For - n / 46f) : 1.5f + n * .034f; if (queue.Count > 2) stay *= .7f; if (lineT > stay) { now = null; shutT = -.12f; }
         }
-        /// <summary>Somebody is on the air. In the depot, upright, the card is at the bottom: then the set stands at the top.</summary>
-        public static bool Talking => G.UI && G.UI.now != null; bool radioUp; VisualElement radioSeat;
-        void SeatRadio() { bool up = Portrait && G.Boot.Mode == Mode.Depot; if (up == radioUp && radioSeat == radioBox) return; bool was = radioUp && radioSeat == radioBox; radioUp = up; radioSeat = radioBox; if (up) { radioBox.style.bottom = StyleKeyword.Auto; radioBox.style.top = Safe.y + 66; } else if (was) { radioBox.style.top = StyleKeyword.Auto; radioBox.style.bottom = Safe.w + 10 + (G.Inp.Touch ? 268 : 132); } }
+        /// <summary>Somebody is on the air. The depot keeps its card out of the way then.</summary>
+        public static bool Talking => G.UI && G.UI.now != null;
         void StepToast(float dt)
         {
-            bool aside = G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title; toast.See(toastT >= 0 && !aside); if (aside) return; if (toastT < 0) { if (toastHold > 0) { toastHold -= dt; return; } if (toasts.Count == 0 || G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title || G.Acts && (G.Acts.Cinematic || G.Acts.SignUp)) return; toastText.Say(toasts.Dequeue()); toastT = 0; toast.See(true); }
+            bool aside = G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title; toast.See(toastT >= 0 && !aside); if (aside) return; if (toastT < 0) { if (toastHold > 0) { toastHold -= dt; return; } if (toasts.Count == 0 || G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title || G.Acts && (G.Acts.Cinematic || G.Acts.SignUp)) return; toastText.Say(toasts.Dequeue()); toastT = 0; toast.See(true); if (Portrait && G.Playing && slip.Seen()) toastBox.style.top = Mathf.Max(Safe.y + 200, slip.worldBound.yMax + 12); }
             toastT += dt; float stay = 1.6f + toastText.text.Length * .045f, i = Mathf.Clamp01(toastT / .28f), o = Mathf.Clamp01((toastT - stay) / .25f); float y = (1 - (1 - i) * (1 - i)) - 1; toast.style.translate = new Translate(0, G.Set.ReducedMotion ? 0 : y * 30 - o * 14); toast.style.opacity = i * (1 - o); if (o >= 1) { toastT = -1; toast.See(false); }
         }
 
@@ -70,12 +69,12 @@ namespace TenFoot
         sealed class Bit { public Label L; public Vector3 At; public double V; public float T, Life, Size; public Color C; public bool On, Fly, Bis; public Vector2 From; public string Text; }
         readonly List<Bit> bits = new(); VisualElement popLayer; double lastTotal = -1, tally; float tallyQuiet, tallyT, tallySaid; Label tallyLabel; double tallyShown = -1;
         void BuildPops() { }
-        void RebuildPops() { foreach (var b in bits) { b.L = null; b.On = false; } tallyLabel = Over("", Small ? 17 : 20, Yellow, Face.Sign, TextAnchor.MiddleLeft); tallyLabel.At(0, 0); tallyLabel.See(false); popLayer.Add(tallyLabel); tallyShown = -1; }
+        void RebuildPops() { foreach (var b in bits) { b.L = null; b.On = false; } tallyLabel = Lined(Over("", Small ? 18 : 22, Yellow, Face.Sign, TextAnchor.MiddleLeft)); tallyLabel.At(0, 0); tallyLabel.See(false); popLayer.Add(tallyLabel); tallyShown = -1; }
         /// <summary>Words that jump up at a place in the world. Money flies to the purse, biscuits to the tin; money close together adds up.</summary>
         public void Pop(Vector3 at, string text, Color c, float size = 1)
         {
             if (!up || string.IsNullOrEmpty(text) || popLayer == null) return; Bit b = null; foreach (var q in bits) if (!q.On) { b = q; break; } if (b == null) { if (bits.Count >= 18) { b = bits[0]; foreach (var q in bits) if (q.T > b.T) b = q; } else bits.Add(b = new Bit()); }
-            if (b.L == null) { b.L = Over("", 20, c, Face.Sign, TextAnchor.MiddleCenter).At(0, 0); popLayer.Add(b.L); } b.On = true; b.T = 0; b.At = at; b.C = c; b.Size = size; b.Text = text; b.Bis = text.Contains("biscuit"); b.Fly = b.Bis || text.StartsWith("+\u00A3"); b.Life = b.Fly ? .75f : 1.2f + text.Length * .03f; b.L.Say(text); b.L.style.color = c; b.L.style.fontSize = (Small ? 17 : 21) * size * TextScale; b.L.See(true); b.L.style.opacity = 1; b.From = Vector2.zero; b.L.style.translate = new Translate(-900, 0);
+            if (b.L == null) { b.L = Lined(Over("", 20, c, Face.Sign, TextAnchor.MiddleCenter)).At(0, 0); popLayer.Add(b.L); } b.On = true; b.T = 0; b.At = at; b.C = c; b.Size = size; b.Text = text; b.Bis = text.Contains("biscuit"); b.Fly = b.Bis || text.StartsWith("+\u00A3"); b.Life = b.Fly ? .75f : 1.2f + text.Length * .03f; b.L.Say(text); b.L.style.color = c; b.L.style.fontSize = (Small ? 17 : 21) * size * TextScale; b.L.See(true); b.L.style.opacity = 1; b.From = Vector2.zero; b.L.style.translate = new Translate(-900, 0);
         }
         /// <summary>The same for an amount.</summary>
         public void Earn(Vector3 at, double pounds, float size = 1) => Pop(at, "+" + Pounds(pounds), Yellow, size);

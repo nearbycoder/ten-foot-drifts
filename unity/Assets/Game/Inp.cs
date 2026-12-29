@@ -49,7 +49,7 @@ namespace TenFoot
             ("Stop for a bit", "Esc or P, or Start"),
         };
 
-        bool wasBoost, drag, dragTouch, panned, lookDrag; Vector2 anchor, last, lastLook; float downAt, moved; int stickId = -1, secondId = -1; Vector2 secondFrom, secondLast; float secondAt; bool secondLook;
+        bool wasBoost, drag, dragTouch, panned, lookDrag; Vector2 anchor, last, lastLook; float downAt, moved; int stickId = -1, secondId = -1; Vector2 secondFrom, secondLast; float secondAt, fingerT = -9; bool secondLook;
         public void Init() { }
         void OnApplicationFocus(bool on) { if (!on) Drop(); }
         void OnApplicationPause(bool on) { if (on) Drop(); }
@@ -59,7 +59,7 @@ namespace TenFoot
         public void Step(float dt)
         {
             Move = Look = Vector2.zero; Boost = BoostUp = Fire = Horn = Use = Back = Pause = MapKey = Flask = Next = Prev = Swap = Tap = Any = false; float ut = Time.unscaledTime, ud = Mathf.Clamp(Time.unscaledDeltaTime, 0, .1f);
-            Keys(); Sticks(ud); if (!Fingers(ut)) Mice(ut);
+            Keys(); Sticks(ud); if (Fingers(ut)) { fingerT = ut; drag = lookDrag = false; } else if (ut - fingerT > .7f) Mice(ut); // browsers follow a tap with a pretend mouse click: that is not somebody picking up a mouse
             Boost |= TouchBoost; Fire |= TouchFire; Horn |= TouchHorn; Use |= TouchUse; Flask |= TouchFlask; MapKey |= TouchMap; Pause |= TouchPause; Swap |= TouchSwap; Next |= TouchNext; Prev |= TouchPrev; if (TouchBoost || TouchHorn || TouchUse || TouchFlask) Any = true;
             TouchHorn = TouchUse = TouchFlask = TouchMap = TouchPause = TouchSwap = TouchNext = TouchPrev = false;
             if (Shots.Running) Robot(); Auto?.Invoke(this);

@@ -10,7 +10,7 @@ namespace TenFoot
         enum Do : byte { Idle, Door, Walk, Wave, Clap, Shovel, Point, Sit, Warm, Chat, Cheer, Dance, Jump, Skate, Angel, Throw, Look, Lantern, Lie, Drink, Stomp }
         enum Role : byte { None, Home, Stroll, Skate, Verge, Warm }
         /// <summary>A model taken apart at the joints. Side: which way x goes for the arm called left.</summary>
-        sealed class Rig { public Part Body, Head, ArmL, ArmR, LegL, LegR, Whole; public Rig Low; public bool Plain; public float K = 1, SideL = 1, SideR = -1; public bool Leans; public string Name; }
+        sealed class Rig { public Part Body, Head, ArmL, ArmR, LegL, LegR, Whole; public Rig Low; public bool Plain; public float K = 1, SideL = 1, SideR = -1, ArmY = 1.12f, ArmX = .2f; public bool Leans; public string Name; }
         struct Pose { public float LX, LZ, RX, RZ, GL, GR, GZ, Pitch, Roll, Twist, Yaw, Nod, Bob; }
         sealed class Person
         {
@@ -34,7 +34,7 @@ namespace TenFoot
         Rig MakeRig(string n)
         {
             if (rigByName.TryGetValue(n, out var have)) return have; rigByName[n] = null; if (!Models.Has(n)) return null; var r = new Rig { Name = n, Body = PartOf(n, "body"), Head = PartOf(n, "head"), ArmL = PartOf(n, "arm_l"), ArmR = PartOf(n, "arm_r"), LegL = PartOf(n, "leg_l"), LegR = PartOf(n, "leg_r") };
-            if (r.Body == null) r.Whole = PartOf(n); if (r.ArmL != null) r.SideL = r.ArmL.Mesh.bounds.center.x >= 0 ? 1 : -1; r.SideR = -r.SideL; r.Plain = !n.StartsWith("person_") || n.StartsWith("person_e") || n.StartsWith("person_f"); if (n.StartsWith("person_d")) r.K = .6f; if (!n.EndsWith("_far")) r.Low = MakeRig(n + "_far"); rigByName[n] = r; return r.Body == null && r.Whole == null ? null : r;
+            if (r.Body == null) r.Whole = PartOf(n); if (r.ArmL != null) r.SideL = r.ArmL.Mesh.bounds.center.x >= 0 ? 1 : -1; r.SideR = -r.SideL; r.Plain = !n.StartsWith("person_") || n.StartsWith("person_e") || n.StartsWith("person_f"); if (n.StartsWith("person_d")) r.K = .6f; if (r.ArmL != null) { var ab = r.ArmL.Mesh.bounds; if (ab.max.y < 1.12f * r.K - .06f) { r.ArmY = (ab.max.y - .04f) / r.K; r.ArmX = Mathf.Abs(ab.center.x) / r.K; } } /* an arm that comes out of a cape turns where the cape ends */ if (!n.EndsWith("_far")) r.Low = MakeRig(n + "_far"); rigByName[n] = r; return r.Body == null && r.Whole == null ? null : r;
         }
         static Mesh Shovel()
         {
@@ -243,7 +243,7 @@ namespace TenFoot
         void Stroll(Person f, float dt, ref V2 face)
         {
             var r = G.C.Roads[f.Road]; f.S += f.Dir * f.Speed * dt; int seg = SegOn(f.Road, f.S + f.Dir * 2.5f); if (f.S + f.Dir < 1 || f.S + f.Dir > r.Length - 1 || seg < 0 || !G.R.S.SegOpen[seg]) { f.Dir = -f.Dir; f.S = Mathf.Clamp(f.S, 0, r.Length); f.S += f.Dir * .4f; }
-            V2 d = r.Dir(f.S), goal = r.At(f.S) + d.Right * (f.Side * RoadEdge(r)); face = d * f.Dir; V2 off = goal - f.P; float l = off.Len; float most = (f.Speed + 1.2f) * dt; f.P = l <= most ? goal : f.P + off * (most / l); if (l > 1.2f) face = off;
+            V2 d = r.Dir(f.S), mid = r.At(f.S), goal = mid + d.Right * (f.Side * (r.HalfWidth + .55f)); if (BlockAt(goal) == 1 || G.Snow.Depth(goal.X, goal.Z) > .45f) goal = mid + d.Right * (f.Side * RoadEdge(r)); face = d * f.Dir; V2 off = goal - f.P; float l = off.Len; float most = (f.Speed + 1.2f) * dt; f.P = l <= most ? goal : f.P + off * (most / l); if (l > 1.2f) face = off;
         }
         bool Skateable(V2 p) => BlockAt(p) != 1 && G.Snow.Depth(p.X, p.Z) < .09f && G.C.SurfaceAt(p.X, p.Z) == Surf.Ice;
         void Skate(Person f, float dt)
@@ -274,7 +274,7 @@ namespace TenFoot
             var rig = f.Rig.Low != null && dist > (tier >= 2 ? 27 : 13) ? f.Rig.Low : f.Rig; float q = rig.K; float spin = f.Act == Do.Skate && f.Seed > .45f ? Mth.Smooth(f.Dur - 2.2f, f.Dur, f.T) * 6.2832f * 3 * f.Side : 0; var r = At(root, f.Yaw + spin, size); r = r * Matrix4x4.Translate(new Vector3(0, o.Bob * q, 0)); if (rig.Whole != null) { Put(rig.Whole, r, near); return; }
             var hip = new Vector3(0, .62f * q, 0); var b = About(r, f.Act == Do.Angel ? new Vector3(0, 0, 0) : hip, Quaternion.Euler(o.Pitch, o.Twist, o.Roll)); Matrix4x4 low = f.Act == Do.Angel || o.Pitch < -50 ? b : About(r, new Vector3(0, .1f * q, 0), Quaternion.Euler(0, 0, o.Roll * .35f));
             Put(rig.Body, b, near, f.Dye); Put(rig.Head, About(b, new Vector3(0, 1.24f * q, 0), Quaternion.Euler(o.Nod, o.Yaw * D - o.Twist, 0)), near);
-            var al = About(b, new Vector3(.2f * q * rig.SideL, 1.12f * q, 0), Quaternion.Euler(o.LX, 0, 0) * Quaternion.Euler(0, 0, o.LZ * rig.SideL)); var ar = About(b, new Vector3(.2f * q * rig.SideR, 1.12f * q, 0), Quaternion.Euler(o.RX, 0, 0) * Quaternion.Euler(0, 0, o.RZ * rig.SideR));
+            var al = About(b, new Vector3(rig.ArmX * q * rig.SideL, rig.ArmY * q, 0), Quaternion.Euler(o.LX, 0, 0) * Quaternion.Euler(0, 0, o.LZ * rig.SideL)); var ar = About(b, new Vector3(rig.ArmX * q * rig.SideR, rig.ArmY * q, 0), Quaternion.Euler(o.RX, 0, 0) * Quaternion.Euler(0, 0, o.RZ * rig.SideR));
             Put(rig.ArmL, al, near, f.Dye); Put(rig.ArmR, ar, near, f.Dye); Put(rig.LegL, About(low, new Vector3(.088f * q * rig.SideL, .6f * q, 0), Quaternion.Euler(o.GL, 0, o.GZ * rig.SideL)), near); Put(rig.LegR, About(low, new Vector3(.088f * q * rig.SideR, .6f * q, 0), Quaternion.Euler(o.GR, 0, o.GZ * rig.SideR)), near);
             var hand = new Vector3(.27f * q * rig.SideR, .64f * q, .05f);
             if (f.Act == Do.Shovel && dist < 90) { var h = ar * Matrix4x4.Translate(hand); Put(shovel, h * Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(24, 0, 0), new Vector3(.8f, .8f, .8f)), near); if (Mathf.Sin(ShovelBeat(f)) > .93f && Rnd() < dt * 40) { var tip = h.MultiplyPoint3x4(new Vector3(0, -.8f, .4f)); Puff(tip, new Vector3(Mathf.Sin(f.Yaw + 1.2f) * 1.6f, 1.5f, Mathf.Cos(f.Yaw + 1.2f) * 1.6f), .1f, .3f, .6f, Snowy, .7f, 3); } }

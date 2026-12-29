@@ -45,7 +45,7 @@ namespace TenFoot
         /// <summary>The set goes up while the screen is dark for a moment.</summary>
         void Arrive()
         {
-            swapped = true; startedToday.Clear(); restock = false; root.gameObject.SetActive(true); BuildSet(); Light(); at = -1; Go(Best(), true); from = Wide(); cam = from; glide = 0; glideFor = .55f; arc = 0; truckV = -9; Play("heater_on", .6f); ShowCards(true);
+            swapped = true; boostWas = fireWas = driving = true; held = 0; startedToday.Clear(); restock = false; root.gameObject.SetActive(true); BuildSet(); Light(); at = -1; Go(Best(), true); from = Wide(); cam = from; glide = 0; glideFor = .55f; arc = 0; truckV = -9; Play("heater_on", .6f); ShowCards(true);
         }
         /// <summary>Drive out.</summary>
         public void Leave()
@@ -103,8 +103,8 @@ namespace TenFoot
         }
 
         // it is warm in here: the snow on her roof lets go, and sinks away
-        float thawed; void Thaw(float dt) { var cap = G.Truck.Part("snow"); if (!cap) return; thawed = Mathf.Min(1, thawed + dt / 9); if (!cap.gameObject.activeSelf) return; if (thawed >= 1) { cap.gameObject.SetActive(false); return; } cap.localPosition = new Vector3(0, -.2f * thawed * thawed, 0); }
-        void Refreeze() { thawed = 0; var cap = G.Truck ? G.Truck.Part("snow") : null; if (cap) cap.localPosition = Vector3.zero; }
+        float thawed; void Thaw(float dt) { var cap = Cap(); if (!cap) return; thawed = Mathf.Min(1, thawed + dt / 9); if (!cap.gameObject.activeSelf) return; if (thawed >= 1) { cap.gameObject.SetActive(false); return; } cap.localPosition = new Vector3(0, -.2f * thawed * thawed, 0); }
+        static Transform Cap() { var b = G.Truck ? G.Truck.Part("truck") : null; return b ? b.Find("snow") : null; } void Refreeze() { thawed = 0; var cap = Cap(); if (cap) cap.localPosition = Vector3.zero; }
         static readonly string[] Hubs = { "hub0", "hub1", "hub2", "hub3" };
         /// <summary>Set down afresh every frame, her wheels would slide: turn them by how far she still has to go.</summary>
         void Wheels() { if (!G.Truck.Body) return; var q = Quaternion.Euler(truckZ / Truck.Wheel * Mathf.Rad2Deg % 360, 0, 0); foreach (var h in Hubs) { var hub = G.Truck.Body.Find(h); var w = hub ? hub.Find("roll") : null; if (w) w.localRotation *= q; } }
@@ -113,27 +113,28 @@ namespace TenFoot
         float Aspect => Mathf.Clamp(Cam.pixelWidth / Mathf.Max(1f, Cam.pixelHeight), .3f, 4); bool Tall => Aspect < .85f;
         Pose Shot(Vector3 p, Vector3 look, float wide)
         {
-            float a = Aspect; if (Tall) { p = look + (p - look) * 1.12f; look.y -= .95f; wide *= .8f; } p.x = Mathf.Clamp(p.x, -W + .35f, W - .35f); p.z = Mathf.Clamp(p.z, -D + .35f, D + 1.5f); p.y = Mathf.Min(p.y, H - .4f);
+            float a = Aspect; if (Tall) { p = look + (p - look) * 1.12f; look.y -= .95f; wide *= .8f; } else if (a > 1.95f) { wide = 2 * Mathf.Atan(Mathf.Tan(wide * .5f * Mathf.Deg2Rad) * Mathf.Min(1.3f, a / 1.8f)) * Mathf.Rad2Deg; look.y -= .1f; } /* a long low screen: step back, the card needs the floor */ p.x = Mathf.Clamp(p.x, -W + .35f, W - .35f); p.z = Mathf.Clamp(p.z, -D + .35f, D + 1.5f); p.y = Mathf.Min(p.y, H - .4f);
             float fov = 2 * Mathf.Atan(Mathf.Tan(wide * .5f * Mathf.Deg2Rad) / a) * Mathf.Rad2Deg; return new Pose { P = root.TransformPoint(p), R = facing * Quaternion.LookRotation(look - p), Fov = Mathf.Clamp(fov, 26, 82) };
         }
         Pose Wide() => Shot(new Vector3(-3.0f, 3.3f, 6.5f), new Vector3(1.0f, 1.2f, -1), 76);
         Pose DoorPose() => Shot(new Vector3(3.7f, 1.55f, -4.1f), new Vector3(.5f, 1.5f, D), 66);
-        void Hold(Pose p, float seconds) { from = cam; goalPose = p; glide = 0; glideFor = Calm ? .01f : seconds; var a = root.InverseTransformPoint(from.P); var b = root.InverseTransformPoint(p.P); bool through = a.x * b.x < 0 || Mathf.Abs((a.x + b.x) * .5f) < 1.9f; arc = through && Mathf.Abs((a.z + b.z) * .5f) < 4.6f ? 1.7f : 0; }
-        Pose goalPose; float peek; Vector3 peekAt; void Camera_(float dt)
+        void Hold(Pose p, float seconds) { from = cam; goalPose = p; glide = 0; glideFor = Calm ? .01f : seconds; var a = root.InverseTransformPoint(from.P); var b = root.InverseTransformPoint(p.P); bool through = a.x * b.x < 0 || Mathf.Abs((a.x + b.x) * .5f) < 1.9f; arc = through && Mathf.Abs((a.z + b.z) * .5f) < 4.6f ? 1.7f : Mathf.Abs(a.z - b.z) > 6 && a.x + b.x < 0 ? 1.9f : 0; /* over the lorry, or over the engine board */ }
+        Pose goalPose; float peek, lean, leanT; Vector3 peekAt, leanAt; /* the head follows the part to the lorry */ void Camera_(float dt)
         {
             if (phase != Phase.Out && at >= 0) goalPose = PoseOf(at); if (peek > 0) { peek -= dt; goalPose = Shot(stations[at].Cam, peekAt + Vector3.up * .3f, 46); if (peek <= 0) { goalPose = PoseOf(at); from = cam; glide = 0; arc = 0; glideFor = .4f; } } glide = Mathf.Min(1, glide + dt / Mathf.Max(.01f, glideFor)); float k = 1 - Mathf.Pow(1 - glide, 3); cam = new Pose { P = Vector3.Lerp(from.P, goalPose.P, k) + Vector3.up * (arc * Mathf.Sin(k * Mathf.PI)), R = Quaternion.Slerp(from.R, goalPose.R, k), Fov = Mathf.Lerp(from.Fov, goalPose.Fov, k) };
-            var P = G.Inp.Point; lookGoal = G.Inp.Touch || G.Inp.Pad ? Vector2.zero : new Vector2(Mathf.Clamp(P.x / Mathf.Max(1, Cam.pixelWidth) - .5f, -.5f, .5f), Mathf.Clamp(P.y / Mathf.Max(1, Cam.pixelHeight) - .5f, -.5f, .5f)); if (!(lookGoal.sqrMagnitude < 1)) lookGoal = Vector2.zero; look = Vector2.Lerp(look, lookGoal, 1 - Mathf.Exp(-4 * dt)); float br = Calm ? 0 : 1; shake = Mathf.Max(0, shake - dt * 1.8f); for (int i = 0; i < stationLamp.Count; i++) if (stationLamp[i] >= 0 && stationLamp[i] < lamps.Count) G.Look.LampLevel(lamps[stationLamp[i]], i == at ? 1 : .3f); if (stoveLamp >= 0 && stoveLamp < lamps.Count) G.Look.LampLevel(lamps[stoveLamp], .8f + .2f * Mathf.PerlinNoise(clock * 5, .5f)); float s = Mathf.Min(.6f, shake) * Mathf.Min(.6f, shake) * G.Set.Shake * br;
+            leanT -= dt; lean = Mth.Damp(lean, leanT > 0 && phase != Phase.Out ? 1 : 0, leanT > 0 ? 7 : 4, dt); if (lean > .003f) { var to = root.TransformPoint(leanAt) - cam.P; if (to.sqrMagnitude > .04f) { cam.R = Quaternion.Slerp(cam.R, Quaternion.LookRotation(to), .42f * lean); cam.Fov *= 1 - .10f * lean; } }
+            var P = G.Inp.Point; lookGoal = G.Inp.Touch || G.Inp.Pad ? Vector2.zero : new Vector2(Mathf.Clamp(P.x / Mathf.Max(1, Cam.pixelWidth) - .5f, -.5f, .5f), Mathf.Clamp(P.y / Mathf.Max(1, Cam.pixelHeight) - .5f, -.5f, .5f)); if (!(lookGoal.sqrMagnitude < 1)) lookGoal = Vector2.zero; look = Vector2.Lerp(look, lookGoal, 1 - Mathf.Exp(-4 * dt)); float br = Calm ? 0 : 1; shake = Mathf.Max(0, shake - dt * 1.8f); for (int i = 0; i < stationLamp.Count; i++) if (stationLamp[i] >= 0 && stationLamp[i] < lamps.Count) G.Look.LampLevel(lamps[stationLamp[i]], i == at ? 1 : G.Look.Low ? 0 : .3f); if (stoveLamp >= 0 && stoveLamp < lamps.Count) G.Look.LampLevel(lamps[stoveLamp], .8f + .2f * Mathf.PerlinNoise(clock * 5, .5f)); float s = Mathf.Min(.6f, shake) * Mathf.Min(.6f, shake) * G.Set.Shake * br;
             var c = Cam.transform; var side = cam.R * Vector3.right; c.position = cam.P + side * (look.x * .34f * br + Mathf.Sin(clock * .37f) * .035f * br) + Vector3.up * (look.y * .2f * br + Mathf.Sin(clock * .51f) * .02f * br); c.rotation = cam.R * Quaternion.Euler(-look.y * 2.2f * br + s * 9 * (Mathf.PerlinNoise(clock * 26, .3f) - .5f), look.x * 1.4f * br + s * 9 * (Mathf.PerlinNoise(.7f, clock * 26) - .5f), s * 7 * (Mathf.PerlinNoise(clock * 22, 4.1f) - .5f)); Cam.fieldOfView = cam.Fov; Cam.nearClipPlane = .08f;
         }
 
         // ---------------------------------------------------------------- hands
-        float repeat; bool boostWas = true, fireWas = true; int held; Vector2 press; bool pressed, swiped; int hover = -1;
+        float repeat; bool boostWas = true, fireWas = true, driving; /* whatever was held on the way in means the lorry, not the shop */ int held; Vector2 press; bool pressed, swiped; int hover = -1;
         void Keys(float dt)
         {
             var i = G.Inp; refuse = Mathf.Max(0, refuse - dt); if (i.Back || i.Pause) { Leave(); return; }
             int mx = i.Move.x > .55f ? 1 : i.Move.x < -.55f ? -1 : 0, my = i.Move.y > .55f ? 1 : i.Move.y < -.55f ? -1 : 0; if (i.Held && !i.Pad && (i.Touch || !Keyed)) mx = my = 0; // a finger on the glass is a swipe here, not a stick
-            int now = my != 0 ? my * 2 : mx; repeat -= dt; if (now != held) { held = now; repeat = 0; } if (now != 0 && repeat <= 0) { repeat = .32f; if (my != 0) Pick(-my); else Turn(mx); }
-            if (i.Next) Turn(1); if (i.Prev) Turn(-1); if (i.Pad && i.Flask) Pick(-1); if (i.Pad && i.Swap) Pick(1); bool go = i.Boost && !boostWas, back = i.Fire && !fireWas; boostWas = i.Boost; fireWas = i.Fire; if (i.Use || go && !i.Touch) Press(); else if (back || i.Swap && !i.Pad) GiveBack();
+            int now = my != 0 ? my * 2 : mx; if (driving) { if (now == 0) driving = false; else now = 0; } repeat -= dt; if (now != held) { held = now; repeat = 0; } if (now != 0 && repeat <= 0) { repeat = .32f; if (my != 0) Pick(-my); else Turn(mx); }
+            if (i.Next) Turn(1); if (i.Prev) Turn(-1); if (i.Pad && i.Flask) Pick(-1); if (i.Pad && i.Swap) Pick(1); bool go = i.Boost && !boostWas, back = i.Fire && !fireWas; boostWas = i.Boost; fireWas = i.Fire; if (i.Use || go && !i.Touch) Press(); else if (back) GiveBack();
             Pointer(i);
         }
         static bool Keyed { get { var k = UnityEngine.InputSystem.Keyboard.current; return k != null && k.anyKey.isPressed; } }
@@ -158,11 +159,11 @@ namespace TenFoot
         void Light()
         {
             Dark(); if (!G.Look) return; G.Look.Mood(Look.Inside, .2f); stationLamp.Clear(); var warm = new Color(1, .80f, .52f); void L(float x, float y, float z, float r, Color c) => lamps.Add(G.Look.Lamp(root.TransformPoint(new Vector3(x, y, z)), r, c));
-            for (int x = -1; x < 2; x += 2) { L(x * 3.6f, 3.7f, -2.9f, 5.6f, warm * .70f); L(x * 3.6f, 3.7f, 3.1f, 5.6f, warm * .70f); } for (int i = 0; i < stations.Count; i++) { var s = stations[i]; if (s.Lamp == Vector3.zero) { stationLamp.Add(-1); continue; } stationLamp.Add(lamps.Count); L(s.Lamp.x, s.Lamp.y, s.Lamp.z, 3.9f, new Color(1, .86f, .66f) * (i < 4 ? .9f : .42f)); }
-            if (G.Fx) kettle = G.Fx.Steam(root.TransformPoint(new Vector3(-6.10f, 1.30f, -2.9f)), .3f); stoveLamp = lamps.Count; L(-5.45f, .75f, -2.55f, 4.4f, new Color(1, .42f, .14f) * 1.5f); L(0, 2.8f, D + .8f, 8.5f, new Color(.40f, .62f, 1) * .85f); L(-2.4f, 1.2f, D + .2f, 5, new Color(.42f, .64f, 1) * .45f);
+            for (int x = -1; x < 2; x += 2) { L(x * 3.6f, 3.7f, -2.9f, 5.8f, warm * 1.5f); L(x * 3.6f, 3.7f, 3.1f, 5.8f, warm * 1.5f); } L(-2.5f, 3.5f, 4.7f, 5.2f, new Color(1, .90f, .74f) * 1.5f); /* and one for her face */ for (int i = 0; i < stations.Count; i++) { var s = stations[i]; if (s.Lamp == Vector3.zero) { stationLamp.Add(-1); continue; } stationLamp.Add(lamps.Count); L(s.Lamp.x, s.Lamp.y, s.Lamp.z, 3.9f, new Color(1, .88f, .70f) * (i < 4 ? 2.5f : i == 4 ? .75f : 1.0f)); }
+            if (G.Fx) kettle = G.Fx.Steam(root.TransformPoint(new Vector3(-6.10f, 1.30f, -2.9f)), .3f); stoveLamp = lamps.Count; L(-5.45f, .75f, -2.55f, 4.4f, new Color(1, .42f, .14f) * 3.2f); L(0, 2.8f, D + .8f, 8.5f, new Color(.40f, .62f, 1) * 1.9f); L(-2.4f, 1.2f, D + .2f, 5, new Color(.42f, .64f, 1) * 1f);
         }
         int stoveLamp = -1, kettle = -1; readonly List<int> stationLamp = new(); /* one over each board: the one you stand at is up, the others are only there */
-        void Spot(Item it) { if (!G.Look) return; if (spot >= 0) { G.Look.LampOff(spot); spot = -1; } if (it != null) spot = G.Look.Lamp(it.Pivot.position + root.TransformVector(it.Out * .9f + Vector3.up * .55f), 2.2f, new Color(1, .90f, .74f) * (it.Kind == Kind.Bolt ? .75f : .28f)); }
+        void Spot(Item it) { if (!G.Look) return; if (spot >= 0) { G.Look.LampOff(spot); spot = -1; } if (it != null) spot = G.Look.Lamp(it.Pivot.position + root.TransformVector(it.Out * .9f + Vector3.up * .55f), 2.2f, new Color(1, .92f, .80f) * (it.Kind == Kind.Bolt ? 2.6f : .7f)); }
         void Dark() { if (G.Look) { foreach (int l in lamps) G.Look.LampOff(l); if (spot >= 0) G.Look.LampOff(spot); } lamps.Clear(); spot = -1; if (kettle >= 0 && G.Fx) G.Fx.Stop(kettle); kettle = -1; }
         static void Play(string s, float v = 1, float p = 1) { if (G.Snd) G.Snd.Play(s, v, p); }
     }

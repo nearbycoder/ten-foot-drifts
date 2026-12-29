@@ -23,9 +23,11 @@ namespace TenFoot
         static string Pence(double v) => v < .995 ? Math.Round(v * 100).ToString("0", Plain) + "p" : v < 10 ? "\u00A3" + v.ToString("0.00", Plain) : UI.Pounds(v);
         static float Wide(in Stats t) => t.Blade.Width + ((t.WingR ? 1 : 0) + (t.WingL ? 1 : 0)) * (t.WingWidth - .15f); static float Out(in Stats t) => Balance.FirstTank * t.HeatMax / Mathf.Max(.05f, t.HeatDrain);
 
+        string toldId; double toldSum;
+        /// <summary>Only worked out again when something about her has changed.</summary>
         void Tell(Upgrade u)
         {
-            gainN = 0; var r = G.R; if (r == null || u.Coin == Coin.Spring) return; int l = r.Level(u.Id); bool on = r.Active(u.Id), more = l < u.Max && (l == 0 || on), swap = l > 0 && !on; int next = more ? l + 1 : Math.Max(1, l); var a = r.T; double pa = r.PayRate(r.Here), pb; Stats b; try { b = With(u, next, out pb); } catch (Exception e) { Debug.LogException(e); return; } bool both = more || swap;
+            var r = G.R; if (r == null) { gainN = 0; return; } double sum = r.Level(u.Id) * 1000 + (r.Active(u.Id) ? 500 : 0) + r.T.Push * 7 + Wide(r.T) * 3 + r.T.Blade.Bite + r.T.TopSpeed + r.T.Turn * 5 + r.T.HeatMax / Mathf.Max(.05f, r.T.HeatDrain) + r.PayRate(r.Here) * 11 + r.T.BrineWidth + r.T.TownRate + r.S.Drivers.Count; if (toldId == u.Id && toldSum == sum) return; toldId = u.Id; toldSum = sum; gainN = 0; if (u.Coin == Coin.Spring) return; int l = r.Level(u.Id); bool on = r.Active(u.Id), more = l < u.Max && (l == 0 || on), swap = l > 0 && !on; int next = more ? l + 1 : Math.Max(1, l); var a = r.T; double pa = r.PayRate(r.Here), pb; Stats b; try { b = With(u, next, out pb); } catch (Exception e) { Debug.LogException(e); return; } bool both = more || swap;
             void G_(string what, string was, string now) { if (gainN < 2 && now != null) gains[gainN++] = new Gain { What = what, Was = both && was != now ? was : null, Now = now }; }
             switch (u.Id)
             {

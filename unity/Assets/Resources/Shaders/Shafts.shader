@@ -32,17 +32,19 @@ Shader "TenFoot/Shafts"
             half4 frag(Varyings i) : SV_Target
             {
                 float3 v, eye = _WorldSpaceCameraPos; float len = EyeRay(i.texcoord, v), jit = InterleavedGradientNoise(i.positionCS.xy, 0), t = _TF_Shaft.w; half3 sum = 0; float thick = saturate(_TF_Fog.x*70+.18+_TF_Time.y*.35);
-                #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
-                int n = (int)_TF_Shaft.x; if (n > 0 && _TF_On[5] > .5)
+                int n = (int)_TF_Shaft.x; if (n > 0)
                 {   // short steps near the eye, long ones far away; every step asks the shadow map whether the sun gets there
                     float reach = min(len, _TF_Shaft.z), s = 0;
                     [loop] for (int k = 0; k < n; k++)
                     {
-                        float q = (k+jit)/n, at = reach*q*q, wide = reach*2*q/n; float3 p = eye+v*at; float4 sc = TransformWorldToShadowCoord(p); float lit = SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, sc.xyz); lit = (sc.z <= 0 || sc.z >= 1) ? 1 : lit; s += lit*wide*(.25+1.2*Wisp(p, t))*exp(-max(p.y-_TF_Fog.z, 0)*.012-at*.022);
+                        float q = (k+jit)/n, at = reach*q*q, wide = reach*2*q/n; float3 p = eye+v*at; float lit = 1;
+                        #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+                        if (_TF_On[5] > .5) { float4 sc = TransformWorldToShadowCoord(p); lit = SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, sc.xyz); lit = (sc.z <= 0 || sc.z >= 1) ? 1 : lit; }   // without shadows the haze stays and only the shafts in it go
+                        #endif
+                        s += lit*wide*(.25+1.2*Wisp(p, t))*exp(-max(p.y-_TF_Fog.z, 0)*.012-at*.022);
                     }
                     float c = dot(v, _TF_SunDir.xyz), g = .60, ph = (1-g*g)/pow(max(1+g*g-2*g*c, .02), 1.5)*.25; sum += _TF_SunCol.rgb*(half)(s*min(ph, 1.25)*.0095*thick);
                 }
-                #endif
                 int m = (int)_TF_Shaft.y; float power = Luma(_TF_BeamCol[0].rgb)+Luma(_TF_BeamCol[1].rgb);
                 if (m > 0 && power > .001)
                 {   // both headlights in one walk through the ball of air that they can reach

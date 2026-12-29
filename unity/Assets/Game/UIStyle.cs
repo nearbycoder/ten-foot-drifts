@@ -45,6 +45,9 @@ namespace TenFoot
         /// <summary>Words that must be readable on top of the snow itself.</summary>
         public static Label Over(string s, float size, Color c, Face f = Face.Bold, TextAnchor at = TextAnchor.MiddleLeft, bool wrap = false) { var l = Text(s, size, c, f, at, wrap); l.style.textShadow = new TextShadow { offset = new Vector2(0, 1.5f), blurRadius = 4, color = new Color(.05f, .07f, .12f, .9f) }; return l; }
 
+        /// <summary>A dark slip behind a word that has to be read on white snow.</summary>
+        public static T Chip<T>(T e, float x = 6, float y = 1.5f) where T : VisualElement { e.Bg(Hex(0x141A21, .66f)).Round(5).Pad(x, y); return e; }
+        static Label Lined(Label l) { l.style.unityTextOutlineColor = Hex(0x1A1410, .95f); l.style.unityTextOutlineWidth = 1.1f; return l; }
         // ------------------------------------------------------------------ things to put words on
         /// <summary>An enamel road sign with a line round the edge and two screws. Add children to it.</summary>
         public static Plate Sign(Color? face = null, Color? line = null, float padX = 14, float padY = 9, float snow = 0) => new Plate(Skin.Enamel, face ?? Green, line ?? Cream) { Lying = snow }.Pad(padX, padY);

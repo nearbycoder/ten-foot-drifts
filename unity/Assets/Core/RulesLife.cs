@@ -166,21 +166,23 @@ namespace TenFoot
         void FindHint()
         {
             if (S.Ended) { if (!S.Homecoming) Set("Drive home. They have left the lights on.", C.Depot); else Set(S.Endless ? "Nothing needs doing. Plough something anyway." : "All done. Stay as long as you like.", null); return; }
-            if (iced > 0) { Set("Iced over. Somebody is on their way with a flask.", null); return; } if (!InWarm && S.Heat < .27f) { Set("Get warm: " + WarmName(Truck) + ".", NearestWarm(Truck)); return; }
+            if (iced > 0) { Set("Iced over. Sit tight: a flask is on its way.", null); return; } if (!InWarm && S.Heat < .27f) { Set("Get warm: " + WarmName(Truck) + ".", NearestWarm(Truck)); return; }
             if (S.PlayTime < 14 && S.TotalPounds < 5) { Set("Drive. The blade is already down.", null); return; }
             if (S.Notice && S.Act >= 4 && RegionProgress(4) > .999f) { Set("Take the Notice to the forecasting machine.", C.Machine); return; }
-            for (int r = 0; r < 4; r++) if (CanThaw(r)) { Set(C.Regions[r].Name + " is ready for spring.", C.Regions[r].ThawFrom); return; }
-            if (NoticeReady && !S.Notice) { Set("There is an envelope for you at the Regal.", NoticeAt); return; }
+            for (int r = 0; r < 4; r++) if (CanThaw(r)) { Set(C.Regions[r].Name + " is ready for spring. Open the map and let it in.", C.Regions[r].ThawFrom); return; }
+            if (NoticeReady && !S.Notice) { Set("Fetch the envelope from the Regal.", NoticeAt); return; }
             Upgrade buy = null; foreach (var u in all) if (CanBuy(u.Id) && (buy == null || u.Big && !buy.Big || u.Big == buy.Big && Price(u.Id) > Price(buy.Id))) buy = u; if (buy != null && (buy.Big || S.Pounds > Price(buy.Id) * 1.6 || S.Levels.Count == 0)) { Set(buy.Name + ((C.Depot - Truck).Len > 260 ? ": you can afford it. The map has a lift to the depot." : ": you can afford it. The depot is open."), C.Depot); return; }
-            if (T.TeaStall && StallsLeft > 0 && !InWarm && S.Act > 0 && (NearestWarm(Truck) - Truck).Len > 70) { Set("This would be a good place for a tea stall.", null); return; }
+            if (T.TeaStall && StallsLeft > 0 && !InWarm && S.Act > 0 && (NearestWarm(Truck) - Truck).Len > 70) { Set("Nowhere warm for a while. Stop here and put a tea stall down.", null); return; }
             int next = NextMain(); if (next >= 0)
             {
                 var g = C.Segments[next]; if (SegBlocked(next)) { var s = C.Slopes[segSlope[next]]; Set(T.Horn ? s.Name + " is hanging over the road. Sound the horn at it." : s.Name + " is hanging over the road. Get close and honk.", s.Trigger); return; }
-                int gr = (int)g.Region; for (int r = 0; r < gr && r < 4; r++) if (!S.Thawed[r] && RegionProgress(r) > .999f && RegionDug(r) < ThawNeed && (gr > r + 1 || RegionProgress(r + 1) > .28f)) { int k = Undug(r, out V2 q); if (k >= 0) { Set("Dig out a little more of " + C.Regions[r].Name + ": " + Name(k) + ".", q); return; } }
-                Set((Snow.SegmentDone(next) > .3f ? "Finish off " : "Next: ") + g.Name + ".", g.Mid); return;
+                int gr = (int)g.Region; for (int r = 0; r < gr && r < 4; r++) if (!S.Thawed[r] && RegionProgress(r) > .999f && RegionDug(r) < ThawNeed && (gr > r + 1 || RegionProgress(r + 1) > .28f)) { int k = Undug(r, out V2 q); if (k >= 0) { Set(C.Regions[r].Name + " wants more dug out before spring. Try " + Low(Name(k)) + ".", q); return; } }
+                Set((Snow.SegmentDone(next) > .3f ? "Finish off " : "Clear ") + Low(g.Name) + ".", g.Mid); return;
             }
-            for (int r = 0; r < 5; r++) if (!S.Thawed[r]) { int k = Undug(r, out V2 q); if (k >= 0) { Set("Still under the snow: " + Name(k) + ".", q); return; } } if (S.Notice) { Set("Take the Notice to the forecasting machine.", C.Machine); return; } Set("Plough whatever you like.", null);
+            for (int r = 0; r < 5; r++) if (!S.Thawed[r]) { int k = Undug(r, out V2 q); if (k >= 0) { Set("Dig out " + Low(Name(k)) + ".", q); return; } } if (S.Notice) { Set("Take the Notice to the forecasting machine.", C.Machine); return; } Set("Plough whatever you like.", null);
         }
+        /// <summary>A name in the middle of a sentence.</summary>
+        static string Low(string n) => n.StartsWith("The ") ? "the " + n.Substring(4) : n.StartsWith("A ") ? "a " + n.Substring(2) : n.StartsWith("An ") ? "an " + n.Substring(3) : n;
         string Name(int k) => k < C.Segments.Length ? C.Segments[k].Name : C.Sites[k - C.Segments.Length].Name;
         /// <summary>The nearest closed thing in a region: a segment, or Segments.Length + a site.</summary>
         public int Undug(int r, out V2 at)

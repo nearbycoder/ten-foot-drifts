@@ -1,6 +1,7 @@
 #ifndef TF_LANDPAINT_INCLUDED
 #define TF_LANDPAINT_INCLUDED
 // What a pixel of the land looks like: first what lies there (snow, road, ice, grass...), then one light for all of it.
+#include "Caustics.hlsl"
 
 /// A face of the material before any light has fallen on it.
 struct Face { half3 albedo; half3 n; half rough, ao, snow /* 1 where light goes in and wanders about */, ice, polish; half3 glow; };
@@ -62,11 +63,11 @@ Face SnowFace(float3 ws, half3 n, float3 dx, float3 dy, half4 big, half4 small, 
     [branch] if (churn > .02 && dist < 130)
     {
         #if defined(_LOW)
-        Pattern k = Pat(14, p*.62, dx.xz*.62, dy.xz*.62);
+        Pattern k = Pat(14, p*.95, dx.xz*.95, dy.xz*.95);
         #else
-        Pattern k = PatTri(14, ws*.55, n, dx*.55, dy*.55);
+        Pattern k = PatTri(14, ws*.95+small.r*.2, n, dx*.95, dy*.95);
         #endif
-        half t = churn*(half)saturate(1.4-dist/90); f.n += k.bump*t*.85; f.ao *= lerp(1, k.ao, t*.75); c = lerp(c, c*half3(.905, .915, .93)*(.84+.32*k.height), t); f.rough = lerp(f.rough, .8, t); h = lerp(h, k.height, t);
+        half t = churn*(half)saturate(1.4-dist/90); t *= .30+.70*smoothstep(.36, .62, small.g*.55+big.a*.10+small.r*.35); f.n += k.bump*t*.60; f.ao *= lerp(1, k.ao, t*.55); c = lerp(c, c*half3(.93, .94, .955)*(.90+.20*k.height), t); // in patches: it crumbles, it is not a cobbled street f.rough = lerp(f.rough, .8, t); h = lerp(h, k.height, t);
     }
     // a cut face shows every snowfall of the ninety days: soft layers, thin crusts of ice between them
     [branch] if (wall > .02 && dist < 160)
@@ -87,22 +88,22 @@ half3 LandColour(float3 ws, float3 info, float4 cs)
     // ---- how the snow lies
     float2 s = Lying(p, k); float e = max(lerp(1.0, .22, (float)step(.99, k)), px*1.3); float2 gl = far > 0 ? HillLean(p) : GroundLean(p), sl = Lean(p, k, e)*melt; if (far > 0) sl *= saturate(1-far); float lean2 = dot(sl, sl); half3 ng = (half3)normalize(float3(-gl.x, 1, -gl.y)), n0 = (half3)normalize(float3(-gl.x-sl.x, 1, -gl.y-sl.y));
     half state = (half)s.y, churn = saturate(state*2.1)*(1-smoothstep(.50, .56, state)), polish = smoothstep(.50, 1, state); float deep = s.x*melt; half wall = smoothstep(.75, 1.9, (half)sqrt(lean2)); 
-    // spring eats holes in it
-    float eaten = deep-saturate(thaw*4)*saturate(1-deep*.8)*(small.r*.35+.1)*saturate(1.2-deep*.4);
-    half streak = abs(road.x) < 14 ? Noise4L(float2(road.x*.61, road.y*.017), max(0, log2(px*312))).g : fine.r; half crumbs = (half)(churn*.030*smoothstep(.56, .74, streak*.62+fine.g*.38)*(1-clim.g*.6)); // what the blade left: thin streaks the way it went
-    half thr = .024+(fine.r-.5)*.026+(small.r-.5)*.022, soft = .006+(half)px*.35; half cover = smoothstep(thr-soft, thr+soft, (half)eaten+crumbs); half cliff = smoothstep(.46, .60, ng.y+(small.g-.5)*.20+(big.r-.5)*.14); cover *= cliff;
-    // old snow packed as hard as a floor, over the city
-    half packed = smoothstep(.05, .5, info.x+(small.r-.5)*.4)*(1-cover);
-
     // ---- light reaching it past the snow around: eight looks at how high the neighbours are
-    half ao = 1; half2 open = 0; float rim = 0;
+    half ao = 1; half2 open = 0; float rim = 0, high = 0;
     {
-        float r1 = lerp(3.0, .85, step(.5, k)), kk = r1 < 2 ? k : 0; float4 a = float4(Lying(p+float2(r1, 0), kk).x, Lying(p-float2(r1, 0), kk).x, Lying(p+float2(0, r1), kk).x, Lying(p-float2(0, r1), kk).x); rim = dot(a, .25)*melt; float4 u = max(0, (a-s.x)*melt)/r1; float4 occ = u/sqrt(1+u*u);
+        float r1 = lerp(3.0, .85, step(.5, k)), kk = r1 < 2 ? k : 0; float4 a = float4(Lying(p+float2(r1, 0), kk).x, Lying(p-float2(r1, 0), kk).x, Lying(p+float2(0, r1), kk).x, Lying(p-float2(0, r1), kk).x); rim = dot(a, .25)*melt; high = max(max(a.x, a.y), max(a.z, a.w))*melt; float4 u = max(0, (a-s.x)*melt)/r1; float4 occ = u/sqrt(1+u*u);
         #if !defined(_LOW)
         [branch] if (k > .5 && dist < 90) { float r2 = 2.1, g = r2*.7071; a = float4(Lying(p+float2(g, g), k).x, Lying(p-float2(g, g), k).x, Lying(p+float2(-g, g), k).x, Lying(p+float2(g, -g), k).x); u = max(0, (a-s.x)*melt)/r2; float4 o2 = u/sqrt(1+u*u); occ = max(occ, o2*.92)*.72+o2*.28; rim = max(rim, dot(a, .20)*melt); }
         #endif
         ao = (half)saturate(1-dot(occ, .25)*1.05); open = (half2)(occ.xz-occ.yw); 
     }
+    // spring eats holes in it
+    float eaten = deep-saturate(thaw*4)*saturate(1-deep*.8)*(small.r*.35+.1)*saturate(1.2-deep*.4);
+    half streak = abs(road.x) < 14 ? Noise4L(float2(road.x*.61, road.y*.017), max(0, log2(px*312))).g : fine.r; half crumbs = (half)(churn*.030*smoothstep(.56, .74, streak*.62+fine.g*.38)*(1-clim.g*.6)); // what the blade left: thin streaks the way it went
+    half foot = (half)saturate((high-.30)*3)*saturate(2-thaw*4), thr = lerp(.024+(fine.r-.5)*.026+(small.r-.5)*.022, .058+(fine.r-.5)*.012, foot), /* a cut wall stands on the line the blade drew: see Foot in SnowField.cs */ soft = .006+(half)px*.35; half cover = smoothstep(thr-soft, thr+soft, (half)eaten+crumbs); half cliff = smoothstep(.46, .60, ng.y+(small.g-.5)*.20+(big.r-.5)*.14); cover *= cliff;
+    // old snow packed as hard as a floor, over the city
+    half packed = smoothstep(.05, .5, info.x+(small.r-.5)*.4)*(1-cover);
+
     if (TF_ON(4) < .5) ao = 1; half4 baked = SAMPLE_TEXTURE2D_LOD(_TF_GroundN, sampler_TF_GroundN, p/TF_SIZE, 0); half terrain = far > 0 ? 1 : lerp(1, baked.b, TF_ON(4));
 
     // ---- what it is made of
@@ -162,7 +163,9 @@ half3 LandColour(float3 ws, float3 info, float4 cs)
             m = lerp(m, q, saturate(f.polish*1.2+.12)*smoothstep(1.2, .3, abs((half)(ws.y-_TF_MirrorOn.y)))); }
         half refl = lerp(.05, .11, f.polish)+lerp(.45, .85, f.polish)*fr2*(.35+.65*fr2); c += m*refl*f.ice*(.4+.6*occ);
     }
-    half other = 1-f.ice; c += lerp(amb, sky, gloss)*(.035*(.35+.65*g)+fr*g*g*.8)*occ*other*(1-f.snow*.6);
+    half other = 1-f.ice, film = smoothstep(.50, .16, f.rough)*(1-f.snow)*other; half3 env = lerp(amb, sky, gloss);
+    [branch] if (film > .02 && _TF_MirrorOn.x > .01 && TF_ON(7) > .5) { half4 m = TF_Reflect(cs, ws, n, f.rough); env = lerp(env, m.rgb, m.w*film); film *= 1+m.w*1.5; } // a wet street has the town upside down in it
+    c += env*(.035*(.35+.65*g)+fr*g*g*.8+film*(.035+.10*fr2))*occ*other*(1-f.snow*.6);
     c += f.snow*fr2*fr2*lerp(_TF_SkyLow.rgb, _TF_SkyMid.rgb, .5)*.16*occ*TF_ON(9); // the sheen along the top of a drift
     #if defined(_LOW)
     const float GLINT = 26;

@@ -87,7 +87,7 @@ pub struct Win { pub deep: f32 = 0.26, pub sash: str = "paint_white", pub stone:
 pub fn glow_dye(i: u64, y: f32) -> u32 { let r = rnd(i * 7 + 3); if r < 0.40 { ink(0xE88A3A, 0.38 * y) } else if r < 0.60 { ink(0xFFE2A8, 0.50 - 0.2 * y) } else if r < 0.68 { ink(0x9CC4E0, 0.62) } else if r < 0.80 { ink(0xC86A34, 0.45) } else { ink(0x4A4038, 0.80) } }
 pub fn Lot.window(mut l: Lot, h: Hole, w: Win, seed: u64) {
     let g = mesh(); let n = arc_n(h); let z = if l.far { 0.03f32 } else { -w.deep }; let cx = (h.x0 + h.x1) * 0.5
-    rect(mut g, h.x0, h.y0, h.x1, h.y1, z); if n > 0 { let nn = if l.far { n / 2 } else { n }; for k in 0..nn { flat3(mut g, v(cx, h.y1, z), arc_p(h, 0.0, (k + 1).to_f32() / nn.to_f32(), z), arc_p(h, 0.0, k.to_f32() / nn.to_f32(), z)) } }
+    rect(mut g, h.x0, h.y0, h.x1, h.y1, z); if n > 0 { let nn = if l.far && h.x1 - h.x0 < 1.9 { n / 2 } else { n }; for k in 0..nn { flat3(mut g, v(cx, h.y1, z), arc_p(h, 0.0, (k + 1).to_f32() / nn.to_f32(), z), arc_p(h, 0.0, k.to_f32() / nn.to_f32(), z)) } }
     let i = l.at("root", "window"); while l.parts[i].dye.len() < l.parts[i].mesh.positions.len() { l.parts[i].dye.push(0u32) }
     let top = h.y1 + h.rise; for k in 0..g.positions.len() { l.parts[i].dye.push(glow_dye(seed, ramp(top, h.y0, g.positions[k].y))) }; l.parts[i].mesh.push_mesh(g, at(0.0, 0.0, 0.0)); if l.far { return }
     // curtains and blinds, lit from behind
@@ -188,11 +188,11 @@ pub fn Lot.escape(mut l: Lot, x0: f32, x1: f32, y0: f32, floors: u64, fh: f32) {
 }
 /// Corner stones up both sides of an edge at x = +-hx on the front (z1) and the sides.
 pub fn Lot.quoins(mut l: Lot, mat: str, hx: f32, z1: f32, y0: f32, y1: f32, sides: bool) {
-    if l.far { return }; let n = ((y1 - y0) / 0.46).to_u64(); let h = (y1 - y0) / n.to_f32(); for k in 0..n { let y = y0 + h * k.to_f32(); let a = if k % 2 == 0 { 0.62f32 } else { 0.38 }; let c = 1.0 - a; for s in [-1.0f32, 1.0] { let e = s * (hx + 0.04); let i = s * (hx - a); l.pad(mat, mn(e, i), y + 0.012, 0.0, mx(e, i), y + h - 0.012, 0.045, 0.02)}; let o = Lot {}; o.pad(mat, -c, y + 0.012, 0.0, 0.0, y + h - 0.012, 0.045, 0.02); if sides { l.join(o, turn(v(0.0, 1.0, 0.0), -90.0, v(-hx, 0.0, 0.0))); let o2 = Lot {}; o2.pad(mat, 0.0, y + 0.012, 0.0, c, y + h - 0.012, 0.045, 0.02); l.join(o2, turn(v(0.0, 1.0, 0.0), 90.0, v(hx, 0.0, 0.0))) } }
+    if l.far { return }; let n = ((y1 - y0) / 0.46).to_u64(); let h = (y1 - y0) / n.to_f32(); let q = Lot {}; for k in 0..n { let y = y0 + h * k.to_f32(); let a = if k % 2 == 0 { 0.62f32 } else { 0.38 }; let c = 1.0 - a; for s in [-1.0f32, 1.0] { let e = s * (hx + 0.04); let i = s * (hx - a); q.pad(mat, mn(e, i), y + 0.012, 0.0, mx(e, i), y + h - 0.012, 0.045, 0.02)}; let o = Lot {}; o.pad(mat, -c, y + 0.012, 0.0, 0.0, y + h - 0.012, 0.045, 0.02); if sides { q.join(o, turn(v(0.0, 1.0, 0.0), -90.0, v(-hx, 0.0, 0.0))); let o2 = Lot {}; o2.pad(mat, 0.0, y + 0.012, 0.0, c, y + h - 0.012, 0.045, 0.02); q.join(o2, turn(v(0.0, 1.0, 0.0), 90.0, v(hx, 0.0, 0.0))) } }; l.join(q, front(z1))
 }
 /// Little blocks under a cornice.
 pub fn Lot.dentils(mut l: Lot, mat: str, x0: f32, x1: f32, y0: f32, y1: f32, out: f32, gap: f32) { if l.far { return }; let n = ((x1 - x0) / gap).to_u64(); for k in 0..n { let x = x0 + (x1 - x0) * (k.to_f32() + 0.5) / n.to_f32(); l.fb(mat, x - gap * 0.27, y0, 0.0, x + gap * 0.27, y1, out) } }
-pub fn Lot.letters_(mut l: Lot, mat: str, s: str, h: f32, depth: f32, x: bloodshot.Transform3D) { if l.far { let w = text_width(s) * h; let m = mesh(); bar(mut m, v(-w * 0.5, h * 0.12, -depth * 0.5), v(w * 0.5, h * 0.88, depth * 0.5), 0.0); return }; l.put("root", mat, text(s, h, depth, 0.0), x) }
+pub fn Lot.letters_(mut l: Lot, mat: str, s: str, h: f32, depth: f32, x: bloodshot.Transform3D) { if l.far { if h >= 0.7 { l.put("root", mat, text_flat(s, h), x) }; return }; l.put("root", mat, text(s, h, depth, 0.0), x) }
 pub fn roof(mut l: Lot, mat: str, hx: f32, z0: f32, z1: f32, y: f32) { let m = mesh(); q4(mut m, v(-hx, y, z1), v(hx, y, z1), v(hx, y, z0), v(-hx, y, z0)); l.put("root", mat, m, at(0.0, 0.0, 0.0)) }
 /// A parapet: outer face comes with the walls; this is the coping, the inside and the snow behind it.
 pub fn Lot.parapet(mut l: Lot, mat: str, hx: f32, z0: f32, z1: f32, y: f32, top: f32, deep: f32) {
