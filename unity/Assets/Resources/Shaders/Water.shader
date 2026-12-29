@@ -68,7 +68,7 @@ Shader "TenFoot/Water"
                     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float2 o = float2(x, y), h = W_Hash(cell+o+31), r = o+.5+(h-.5)*.8-f; float d = dot(r, r); if (d < m1) { m2 = m1; m1 = d; id = h; } else m2 = min(m2, d); }
                     float isle = -9; for (int k = 0; k < _TF_IsleN; k++) { float2 q = p-_TF_Isle[k].xy; isle = max(isle, _TF_Isle[k].z+(SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, q*.035+k*.37).a-.5)*3.2-length(q)); }
                     float gap = sqrt(m2)-sqrt(m1), need = lerp(-.05, 1.35, open)*(.55+.9*id.x)-(id.y > .86 ? .62 : 0); in1 = max(isle > -1.2 ? -1 : min(gap-need*.62, (edge-.085)*7), isle*.18); // none aground in the shallows
-                    floe = smoothstep(0, .02+dist*.0006, in1); floeEdge = floe*smoothstep(.16, .02, in1); shelf = (half)((1-floe)*smoothstep(-.26, -.01, in1)); body = lerp(saturate(open*4), 1, floe);
+                    floe = smoothstep(0, .012+dist*.0006, in1); floeEdge = floe*smoothstep(.16, .02, in1); shelf = (half)((1-floe)*smoothstep(-.17, -.01, in1)); body = lerp(saturate(open*4), 1, floe);
                     foam = saturate(1-abs(in1)*22)*.25*(1-floe)*fine;
                 }
                 else if (_Kind < 2.5)
@@ -83,7 +83,7 @@ Shader "TenFoot/Water"
                     float n = SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, p*.16).b-.5, r = i.uv.x+n*.55; body = smoothstep(.86, .70, r)*smoothstep(.35, .8, thaw)*(1-.6*smoothstep(.95, 1, thaw)*step(i.c.b, .35)); if (body < .01) discard; edge = saturate(1-r); g = Slope(p*1.4, t*.5, fine)*.07; deep = half3(.03, .035, .04); shallow = half3(.06, .06, .06);
                 }
                 // a floe is a slab, not a stain: where the line of sight comes in under its lid, you see its broken side
-                float2 px = ddx(p), py = ddy(p), dIn = float2(ddx(in1), ddy(in1)); float det = px.x*py.y-px.y*py.x; float2 up = abs(det) > 1e-9 ? float2(dIn.x*py.y-dIn.y*px.y, dIn.y*px.x-dIn.x*py.x)/det : 0; float lid = in1+clamp(dot(up, v.xz/max(v.y, .12))*.24, -.35, .35); half side = (half)(floe*(1-smoothstep(-.004, .012+dist*.0004, lid)));
+                float2 px = ddx(p), py = ddy(p), dIn = float2(ddx(in1), ddy(in1)); float det = px.x*py.y-px.y*py.x; float2 up = abs(det) > 1e-9 ? float2(dIn.x*py.y-dIn.y*px.y, dIn.y*px.x-dIn.x*py.x)/det : 0; float lid = in1+clamp(dot(up, v.xz/max(v.y, .12))*.34, -.45, .45); float soft = max(fwidth(lid), .012); half side = (half)(floe*(1-smoothstep(-soft, soft, lid)));
                 half3 n = normalize(half3(g.x, 1, g.y)); if (_TF_On[2] < .5) n = half3(0, 1, 0); n = normalize(lerp(n, half3(0, 1, 0), floe));
                 half fr = .02+.98*pow(1-saturate(dot(n, v)), 5); float3 r = reflect(-v, n); r.y = abs(r.y)+.02; half3 sky = Sky(normalize(r)); half4 m = TF_Reflect(i.cs, i.ws, n, .12+.25*(1-fine)); half3 mir = lerp(sky, m.rgb, m.w); fr = min(1, fr+m.w*(_Kind > .5 && _Kind < 1.5 ? .17 : .07));
                 // what is under it

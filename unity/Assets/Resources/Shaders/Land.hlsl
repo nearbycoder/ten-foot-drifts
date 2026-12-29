@@ -17,7 +17,10 @@ float Hills(float2 xz, out float far)
 float Clods(float2 xz, float2 s) { float k = saturate(s.y*2.4)*saturate((s.x-.10)*2.2); if (k <= 0 || s.y > .52) return 0; float2 n = Noise4L(xz*.137, 0).gr, m = Noise4L(xz*.41+.37, 0).gb; return k*((n.x-.5)*.30+(m.x-.5)*.17); }
 float LandH(float2 xz, out float3 info)
 {
-    float far, hills = Hills(xz, far); float2 g = GroundRaw(xz), s = SnowAt(xz); info = float3(g.y*_TF_Pack, far, s.x); return g.x+g.y*_TF_Pack+s.x+Clods(xz, s)+hills;
+    float far, hills = Hills(xz, far); float2 g = GroundRaw(xz), s = SnowAt(xz); info = float3(g.y*_TF_Pack, far, s.x);
+    // a cut wall is steeper than the grid is fine: between its corners it would stand in steps. Look at the neighbours and it runs straight
+    [branch] if (s.x > .06) { const float o = .20; float m = (SnowAt(xz+float2(o, o)).x+SnowAt(xz+float2(-o, o)).x+SnowAt(xz+float2(o, -o)).x+SnowAt(xz-float2(o, o)).x)*.25; s.x = lerp(s.x, m, smoothstep(.06, .24, s.x)*.9); }
+    return g.x+g.y*_TF_Pack+s.x+Clods(xz, s)+hills;
 }
 struct LandIn { float4 pos : POSITION; };
 /// Where a corner of the grid stands. Towards the rim of its ring every second corner slides into its neighbour, so the rings meet without a crack or a jump.

@@ -11,12 +11,12 @@ shot verb-2 8.4 1920x1080 "$EARLY; clear 357.5 123.5 8; road 0 148 -1 -2; go 0 -
 shot verb-3 9 1920x1080 "openseg 0 7; openseg 60 81; openseg 123 123; openseg 126 130; clear 268 126 11; clear 286 128 11; clear 262 99 11; clear 294 101 11; clear 312 105 11; clear 284 146 11; clear 283 184 10; clear 359 122 12; clear 408 150 15; clear 398 196 10; clear 414 190 12; clear 336 212 12; clear 446 226 14; road 0 40 1; wait 4; dothaw 0; wait 1.2"
 
 # ---- trailer
-shot t-night 6 1920x1080 "mood 8; buy engine; road 0 40 1; go 0 1 0 .7; wait 2.2; cam ride 5  -6.4 3.0 -6.5  1.2 1.0 7  44   -5.2 2.4 -5.5  1.2 1.0 8  46"
+shot t-night 6 1920x1080 "mood 8; buy engine; road 0 40 1; go 0 1 0 .7; wait 2.2; cam ride 5  -5.0 2.9 -6.8  1.2 1.0 7  44   -4.4 2.4 -5.8  1.2 1.0 8  46"
 shot t-wide 5 1920x1080 "$EARLY; road 0 338 1; go 0 1; wait 1.5; cam dolly 5.5  452 15 262  566 2 326  38   462 12 268  566 3 326  38"
 shot t-push 5 1920x1080 "road 0 24 1; go 0 1; wait .7; cam ride 5  -4.2 1.3 7.6  .6 .9 2.6  36   -5.4 1.5 8.6  .4 1.1 2.4  38"
 shot t-lane 4 1920x1080 "$EARLY; road 0 330 -1; go 0 -1; wait 1.8; cam ride 4  -4.5 1.5 12  -.6 1.5 2  36   -5.5 1.9 9.5  -.6 1.4 2  40"
 shot t-lake 4 1920x1080 "$MID; at 540 372 80; steer 80; wait 1.4; cam ride 4  6.5 6.5 9.5  0 .3 -3.5  46   5 5.4 8.4  0 .5 -3  46"
-shot t-pass 4 1920x1080 "$MID; openseg 0 27; road 0 1500 1; go 0 1; wait 1.5; cam ride 4  -8 7 -13  2 0 8  50   -4 5 -11  1 1 10  50"
+shot t-pass 4 1920x1080 "$MID; openseg 0 27; road 0 1500 1; go 0 1; wait 1.5; cam ride 4  -3 6 -12.5  1.5 0 8  50   -1.5 4.6 -11  1 1 10  50"
 shot t-slide 7 1920x1080 "$MID; openseg 0 26; road 0 1200 1; wait 1; horn; cam dolly 12  214 4.6 518  194 9 537  46   213 4.4 519  195 7 536  46; wait 2.6"
 shot t-blower 4 1920x1080 "$MID; buy blower; openseg 0 37; road 0 1985 1; go 0 1; wait 1.6; cam ride 4  -5 4 10.5  .6 1.6 2  42   -6.6 4.4 8.5  .6 1.7 2  42"
 shot t-flame 4 1920x1080 "$MID; buy flame; keep flame; mood 8; road 0 330 -1; go 0 -1 0 .7; wait 2; cam ride 4  5.6 2.4 8.5  0 .8 4  46   5.0 2.2 7.6  .2 .8 4.4  44"

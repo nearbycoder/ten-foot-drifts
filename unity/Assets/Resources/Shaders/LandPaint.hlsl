@@ -90,7 +90,7 @@ half3 LandColour(float3 ws, float3 info, float4 cs)
     half4 clim = ClimateAt(p), big = Noise4L(p*.0067, 0), small = Noise4L(float2(p.x*.054+p.y*.029, p.y*.054-p.x*.029), max(0, log2(px*31))), fine = Noise4L(float2(p.x*.22-p.y*.21, p.y*.22+p.x*.21), max(0, log2(px*155))); if (TF_ON(1) < .5) { big = small = fine = .5; } half thaw = clim.r, melt = saturate(1-thaw*1.02); float k = NearK(p), far = info.y;
 
     // ---- how the snow lies
-    float2 s = Lying(p, k); float e = max(lerp(1.0, .22, (float)step(.99, k)), px*1.3); float2 gl = far > 0 ? HillLean(p) : GroundLean(p), sl = Lean(p, k, e)*melt; if (far > 0) sl *= saturate(1-far); float lean2 = dot(sl, sl); half3 ng = (half3)normalize(float3(-gl.x, 1, -gl.y)), n0 = (half3)normalize(float3(-gl.x-sl.x, 1, -gl.y-sl.y));
+    float2 s = Lying(p, k); float e = max(lerp(1.0, .22, (float)step(.99, k)), px*1.3); float2 gl = far > 0 ? HillLean(p) : GroundLean(p), sl = Lean(p, k, e)*melt; [branch] if (k > .5 && px < .02 && dot(sl, sl) > .30) { float2 s2 = Lean(p, k, .46)*melt; sl = lerp(sl, (sl*.35+s2*.65)*1.18, smoothstep(.55, 1.1, length(sl))); } /* the wall as a whole, not cell by cell */ if (far > 0) sl *= saturate(1-far); float lean2 = dot(sl, sl); half3 ng = (half3)normalize(float3(-gl.x, 1, -gl.y)), n0 = (half3)normalize(float3(-gl.x-sl.x, 1, -gl.y-sl.y));
     half state = (half)s.y, churn = saturate(state*2.1)*(1-smoothstep(.50, .56, state)), polish = smoothstep(.50, 1, state); float deep = s.x*melt; half wall = smoothstep(.75, 1.9, (half)sqrt(lean2)); 
     // ---- light reaching it past the snow around: eight looks at how high the neighbours are
     half ao = 1; half2 open = 0; float rim = 0, high = 0;

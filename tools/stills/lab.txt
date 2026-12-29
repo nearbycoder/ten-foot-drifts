@@ -1,7 +1,7 @@
 # number | name | what happened before (one player per different line here) | where we stand and look
 01 | noise        | openregion 0; thaw 0 | at 330 120 90; look well 7 30 16 .6 45
 02 | normals      | openregion 0 | at 330 120 90; wait .5; look well 3.4 40 6 .7 40
-03 | roughness    | openregion 3; thaw 3 | at 733 700 0; wait .5; look truck 8 160 3 .5 42
+03 | roughness    | openregion 3; thaw 3 | at 733 700 0; wait .5; look truck 8 200 3 .5 42
 04 | occlusion    | openregion 0 | at 340 131 60; look bandstand 8 25 2 2.3 50
 05 | shadows      | openregion 0 | at 340 131 60; look bandstand 14 20 5 2 45
 06 | subsurface   |  | at 312 176 150; wait .3; drive 150 2.6; rel .6 1.5 -9 -38 6 45
