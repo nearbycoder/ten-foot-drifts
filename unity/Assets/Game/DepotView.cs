@@ -77,7 +77,7 @@ namespace TenFoot
         void Outside(float dt)
         {
             armed += dt; var p = G.Truck.Pos; var d = V2.Dir(G.C.DepotYaw); var rel = p - G.C.Depot; float ahead = rel.Dot(d), side = Mathf.Abs(rel.Cross(d)); bool play = G.Boot.Mode == Mode.Play; Near = play && ahead > -D && ahead < D + 9 && side < 7;
-            if (!play) return; bool gate = ahead < D + 3.6f && ahead > 0 && side < 3.4f; if (rel.Len > D + 11) away = true; if (Near && G.Inp.Use && armed > .5f || gate && away && armed > 1.5f && G.Truck.Speed > -.5f && V2.Dir(G.Truck.Yaw).Dot(d) < -.3f) Enter();
+            if (!play) { armed = 0; return; } bool gate = ahead < D + 3.6f && ahead > 0 && side < 3.4f; if (rel.Len > D + 11) away = true; if (Near && G.Inp.Use && armed > .5f || gate && away && armed > 1.5f && G.Truck.Speed > -.5f && V2.Dir(G.Truck.Yaw).Dot(d) < -.3f) Enter();
         }
         void In(float dt)
         {

@@ -4,17 +4,19 @@
 ## Three players
 | | Careful | Sloppy | Idle |
 | --- | --- | --- | --- |
-| Credits | 2:35:01 | 1:50:21 | 3:00:57 |
+| Credits | 2:39:38 | 1:40:59 | 3:11:01 |
 | First thing affordable | 32 s | 44 s | 122 s |
-| Reaches the lake, pass, city, mountain | 0:11:09, 1:08:54, 1:42:18, 1:59:35 | 0:12:07, 0:51:44, 1:18:48, 1:27:04 | 0:20:14, 1:20:27, 2:04:30, 2:20:25 |
-| Springs | 1:02:17, 1:35:00, 1:55:00, 2:22:43 | 0:45:35, 1:09:56, 1:22:28, 1:42:18 | 1:11:29, 1:51:53, 2:13:38, 2:47:31 |
-| Longest wait with nothing new | 120 s | 61 s | 127 s |
+| Reaches the lake, pass, city, mountain | 0:10:15, 1:12:58, 1:41:03, 1:59:01 | 0:08:53, 0:48:09, 1:12:35, 1:20:45 | 0:19:00, 1:21:32, 2:09:01, 2:25:23 |
+| Springs | 1:00:49, 1:33:53, 1:55:33, 2:25:02 | 0:41:46, 1:04:59, 1:16:45, 1:34:00 | 1:08:55, 1:52:39, 2:18:39, 2:57:38 |
+| Longest wait with nothing new | 123 s | 88 s | 233 s |
 | Mystery heard | 25 of 25 | 25 of 25 | 25 of 25 |
-| Bought | 138 in 61 visits | 112 in 47 visits | 125 in 51 visits |
+| Bought | 133 in 64 visits | 105 in 41 visits | 115 in 57 visits |
 | Towed | 0 | 2 | 0 |
-| Earned per act (share that came by itself) | £827 (31 %), £70,795 (65 %), £1.02m (63 %), £2.51m (65 %), £16.1m (44 %) | £830 (34 %), £49,868 (61 %), £736k (58 %), £1.10m (44 %), £9.62m (29 %) | £1,125 (48 %), £64,483 (71 %), £893k (67 %), £1.17m (52 %), £8.92m (33 %) |
+| Earned per act (share that came by itself) | £757 (35 %), £105k (65 %), £777k (57 %), £1.60m (58 %), £14.5m (34 %) | £715 (30 %), £48,684 (61 %), £504k (48 %), £763k (35 %), £6.29m (22 %) | £1,054 (49 %), £83,371 (75 %), £910k (69 %), £1.10m (53 %), £9.29m (35 %) |
 
-The careful player clears 97 % of every place before its spring, the sloppy one stops at the 60 % that is needed and overshoots corners, the idle one parks somewhere warm for 75 seconds out of every 200. Six seeds each, on these numbers bar a last touch: careful 2:34 to 2:43, sloppy 1:46 to 1:54, all passing. A person also reads, looks and gets lost, so expect longer; nobody has been timed yet.
+These are the numbers of 1.0.1, one seed. The two waits over 150 seconds belong to the idle player, late in the city.
+
+The careful player clears 97 % of every place before its spring, the sloppy one stops at the 60 % that is needed and overshoots corners, the idle one parks somewhere warm for 75 seconds out of every 200. Six seeds each, before 1.0.1 made finishing a road kinder: careful 2:34 to 2:43, sloppy 1:46 to 1:54, all passing. A person also reads, looks and gets lost, so expect longer; nobody has been timed yet.
 
 ## The rules behind the numbers
 - **The first minute.** The first £12 come 2.2 times as fast, so the purse moves at once (the real game showed £9 after three seconds of driving). The first thing to want is the big yellow blade at £38: it is seen on the lorry straight away. Everything else on the first wall costs £45 to £60, so the second trip has a choice.

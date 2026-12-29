@@ -14,3 +14,9 @@
 - **Models are packed by byte plane** (`tools/packmodels.py`, `ModelPack.cs`): the same models, half the download.
 - **Web sound is 96 kbit/s.** Unity always asks for 160; `tools/webbin/ffmpeg` answers for it.
 - **Release first, pictures after.** The early page went live at 11:43 without the website, because the site still had stand-in pictures and those must never pass for the game.
+- **The last awkward corner is forgiven.** Whoever has worked at a half-cleared place for twenty seconds is asked for less and less of it, down to thirty points less after a minute. Nobody should hunt for one strip.
+- **The very first road opens at 75 %, not 90 %**, and the stove burns at two fifths until then. A newcomer who only had the live page needed 105 seconds for it and thought others would give up first.
+- **The arrow points at snow, not at the middle of a road**, once a road is a third done.
+- **"Radio for a tow" is in the pause menu.** The hill is full of corners, and a tow costs nothing.
+- **Small incomes are told by the minute.** "£0.1 a second" sounds like nothing; "£6 a minute" is the same money.
+- **No link-time optimisation in the browser build.** It took longer than everything else together, and the game runs at 60 pictures a second without it.
