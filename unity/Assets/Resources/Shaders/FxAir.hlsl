@@ -30,6 +30,8 @@ void FxBeams(float3 p, inout half3 col, inout float3 from)
         half3 c = _TF_BeamCol[j].rgb*(k*(half)(saturate(1-z/range)*1.6/(1+dot(q, q)*.012))); c *= saturate(.25+z*.22); col += c; from -= q*(rsqrt(max(dot(q, q), .01))*dot(c, half3(.4, .4, .2)));
     }
 }
+/// Lamps right in front of a cloud: it fills with light, and then it is full.
+half3 FxCap(half3 lamp) { return lamp/(1+Luma(lamp)*2.4); }
 #define FxSky(n) Ambient(n)
 #define FxShadow(ws) SunShadow(ws)
 float FxFogAmount(float3 ws) { float3 d = ws-_WorldSpaceCameraPos; float l = max(length(d), 1e-3); return FogAmount(_WorldSpaceCameraPos, d/l, l)*TF_ON(10); }

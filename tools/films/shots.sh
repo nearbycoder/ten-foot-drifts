@@ -11,7 +11,7 @@ shot verb-2 8.4 1920x1080 "$EARLY; clear 357.5 123.5 8; road 0 148 -1 -2; go 0 -
 shot verb-3 9 1920x1080 "openseg 0 7; openseg 60 81; openseg 123 123; openseg 126 130; clear 268 126 11; clear 286 128 11; clear 262 99 11; clear 294 101 11; clear 312 105 11; clear 284 146 11; clear 283 184 10; clear 359 122 12; clear 408 150 15; clear 398 196 10; clear 414 190 12; clear 336 212 12; clear 446 226 14; road 0 40 1; wait 4; dothaw 0; wait 1.2"
 
 # ---- trailer
-shot t-night 6 1920x1080 "mood 8; buy engine; road 0 40 1; go 0 1 0 .7; wait 2.2; cam ride 5  -8.5 2.4 15  .5 1.4 4  34   -7 2.1 11  .3 1.5 3.4  34"
+shot t-night 6 1920x1080 "mood 8; buy engine; road 0 40 1; go 0 1 0 .7; wait 2.2; cam ride 5  -3.6 1.7 13.5  .3 1.5 3  34   -3.2 1.6 10  .2 1.6 3  36"
 shot t-wide 5 1920x1080 "$EARLY; road 0 338 1; go 0 1; wait 1.5; cam dolly 5.5  452 15 262  566 2 326  38   462 12 268  566 3 326  38"
 shot t-push 5 1920x1080 "road 0 24 1; go 0 1; wait .7; cam ride 5  -4.2 1.3 7.6  .6 .9 2.6  36   -5.4 1.5 8.6  .4 1.1 2.4  38"
 shot t-lane 4 1920x1080 "$EARLY; road 0 330 -1; go 0 -1; wait 1.8; cam ride 4  -4.5 1.5 12  -.6 1.5 2  36   -5.5 1.9 9.5  -.6 1.4 2  40"

@@ -7,7 +7,8 @@ namespace TenFoot
     public sealed class FxBow
     {
         const int K = 16; readonly float[] h = new float[K], hv = new float[K], d = new float[K], goal = new float[K]; readonly Vector4[] vh = new Vector4[4], vd = new Vector4[4]; readonly Material core; readonly Material[] shell; readonly GameObject go; readonly MeshRenderer[] rs; readonly Mesh mesh;
-        static readonly int At = Shader.PropertyToID("_BowAt"), A = Shader.PropertyToID("_BowA"), B = Shader.PropertyToID("_BowB"), C = Shader.PropertyToID("_BowC"), Hs = Shader.PropertyToID("_BowH"), Ds = Shader.PropertyToID("_BowD");
+        static readonly int At = Shader.PropertyToID("_BowAt"), A = Shader.PropertyToID("_BowA"), B = Shader.PropertyToID("_BowB"), C = Shader.PropertyToID("_BowC"), Hs = Shader.PropertyToID("_BowH"), Ds = Shader.PropertyToID("_BowD"), Os = Shader.PropertyToID("_BowO"); /// <summary>Where a chute opens, in the space of the blade: right, up, forwards.</summary>
+        public Vector3 Mouth = new(.72f, 2.3f, 0);
         // where it is, for the spray
         public Vector3 Pos; public float Yaw, Half, Sweep, Vee, Side, Speed, Throw, Much, Board, Curl; public int Kind; float flow, slide, sin, cos;
         public float Crest(float s) { float t = Mathf.Clamp01(s * .5f + .5f) * 14.999f; int i = (int)t; return Mathf.Lerp(h[i], h[i + 1], t - i); }
@@ -55,6 +56,6 @@ namespace TenFoot
             for (int i = 0; i < 4; i++) { vh[i] = new Vector4(h[i * 4], h[i * 4 + 1], h[i * 4 + 2], h[i * 4 + 3]); vd[i] = new Vector4(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]); }
             Set(core); for (int i = 0; i < shell.Length; i++) if (rs[i + 1].enabled) Set(shell[i]); go.transform.position = Pos; if (!go.activeSelf) go.SetActive(true);
         }
-        void Set(Material m) { m.SetVector(At, new Vector4(Pos.x, Pos.y, Pos.z, Yaw)); m.SetVector(A, new Vector4(Half, Sweep, Vee, Side)); m.SetVector(B, new Vector4(Speed, flow, slide, Throw)); m.SetVector(C, new Vector4(Much, Board, Kind, Curl)); m.SetVectorArray(Hs, vh); m.SetVectorArray(Ds, vd); }
+        void Set(Material m) { m.SetVector(At, new Vector4(Pos.x, Pos.y, Pos.z, Yaw)); m.SetVector(A, new Vector4(Half, Sweep, Vee, Side)); m.SetVector(B, new Vector4(Speed, flow, slide, Throw)); m.SetVector(C, new Vector4(Much, Board, Kind, Curl)); m.SetVector(Os, Mouth); m.SetVectorArray(Hs, vh); m.SetVectorArray(Ds, vd); }
     }
 }

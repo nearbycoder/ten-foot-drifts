@@ -218,6 +218,6 @@ half3 Shade(Skin s, float3 ws, half3 v)
     half3 l = (half3)_TF_SunDir.xyz, sun = _TF_SunCol.rgb*s.shadow, dif = s.albedo*(1-s.metal), f0 = lerp(half3(.04, .04, .04), s.albedo, s.metal); half nl = dot(s.n, l), nv = saturate(dot(s.n, v)); half3 c = dif*sun*saturate(nl);
     c += Transmit(s.n, v, sun, s.through*dif, s.thick); c += Spec(s.n, v, l, max(s.rough, .06), f0)*sun; half3 amb = Ambient(s.n); c += dif*amb*s.occ;
     half3 r = reflect(-v, s.n); half g = 1-s.rough; half fr = 1-nv; fr *= fr; fr *= fr; half3 env = lerp(amb, SkyColour(r), saturate(g*1.5-.15)); c += env*(f0*(.35+.65*g)+(1-f0)*(fr*g*g*.75))*s.occ;
-    half3 la = dif+f0*s.metal*.35; c += (LampLight(ws, s.n, v, la, s.rough)+BeamLight(ws, s.n, v, la, s.rough))*(.35+.65*s.occ); c += Rim(s.n, v, sun, s.occ)*s.rim*(.25+.75*sqrt(max(s.albedo, 1e-4))); return c;
+    half3 la = dif+f0*s.metal*.35; { half3 lit = LampLight(ws, s.n, v, la, s.rough)+BeamLight(ws, s.n, v, la, s.rough); half dull = 1-(1-s.rough)*(1-s.rough); lit /= 1+Luma(lit)*2.2*dull; /* white snow in front of a lamp fills up, it does not burn a hole */ c += lit*(.35+.65*s.occ); } c += Rim(s.n, v, sun, s.occ)*s.rim*(.25+.75*sqrt(max(s.albedo, 1e-4))); return c;
 }
 #endif

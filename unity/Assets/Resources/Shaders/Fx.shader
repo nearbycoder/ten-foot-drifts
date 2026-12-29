@@ -25,7 +25,7 @@ Shader "TenFoot/Fx"
                 float3 ws = p+R*v.a.x*size+U*v.a.y*len; o.cs = TransformWorldToHClip(ws);
                 float g = GroundH(p.xz)+SnowAt(p.xz).x*.8; o.g = float4(ws.y-g, max(v.d.w, .02), v.d.y, F.y); o.q = float4(v.a.xy, v.b.w, kind);
                 o.sun = half4(dot(R, _TF_SunDir.xyz), dot(U, _TF_SunDir.xyz), dot(F, _TF_SunDir.xyz), R.y); half sh = FxShadow(p); o.sunC = FxSunCol()*sh;
-                half3 lc = 0; float3 from = 0; FxLamps(p, lc, from); FxBeams(p, lc, from); from = normalize(from+float3(0, .001, 0)); o.lampC = lc; o.white = FxWhite(lc); o.lamp = half4(dot(R, from), dot(U, from), dot(F, from), U.y);
+                half3 lc = 0; float3 from = 0; FxLamps(p, lc, from); FxBeams(p, lc, from); lc = FxCap(lc); from = normalize(from+float3(0, .001, 0)); o.lampC = lc; o.white = FxWhite(lc); o.lamp = half4(dot(R, from), dot(U, from), dot(F, from), U.y);
                 o.fog = half4(FxFogCol(p), FxFogAmount(p)); o.c = v.c; o.c.rgb *= 1+v.d.z; if (kind < 4.5 || kind > 6.5) o.c.a *= saturate((dist-.6-size*.3)/(1+size*1.2)); return o;
             }
             half4 frag(V i) : SV_Target

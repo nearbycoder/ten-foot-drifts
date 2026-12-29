@@ -454,7 +454,7 @@ priv fn bolts(mut m: bloodshot.Mesh3D, c: bloodshot.V3, r: f32, n: u64, size: f3
 priv fn none(q: bloodshot.V3, n: bloodshot.V3) -> u32 { 0u32 }
 priv fn grime(q: bloodshot.V3, n: bloodshot.V3, base: u32, a: f32) -> u32 { ink(base, a * (0.5 + 0.5 * fuzz(q, 2.3)) ) }
 /// Words standing on the front of something: centred on x, sitting on y, their backs at z.
-priv fn words(mut m: bloodshot.Mesh3D, t: str, h: f32, c: bloodshot.V3) { put(mut m, fprint(t, h), at(c.x, c.y, c.z + 0.0012)) }
+priv fn words(mut m: bloodshot.Mesh3D, t: str, h: f32, c: bloodshot.V3) { put(mut m, fprint(t, h), at(c.x, c.y, c.z + mx(0.0012, h * 0.028))) }
 /// Lettering as ink: only the faces that look at you.
 priv fn fprint(t: str, h: f32) -> bloodshot.Mesh3D { let a = ftext(t, h, 0.0004, 0.0); let o = mesh(); let i = 0u64; while i + 2 < a.indices.len() { let x = a.indices[i].to_u64(); let y = a.indices[i + 1].to_u64(); let z = a.indices[i + 2].to_u64(); if a.normals[x].z > 0.5 && a.normals[y].z > 0.5 { smooth3(mut o, a.positions[x], a.positions[y], a.positions[z], a.normals[x], a.normals[y], a.normals[z]) }; i += 3 }; o }
 /// Turned so that its height runs along +Z.

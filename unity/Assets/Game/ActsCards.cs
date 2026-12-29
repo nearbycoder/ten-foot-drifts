@@ -26,16 +26,16 @@ namespace TenFoot
         void Board()
         {
             Posts(); if (board == null) { if (signs.Count > 0 && Layer != null) Raise(signs.Dequeue()); return; }
-            var b = board; b.T += Dt; float up = Mathf.Clamp01(b.T / .9f), down = Mathf.Clamp01((b.T - b.For) / .55f); up = 1 - Mathf.Pow(1 - up, 3) * (1 + 1.6f * up); float y = Mathf.Clamp01(1 - up + down * down); if (up > 1) y = 1 - up; if (Calm) { y = 0; b.Box.style.opacity = Mathf.Clamp01(Mathf.Min(b.T / .4f, 1 - down)); }
+            var b = board; b.T += Dt; float up = Mathf.Clamp01(b.T / .9f), down = Mathf.Clamp01((b.T - b.For) / .55f); up = 1 - Mathf.Pow(1 - up, 3) * (1 + 1.6f * up); float y = Mathf.Clamp01(1 - up + down * down); if (up > 1) y = 1 - up; if (Calm || !Cinematic) { y = 0; b.Box.style.opacity = Mathf.Clamp01(Mathf.Min(b.T / .4f, 1 - down)); }
             b.Up.style.translate = new Translate(0, y * (b.H + 24)); if (down >= 1) { b.Box.RemoveFromHierarchy(); board = null; }
         }
         void Raise((string name, string sub, float seconds, bool big) s)
         {
             var root = Layer; bool spring = Scene.StartsWith("thaw") || region >= 0 && G.R.S.Thawed[region] && !snowing; float k = Mathf.Clamp(Mathf.Min(layerW / 760f, layerH / 620f), .46f, 1.15f) * (Cinematic ? 1 : .68f), size = (s.big ? 44 : 30) * k, h = (s.big ? 150 : 118) * k; var box = new VisualElement().Dead(); box.style.position = Position.Absolute; box.style.left = box.style.right = 0; box.style.top = Length.Percent(layerH > layerW ? 17 : Cinematic ? 12 : 9.5f); box.style.alignItems = Align.Center; box.style.overflow = Overflow.Hidden; box.style.height = h + 26 * k;
             var up = new VisualElement().Dead(); up.style.alignItems = Align.Center; up.style.height = h + 26 * k; float pw = 7 * k;
-            var legs = new Pic((p, w, q) => { Draw.Box(p, UI.Hex(0x6E757B), w * .22f, q * .3f, pw, q); Draw.Box(p, UI.Hex(0x9BA3A9), w * .22f, q * .3f, pw * .35f, q); Draw.Box(p, UI.Hex(0x6E757B), w * .78f - pw, q * .3f, pw, q); Draw.Box(p, UI.Hex(0x9BA3A9), w * .78f - pw, q * .3f, pw * .35f, q); }).Fill(); up.Add(legs);
+            var legs = new Pic((p, w, q) => { Draw.Box(p, UI.Hex(0x6E757B), w * .22f, q * .3f, pw, q); Draw.Box(p, UI.Hex(0x9BA3A9), w * .22f, q * .3f, pw * .35f, q); Draw.Box(p, UI.Hex(0x6E757B), w * .78f - pw, q * .3f, pw, q); Draw.Box(p, UI.Hex(0x9BA3A9), w * .78f - pw, q * .3f, pw * .35f, q); }).Fill(); if (Cinematic) up.Add(legs);
             var plate = UI.Sign(UI.Green, UI.Cream, 34 * k, 13 * k, spring ? 0 : 1.15f); plate.style.alignItems = Align.Center; plate.style.marginTop = 12 * k; plate.style.maxWidth = layerW - 20; plate.Add(UI.Text(s.name, size, UI.Cream, Face.Sign, TextAnchor.MiddleCenter)); if (!string.IsNullOrEmpty(s.sub)) { var l = UI.Text(s.sub, size * .4f, UI.Yellow, Face.Text, TextAnchor.MiddleCenter, true); l.style.maxWidth = layerW - 60; plate.Add(l); } up.Add(plate); box.Add(up);
-            var drift = new Pic((p, w, q) => Drift(p, w, q, spring)).Dead(); drift.style.position = Position.Absolute; drift.style.bottom = 0; drift.style.height = 34 * k; drift.style.width = Mathf.Min(layerW * .92f, 620 * k); box.Add(drift); root.Add(box); up.style.translate = new Translate(0, h + 50); board = new Board_ { Box = box, Up = up, For = s.seconds, H = h };
+            var drift = new Pic((p, w, q) => Drift(p, w, q, spring)).Dead(); drift.style.position = Position.Absolute; drift.style.bottom = 0; drift.style.height = 34 * k; drift.style.width = Mathf.Min(layerW * .92f, 620 * k); if (Cinematic) box.Add(drift); root.Add(box); up.style.translate = new Translate(0, Cinematic ? h + 50 : 0); if (!Cinematic) box.style.opacity = 0; board = new Board_ { Box = box, Up = up, For = s.seconds, H = h };
         }
         static void Drift(Painter2D p, float w, float h, bool grass)
         {

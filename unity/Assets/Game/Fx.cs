@@ -88,6 +88,7 @@ namespace TenFoot
         {
             var t = G.Truck; if (t == null || G.R == null) return; ref var T = ref G.R.T; var b = T.Blade; bool show = G.Boot.Mode != Mode.Depot && !t.Reversing && t.BladeLift < .25f; float speed = Mathf.Max(0, t.Speed); if (!show) { if (bow.Much > .02f) bow.Step(dt, bow.Pos, bow.Yaw, 0, bow.Half, bow.Sweep, bow.Vee, bow.Side, bow.Throw, 1, 0, bow.Kind, 0, 0, 0); return; }
             int kind = T.BladeId == "rotary" ? 2 : T.BladeId == "blower" || b.Cast == Cast.Far ? 1 : 0; float side = kind == 2 || b.Vee || b.Cast == Cast.Both ? 0 : b.Cast == Cast.Left ? -1 : 1, ang = Mathf.Abs(b.Angle); if (ang > 1.3f) ang *= Mathf.Deg2Rad; float half = Mathf.Max(1, b.Width * .5f), cast = Mathf.Max(1.6f, b.Throw) * (kind > 0 ? 1 : .8f + .06f * speed); var at = t.BladeAt; if (at == Vector3.zero) at = G.At(t.Pos + V2.Dir(t.Yaw) * 4.1f);
+            if (kind == 1 && t.ChuteAt is Vector3 mouth) { var q = mouth - at; float sn = Mathf.Sin(t.Yaw), cs = Mathf.Cos(t.Yaw); bow.Mouth = new Vector3(q.x * cs - q.z * sn, q.y, q.x * sn + q.z * cs); }
             bow.Step(dt, at, t.Yaw, speed, half, b.Vee ? 0 : Mathf.Tan(Mathf.Min(ang, .8f)), b.Vee ? 1 : 0, side, cast, Mathf.Max(.5f, b.Bite), .3f + .1f * G.R.Level("mouldboard"), kind, t.Last.L, t.Last.C, t.Last.R); float much = bow.Much; if (much < .05f || speed < .4f) return;
             float deep = Mathf.Clamp(t.Last.MaxDepth > 0 ? t.Last.MaxDepth : bow.Deep(side), 0, 3.5f);
             if (kind == 0) Spray(bow, speed, deep, cast, 1);
@@ -96,8 +97,8 @@ namespace TenFoot
                 var run = bow.Turn(0, 0, speed); float push = much * Mathf.Clamp01(speed / 8), big = Mathf.Sqrt(deep + .05f), T0 = kind == 2 ? 1.5f : 1.35f; // the same flight as in the shader
                 for (int k = kind == 2 ? -1 : 1; k <= 1; k += 2)
                 {
-                    var o = kind == 2 ? new Vector3(k * .8f, 1.9f, .5f) : new Vector3(k * .35f, 2.35f, -.9f); var v0 = new Vector3(k * cast / T0, 4.905f * T0 - (o.y - .2f) / T0, -speed * .28f);
-                    for (int n = Few((kind == 2 ? 190 : 150) * push * (.5f + big * .5f)); n > 0; n--) { float e = air.R(); e *= e; float q = e * T0; var p = bow.World(o.x + v0.x * q, o.y + v0.y * q - 4.905f * q * q, o.z + v0.z * q) + air.Ball(.15f + 1.0f * e); var v = bow.Turn(v0.x, v0.y - 9.81f * q, v0.z) * air.R(.72f, 1) + run * .3f + air.Ball(.8f + 1.5f * e); ref var m = ref air.Add(air.R() < .5f ? Puff.Powder : Puff.Snow, p, v, air.R(.18f, .42f) * (1 + 1.4f * e), Mathf.Max(.35f, (T0 - q) * air.R(.9f, 1.4f))); m.Grow = air.R(.9f, 2.0f); m.Drag = .55f; m.Fall = 7.2f; m.Col = Tint(White, 150); m.Air = .7f; }
+                    var o = kind == 2 ? new Vector3(k * .8f, 1.9f, .5f) : new Vector3(k * Mathf.Abs(bow.Mouth.x), bow.Mouth.y, bow.Mouth.z); var v0 = new Vector3(k * cast / T0, 4.905f * T0 - (o.y - .2f) / T0, -speed * .28f);
+                    for (int n = Few((kind == 2 ? 220 : 330) * push * (.5f + big * .5f)); n > 0; n--) { float e = air.R(); e *= e; float q = e * T0; var p = bow.World(o.x + v0.x * q, o.y + v0.y * q - 4.905f * q * q, o.z + v0.z * q) + air.Ball(.15f + 1.0f * e); var v = bow.Turn(v0.x, v0.y - 9.81f * q, v0.z) * air.R(.72f, 1) + run * .3f + air.Ball(.8f + 1.5f * e); ref var m = ref air.Add(air.R() < .5f ? Puff.Powder : Puff.Snow, p, v, air.R(.18f, .42f) * (1 + 1.4f * e), Mathf.Max(.35f, (T0 - q) * air.R(.9f, 1.4f))); m.Grow = air.R(.9f, 2.0f); m.Drag = .55f; m.Fall = 7.2f; m.Col = Tint(White, 150); m.Air = .7f; }
                     for (int n = Few(34 * push * big); n > 0; n--) { var p = bow.World(k * cast * air.R(.86f, 1.12f), .3f, o.z + v0.z * T0 + air.R(-1.2f, 1.2f)); ref var m = ref air.Add(Puff.Snow, p, new Vector3(0, air.R(.8f, 2.6f), 0) + air.Ball(1.6f), air.R(.5f, 1.1f), air.R(1, 2.4f)); m.Grow = air.R(.8f, 1.6f); m.Drag = 1.8f; m.Fall = .6f; m.Col = Tint(White, 130); m.Air = .8f; m.Soft = .7f; }
                     for (int n = Few(20 * push * big); n > 0; n--) clods.Add(bow.World(o.x, o.y, o.z), bow.Turn(v0.x, v0.y, v0.z) * air.R(.75f, 1.05f) + run * .3f + air.Ball(1), air.R(.05f, .14f), 3);
                 }
@@ -110,14 +111,14 @@ namespace TenFoot
         {
             float side = b.Side; var run = b.Turn(0, 0, speed); float push = b.Much * Mathf.Clamp01(speed / 8) * share, big = Mathf.Sqrt(deep + .05f);
             {   // torn off the lip, more of it towards the end it leaves by
-                for (int n = Few(150 * push * (.35f + big)); n > 0; n--)
+                for (int n = Few(190 * push * (.35f + big)); n > 0; n--)
                 {
                     float s = side == 0 ? (air.R() < .5f ? -1 : 1) * Mathf.Sqrt(air.R()) : side * (Mathf.Sqrt(air.R()) * 2 - 1), o = side == 0 ? Mathf.Sign(s) : side; var p = b.Lip(s, out float h) + air.Ball(.12f + .1f * h); if (h < .08f) continue; var v = run * air.R(.55f, 1.0f) + b.Turn(o * air.R(.3f, 2.6f), air.R(.2f, 1.5f) + .10f * speed, air.R(0, 2.2f)); bool fine = air.R() < .7f;
                     ref var m = ref air.Add(fine ? Puff.Powder : Puff.Snow, p, v, fine ? air.R(.14f, .34f) * (.7f + .4f * big) : air.R(.10f, .22f) * (.8f + .4f * big), air.R(.45f, 1.0f)); m.Grow = air.R(.4f, 1.1f); m.Drag = fine ? 1.9f : 1.2f; m.Fall = fine ? 3.2f : 6; m.Col = Tint(White, fine ? 170 : 215); m.Air = .8f;
                 }
                 // the cloud that rolls off the end and hangs over the bank
                 for (int k = side == 0 ? -1 : (int)side; k <= (side == 0 ? 1 : (int)side); k += 2)
-                    for (int n = Few(72 * push * big * (side == 0 ? .6f : 1)); n > 0; n--)
+                    for (int n = Few(120 * push * big * (side == 0 ? .6f : 1)); n > 0; n--)
                     {
                         float H = b.Crest(k), e = air.R(); var p = b.World(k * (b.Half + e * cast * .75f), H * (.35f + .5f * air.R()) + e * (1 - e) * 1.4f, -b.Back(k) + .2f - e * speed * .25f) + air.Ball(.25f); var v = run * (.42f * (1 - e)) + b.Turn(k * cast * (1.3f - .8f * e), air.R(.3f, 1.7f), 0);
                         ref var m = ref air.Add(air.R() < .55f ? Puff.Snow : Puff.Powder, p, v, air.R(.22f, .5f) * (.6f + .5f * big), air.R(.8f, 1.9f)); m.Grow = air.R(.5f, 1.2f); m.Drag = 2.1f; m.Fall = .9f; m.Col = Tint(White, (int)(105 + 60 * air.R())); m.Air = .9f; m.Soft = .5f;
