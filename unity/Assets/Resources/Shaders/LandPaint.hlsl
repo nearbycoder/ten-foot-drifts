@@ -58,7 +58,11 @@ Face SnowFace(float3 ws, half3 n, float3 dx, float3 dy, half4 big, half4 small, 
     Pattern a = PatWild(0, p, dx.xz, dy.xz, small.r*.4+big.r*.6), b = Pat(0, p.yx*.31+3.7, dx.zx*.31, dy.zx*.31); half h = a.height; f.n += (a.bump*near*.75+half3(b.bump.z, 0, b.bump.x)*mid*1.15)*(1-wall)*(1-churn*.5); c *= lerp(half3(1, 1, 1), a.mul*b.mul, .8); f.ao *= lerp(1, a.ao*b.ao, .7*near);
     #endif
     // the wind combs open snow into low ridges across itself
-    { float2 w = normalize(_TF_Wind.xz+float2(.31, .95)*.01), q = float2(dot(p, w), dot(p, float2(-w.y, w.x))); half4 r = Noise4L(float2(q.x*.21+big.r*.6, q.y*.045), max(0, log2(length(dx.xz)*60))); half2 s = half2(r.g-.5, r.r-.5)*TF_ON(1)*.42*mid*(1-wall)*(1-churn); f.n.xz -= (half2)(w*s.x+float2(-w.y, w.x)*s.y*.35); c *= 1+s.x*.10; }
+    { const float2 w = float2(.951, .309), u = float2(.602, .799); float l = max(0, log2(length(dx.xz)*60)); half4 r = Noise4L(float2(dot(p, w)*.21+big.r*1.5+small.g*.10, dot(p, float2(-w.y, w.x))*.083+big.a*.7), l); // fixed: ridges that turned with today's wind would crawl
+        #if !defined(_LOW)
+        r = lerp(r, Noise4L(float2(dot(p, u)*.31+big.g*1.3+.37, dot(p, float2(-u.y, u.x))*.12+small.r*.12), l+.5), smoothstep(.40, .62, big.b)); // another wind had the other patches
+        #endif
+        half2 s = half2(r.g-.5, r.r-.5)*TF_ON(1)*.36*mid*(1-wall)*(1-churn); f.n.xz -= (half2)(w*s.x+float2(-w.y, w.x)*s.y*.45); c *= 1+s.x*.10; }
     // clods: what the blade has turned over
     [branch] if (churn > .02 && dist < 130)
     {
@@ -67,7 +71,7 @@ Face SnowFace(float3 ws, half3 n, float3 dx, float3 dy, half4 big, half4 small, 
         #else
         Pattern k = PatTri(14, ws*.95+small.r*.2, n, dx*.95, dy*.95);
         #endif
-        half t = churn*(half)saturate(1.4-dist/90); t *= .30+.70*smoothstep(.36, .62, small.g*.55+big.a*.10+small.r*.35); f.n += k.bump*t*.60; f.ao *= lerp(1, k.ao, t*.55); c = lerp(c, c*half3(.93, .94, .955)*(.90+.20*k.height), t); // in patches: it crumbles, it is not a cobbled street f.rough = lerp(f.rough, .8, t); h = lerp(h, k.height, t);
+        half t = churn*(half)saturate(1.4-dist/90); t *= .30+.70*smoothstep(.36, .62, small.g*.55+big.a*.10+small.r*.35); f.n += k.bump*t*.60; f.ao *= lerp(1, k.ao, t*.55); c = lerp(c, c*half3(.93, .94, .955)*(.90+.20*k.height), t); f.rough = lerp(f.rough, .8, t); h = lerp(h, k.height, t); // in patches: it crumbles, it is not a cobbled street
     }
     // a cut face shows every snowfall of the ninety days: soft layers, thin crusts of ice between them
     [branch] if (wall > .02 && dist < 160)

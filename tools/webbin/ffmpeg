@@ -1,0 +1,4 @@
+#!/bin/bash
+# Unity encodes every sound for the web with 160 kbit/s, whatever the import settings say. A visitor has to download it all, so web builds find this ffmpeg first: same call, fewer bits.
+A=(); for a in "$@"; do [ "$a" = 160000 ] && a="${KIT_AAC:-96000}"; A+=("$a"); done
+H="$(cd "$(dirname "$0")" && pwd)"; PATH=$(echo "$PATH" | tr ':' '\n' | grep -vxF "$H" | paste -sd:); exec ffmpeg "${A[@]}"

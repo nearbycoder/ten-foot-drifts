@@ -19,6 +19,7 @@ go() {          # group, method, build target, more arguments
   local p c; exec 8>"$ROOT/build/twin/.$1.lock"; flock 8; p="$(twin "$1")"
   # The order matters: Setup first makes sure that pipelines, quality levels and included shaders exist, in the same editor start.
   local m="Kit.EditorTools.Build.$2"; [ $SET = 1 ] && m="Kit.EditorTools.Build.With"
+  [ "$1" = web ] && [ -x "$T/webbin/ffmpeg" ] && export PATH="$T/webbin:$PATH"   # lighter sound for the web
   KIT_BUILD="$2" PROJ="$p" LOG="$ROOT/build/logs/$2.log" "$T/unity.sh" "$m" -buildTarget "$3" "${Q[@]}" 8>&-; c=$?; exec 8>&-; return $c
 }
 heavy() { [ "${KIT_LOCK_HELD:-}" = heavy ] && return 1; "$T/lock.sh" "$0" "$1" "${Q[@]}" $([ $HERE = 1 ] && echo --here) $([ $SET = 0 ] && echo --no-setup); exit $?; }
