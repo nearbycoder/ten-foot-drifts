@@ -52,7 +52,7 @@ Shader "TenFoot/Water"
             }
             half4 frag(V i) : SV_Target
             {
-                float t = _TF_WetN.w; float3 v = _WorldSpaceCameraPos-i.ws; float dist = length(v); v /= dist; float2 p = i.ws.xz, suv = GetNormalizedScreenSpaceUV(i.cs); half fine = exp(-dist*.012), thaw = i.uv.z, edge = i.c.r; half foam = 0, body = 1, floe = 0, floeEdge = 0; float2 g; half3 deep, shallow; half3 absorb = half3(1.1, .22, .16);
+                float t = _TF_WetN.w; float3 v = _WorldSpaceCameraPos-i.ws; float dist = length(v); v /= dist; float2 p = i.ws.xz, suv = GetNormalizedScreenSpaceUV(i.cs); half fine = exp(-dist*.012), thaw = i.uv.z, edge = i.c.r; half foam = 0, body = 1, floe = 0, floeEdge = 0, shelf = 0; float2 g; half3 deep, shallow; half3 absorb = half3(1.1, .22, .16);
                 half shade = SunShadow(i.ws); half3 amb = Ambient(half3(0, 1, 0)), sun = _TF_SunCol.rgb*shade*saturate(_TF_SunDir.y*1.5+.15), lit = sun*.45+amb;
                 if (_Kind < .5)
                 {   // the spring: small busy ripples, and rings where it bubbles up
@@ -67,7 +67,7 @@ Shader "TenFoot/Water"
                     float2 d0 = p+t*float2(.05, .035)*open, wp = d0+(SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, d0*.05).rg-.5)*1.4, cell = floor(wp/5.5), f = wp/5.5-cell; float m1 = 9, m2 = 9; float2 id = 0;
                     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float2 o = float2(x, y), h = W_Hash(cell+o+31), r = o+.5+(h-.5)*.8-f; float d = dot(r, r); if (d < m1) { m2 = m1; m1 = d; id = h; } else m2 = min(m2, d); }
                     float isle = -9; for (int k = 0; k < _TF_IsleN; k++) { float2 q = p-_TF_Isle[k].xy; isle = max(isle, _TF_Isle[k].z+(SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, q*.035+k*.37).a-.5)*3.2-length(q)); }
-                    float gap = sqrt(m2)-sqrt(m1), need = lerp(-.05, 1.35, open)*(.55+.9*id.x)-(id.y > .86 ? .62 : 0), in1 = max(isle > -1.2 ? -1 : gap-need*.62, isle*.18); floe = smoothstep(0, .02+dist*.0006, in1); floeEdge = floe*smoothstep(.16, .02, in1); body = lerp(saturate(open*4), 1, floe);
+                    float gap = sqrt(m2)-sqrt(m1), need = lerp(-.05, 1.35, open)*(.55+.9*id.x)-(id.y > .86 ? .62 : 0), in1 = max(isle > -1.2 ? -1 : gap-need*.62, isle*.18); floe = smoothstep(0, .02+dist*.0006, in1); floeEdge = floe*smoothstep(.16, .02, in1); shelf = (half)((1-floe)*smoothstep(-.26, -.01, in1)); body = lerp(saturate(open*4), 1, floe);
                     foam = saturate(1-abs(in1)*22)*.25*(1-floe)*fine;
                 }
                 else if (_Kind < 2.5)
@@ -82,7 +82,7 @@ Shader "TenFoot/Water"
                     float n = SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, p*.16).b-.5, r = i.uv.x+n*.55; body = smoothstep(.86, .70, r)*smoothstep(.35, .8, thaw)*(1-.6*smoothstep(.95, 1, thaw)*step(i.c.b, .35)); if (body < .01) discard; edge = saturate(1-r); g = Slope(p*1.4, t*.5, fine)*.07; deep = half3(.03, .035, .04); shallow = half3(.06, .06, .06);
                 }
                 half3 n = normalize(half3(g.x, 1, g.y)); if (_TF_On[2] < .5) n = half3(0, 1, 0); n = normalize(lerp(n, half3(0, 1, 0), floe));
-                half fr = .02+.98*pow(1-saturate(dot(n, v)), 5); float3 r = reflect(-v, n); r.y = abs(r.y)+.02; half3 sky = Sky(normalize(r)); half4 m = TF_Reflect(i.cs, i.ws, n, .12+.25*(1-fine)); half3 mir = lerp(sky, m.rgb, m.w); fr = min(1, fr+m.w*.07);
+                half fr = .02+.98*pow(1-saturate(dot(n, v)), 5); float3 r = reflect(-v, n); r.y = abs(r.y)+.02; half3 sky = Sky(normalize(r)); half4 m = TF_Reflect(i.cs, i.ws, n, .12+.25*(1-fine)); half3 mir = lerp(sky, m.rgb, m.w); fr = min(1, fr+m.w*(_Kind > .5 && _Kind < 1.5 ? .17 : .07));
                 // what is under it
                 half3 c, scatter = shallow*lit; half a = 1; float path = lerp(.15, 2.2, edge)/max(v.y, .25);
                 if (_Kind > .5 && _Kind < 1.5) { c = lerp(shallow, deep, smoothstep(0, .35, edge))*lit; a = lerp(.55, 1, saturate(edge*9)); }
@@ -100,7 +100,7 @@ Shader "TenFoot/Water"
                     if (_Kind < .5) foam = max(foam, smoothstep(.14, .02, edge)*smoothstep(.40, .62, SAMPLE_TEXTURE2D(_TF_Rip, sampler_TF_Rip, p*.35+t*.01).b+.12));
                 }
                 if (_Kind < .5) c += half3(.015, .20, .18)*(.25+_TF_Time.z*.55)*saturate(edge*2+.2);   // warm from below, and a little magic at night
-                c = lerp(c, mir, fr);
+                c += half3(.05, .26, .29)*lit*shelf*shelf; c = lerp(c, mir, fr);   // the foot of a floe shines up through the water
                 // sun and lamps on it
                 float3 hv = normalize(v+_TF_SunDir.xyz); float s = saturate(dot(hv, normalize(float3(n.x*1.3, n.y, n.z*1.3)))); c += _TF_SunCol.rgb*shade*(pow(s, 1400)*24+pow(s, 160)*.5)*(1-floe);
                 int ln = min(_TF_LampN, 12); for (int k = 0; k < ln; k++) { float3 l = _TF_Lamp[k].xyz-i.ws; float d2 = dot(l, l), rg = _TF_Lamp[k].w*2.2; if (d2 > rg*rg) continue; float ls = saturate(dot(normalize(l*rsqrt(d2)+v), n)); half at = saturate(1-d2/(rg*rg)); c += _TF_LampCol[k].rgb*(at*at*(pow(ls, 260)*2.2+pow(ls, 24)*.05)); }

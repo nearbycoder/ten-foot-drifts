@@ -114,12 +114,24 @@ half3 LandColour(float3 ws, float3 info, float4 cs)
     Face f; f.albedo = 0; f.n = n0; f.rough = .6; f.ao = 1; f.snow = 0; f.ice = 0; f.polish = 0; f.glow = 0;
     [branch] if (cover < .998)
     {
-        float2 c = p-.5+(fine.rg-.5)*.45+(small.gr-.5)*.5; float2 b = floor(c), t = c-b; int2 i0 = clamp(int2(b), 0, 1023), i1 = clamp(int2(b)+1, 0, 1023); float4 A = _TF_Surf.Load(int3(i0, 0)), B = _TF_Surf.Load(int3(i1.x, i0.y, 0)), C = _TF_Surf.Load(int3(i0.x, i1.y, 0)), D = _TF_Surf.Load(int3(i1, 0));
+        half4 tuft = Noise4L(p*.83, max(0, log2(px*425))); float2 c = p-.5+(fine.rg-.5)*.5+(small.gr-.5)*.6+(tuft.ra-.5)*.55; float2 b = floor(c), t = c-b; int2 i0 = clamp(int2(b), 0, 1023), i1 = clamp(int2(b)+1, 0, 1023); float4 A = _TF_Surf.Load(int3(i0, 0)), B = _TF_Surf.Load(int3(i1.x, i0.y, 0)), C = _TF_Surf.Load(int3(i0.x, i1.y, 0)), D = _TF_Surf.Load(int3(i1, 0));
         float4 kinds = floor(float4(A.x, B.x, C.x, D.x)*255+.5), w = float4((1-t.x)*(1-t.y), t.x*(1-t.y), (1-t.x)*t.y, t.x*t.y); float4 sum = float4(dot(w, float4(kinds == kinds.x)), dot(w, float4(kinds == kinds.y)), dot(w, float4(kinds == kinds.z)), dot(w, float4(kinds == kinds.w)));
         float best = kinds.x, bw = sum.x; if (sum.y > bw) { best = kinds.y; bw = sum.y; } if (sum.z > bw) { best = kinds.z; bw = sum.z; } if (sum.w > bw) { best = kinds.w; bw = sum.w; }
         int2 mid = clamp(int2(p), 0, 1023); float4 here = _TF_Surf.Load(int3(mid, 0)); road.w = (half)(here.z*16); road.z = here.w > .5 ? 1 : 0; float region = floor(here.y*255+.5);
         int kind = (int)clamp(best, 0, 7); bool ice = kind == 3; if (cliff < .5 && !ice || far > 0) kind = 6; half wet = saturate(.32+clim.b*.75+(half)saturate(rim*2.2)*.45*(1-cover)*smoothstep(.25, .0, (half)deep)+(kind == 1 ? .12 : 0)-(kind == 0 ? .15 : 0)+(kind == 1 || kind == 4 || kind == 5 ? thaw*.30 : 0)); // spring runs down the streets
         Face g; [branch] if (ice) g = IceFace(ws, ng, v, dx, dy, big, small, polish); else g = GroundKind(kind, ws, ng, dx, dy, big, small, clim, wet, road);
+        [branch] if (kind != 1 && kind != 6 && !ice) { half turf = (half)smoothstep(.50, .78, bw); g.albedo *= lerp(half3(.50, .46, .42), half3(1, 1, 1), turf); g.ao *= lerp(.75, 1, turf); } // two grounds meet in a line of dark soil, not in a cut
+        [branch] if (kind == 0 && dist < 120 && TF_ON(1) > .5)
+        {   // grass in clumps, and in spring daisies, buttercups and clover where they feel like it
+            half close = (half)saturate(1.5-dist/32), mid = (half)saturate(1.4-dist/90); half4 t2 = Noise4L(float2(p.x*.173+p.y*.091+small.r*.35, p.y*.173-p.x*.091+big.g*.6), max(0, log2(px*100))); half clump = t2.g*.65+small.b*.35; g.albedo *= lerp(half3(1, 1, 1), lerp(half3(.72, .78, .70), half3(1.20, 1.16, .98), smoothstep(.30, .70, clump)), mid)*lerp(1, .84+.32*tuft.g, close); g.n = normalize(g.n+half3(tuft.r-.5, 0, tuft.b-.5)*.30*close+half3(t2.r-.5, 0, t2.b-.5)*.22*mid);
+            half spring = smoothstep(.40, .85, thaw)*smoothstep(75, 45, dist);
+            [branch] if (spring > .01)
+            {
+                float2 u = p*2.4, id = floor(u); half3 h = half3(Hash12(id), Hash12(id+17.3), Hash12(id+41.9)); half many = smoothstep(.44, .68, small.b*.55+big.r*.45)*.55+.03;
+                float rad = .045+.030*h.y, wide = max(rad, px*.8), d = length(u-id-.5-(h.yz-.5)*.6)/2.4; half dab = h.x < many ? (half)(smoothstep(wide, wide*.5, d)*rad*rad/(wide*wide))*spring : 0;
+                g.albedo = lerp(g.albedo, h.z < .58 ? half3(.84, .84, .78) : h.z < .84 ? half3(.86, .60, .05) : half3(.70, .30, .52), dab); g.rough = lerp(g.rough, .7, dab);
+            }
+        }
         [branch] if (kind == 1 && dist < 220)
         {   // paint: worn where the wheels go, a little proud of the road, still bright when it is wet
             half paint = 0, yellow = 0; float a = road.x, aa = abs(a), g6 = frac(road.y/6); wAcross = min(wAcross, .5); wAlong = min(wAlong, 1.0);

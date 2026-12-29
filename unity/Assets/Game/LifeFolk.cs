@@ -94,7 +94,7 @@ namespace TenFoot
             siteLive[s.Id] = true; int n = Heads(s); if (tier <= 0 && n > 2) n = (n + 1) / 2 + 1; V2 dir = V2.Dir(s.Yaw); Person last = null;
             for (int i = 0; i < n; i++)
             {
-                V2 spot = Room(s, i), at = first ? Doorway(s) : spot; var f = Take(Role.Home, RigFor(s, i), at, first ? s.Yaw : Rnd(-3, 3)); if (f == null) return; f.Site = s.Id; f.Slot = i; f.Spot = f.Goal = spot; f.Face = (s.Pos - spot) * -1;
+                V2 spot = Room(s, i), at = first ? Doorway(s) : spot; if (Wet(spot)) continue; var f = Take(Role.Home, RigFor(s, i), at, first ? s.Yaw : Rnd(-3, 3)); if (f == null) return; f.Site = s.Id; f.Slot = i; f.Spot = f.Goal = spot; f.Face = (s.Pos - spot) * -1;
                 if (first) { f.Act = Do.Door; f.Delay = .5f + i * Rnd(.8f, 1.5f); f.T = 0; f.Fade = 0; } else if (s.Model == "bench" && i == 0) SitOn(f, s);
                 if (last != null && last.Pal == null && !f.Kid && !last.Kid && (last.Spot - f.Spot).Len < 3.2f) { f.Pal = last; last.Pal = f; } last = f;
             }
@@ -207,6 +207,7 @@ namespace TenFoot
 
         void StepPerson(Person f, float dt)
         {
+            if (Wet(f.P)) { f.Fade -= dt * 2; if (f.Fade <= 0) Drop(f); return; } // the ice went from under them: nobody walks on water
             float d = TruckDist(f.P); if (d > farFolk + 60 && f.Role is Role.Stroll or Role.Skate) { if (d > farFolk + 60) { Drop(f); return; } }
             f.T += dt; f.Cool -= dt; float want = 0; V2 face = f.Face; bool turn = true;
             // the blade is coming

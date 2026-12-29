@@ -72,7 +72,13 @@ namespace TenFoot
             float r = Mathf.Sqrt(hx * hx + hz * hz) + 1; V2 f = V2.Dir(yaw), t = f.Right; int x0 = Mathf.Max(0, (int)(at.X - r)), x1 = Mathf.Min(S - 1, (int)(at.X + r)), z0 = Mathf.Max(0, (int)(at.Z - r)), z1 = Mathf.Min(S - 1, (int)(at.Z + r));
             for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) { var d = new V2(x + .5f - at.X, z + .5f - at.Z); if (Mathf.Abs(d.Dot(t)) < hx + .45f && Mathf.Abs(d.Dot(f)) < hz + .45f) block[z * S + x] = 1; }
         }
-        internal int BlockAt(V2 p) { int x = (int)p.X, z = (int)p.Z; return x < 1 || z < 1 || x >= S - 1 || z >= S - 1 ? 1 : block[z * S + x]; }
+        internal int BlockAt(V2 p) { int x = (int)p.X, z = (int)p.Z; return x < 1 || z < 1 || x >= S - 1 || z >= S - 1 || Wet(p) ? 1 : block[z * S + x]; }
+        /// <summary>Open water: the lake after its thaw, away from the floes the huts stand on.</summary>
+        internal bool Wet(V2 p)
+        {
+            if (Water.LakeOpen < .3f || G.C.SurfaceAt(p.X, p.Z) != Surf.Ice) return false;
+            for (int i = 0; i < G.C.Sites.Length; i++) { var t = G.C.Sites[i]; if ((t.Pos - p).Len2 < 36 && G.C.SurfaceAt(t.Pos.X, t.Pos.Z) == Surf.Ice) return false; } return true;
+        }
         /// <summary>Feet: on the road, or on top of the snow, a little way in.</summary>
         internal static float FeetY(V2 p) { float d = G.Snow.Depth(p.X, p.Z); return G.Floor(p.X, p.Z) + Mathf.Max(d * .15f, d - .2f); }
         internal static bool Thawed(V2 p) { var t = G.R.S.Thawed; int r = (int)G.C.RegionOf(p.X, p.Z); return r >= 0 && r < t.Length && t[r]; }

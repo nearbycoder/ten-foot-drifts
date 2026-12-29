@@ -42,7 +42,7 @@ namespace TenFoot
             float moved = (truck - Truck).Len; if (moved < 30) S.Distance += moved; Truck = truck; Speed = MathF.Abs(speed); S.Pos = truck; S.PlayTime += dt; Here = (int)C.RegionOf(truck.X, truck.Z);
             DrivePay = DrivePay + (payFrame / dt - DrivePay) * (1 - Math.Exp(-dt / 1.5)); payFrame = 0; Load01 = Mth.Damp(Load01, loadGoal, 7, dt); loadGoal = Mth.Damp(loadGoal, 0, 5, dt);
             if (Here > S.Act && !S.Ended) { for (int i = S.Act + 1; i <= Here; i++) Radio.Cue("act" + i); S.Act = Here; Say(Ev.ActStart, Here, at: truck); stale = true; }
-            if (stale) Recount(); Earn(Income * dt); Drive(dt); Warmth(dt); Thawing(dt); Sweepstakes(dt); Near(dt); Record(dt); Radio.Tick(dt); HintTick(dt);
+            if (stale) Recount(); Earn(Income * dt); Drive(dt); Warmth(dt); Thawing(dt); Coax(dt); Sweepstakes(dt); Near(dt); Record(dt); Radio.Tick(dt); HintTick(dt);
         }
 
         // ---------------------------------------------------------------- ploughing
@@ -75,7 +75,7 @@ namespace TenFoot
         }
         void Look(int owner) { if (owner <= 0) return; owner--; int n = C.Segments.Length; if (owner < n) TrySegment(owner); else if (owner - n < C.Sites.Length) TrySite(owner - n); }
         /// <summary>Share of a segment that has to be bare before the rest gives up.</summary>
-        float SegNeed(int i) { float k = T.Anglers ? .76f : .89f; if (T.Projectionist && NextToOpen(i)) k = .5f; return k; }
+        float SegNeed(int i) { float k = T.Anglers ? .76f : .89f; if (T.Projectionist && NextToOpen(i)) k = .5f; return k-Coaxed(i); }
         bool NextToOpen(int i) { foreach (int j in C.Segments[i].Next) if (j >= 0 && j < S.SegOpen.Length && S.SegOpen[j]) return true; return false; }
         public bool SegBlocked(int i) => segSlope[i] >= 0 && !S.SlopeGone[segSlope[i]];
         void TrySegment(int i) { if (S.SegOpen[i] || SegBlocked(i) || Snow.SegmentDone(i) < SegNeed(i)) return; OpenSegment(i, true); }
@@ -84,8 +84,16 @@ namespace TenFoot
             if (S.SegOpen[i]) return; S.SegOpen[i] = true; stale = true; var g = C.Segments[i]; if (pays) Snow.FinishSegment(i); double pay = pays ? g.Area * PayRate((int)g.Region) * Balance.OpenBonus : 0; Earn(pay); Say(Ev.SegmentOpen, i, pay, at: g.Mid);
             int r = (int)g.Region; if (pays && CanThaw(r) && S.Flags.Add("ready" + r)) Say(Ev.RegionReady, r, at: C.Regions[r].ThawFrom); Radio.Opened(i);
         }
-        float SiteNeed(int i) => T.Projectionist && siteSeg[i] >= 0 && S.SegOpen[siteSeg[i]] ? .42f : .8f;
+        float SiteNeed(int i) => T.Projectionist && siteSeg[i] >= 0 && S.SegOpen[siteSeg[i]] ? .42f : .8f-Coaxed(C.Segments.Length+i);
         void TrySite(int i) { var t = C.Sites[i]; if (S.SiteOpen[i] || Under(t) || Snow.SiteDone(i) < SiteNeed(i)) return; OpenSite(i, true); }
+        // The last awkward corner: whoever has been working at a half-cleared place for a while is asked for less and less of it.
+        float[] coax; float coaxAt; float Coaxed(int k) => coax == null ? 0 : Mth.Clamp((coax[k]-20)/40, 0, 1)*.3f;
+        void Coax(float dt)
+        {
+            if ((coaxAt -= dt) > 0) return; coaxAt = .5f; int n = C.Segments.Length; coax ??= new float[n+C.Sites.Length];
+            for (int i = 0; i < n; i++) { if (S.SegOpen[i] || SegBlocked(i)) continue; var g = C.Segments[i]; if ((g.Mid-Truck).Len < 26 && Snow.SegmentDone(i) > .5f) coax[i] += .5f; }
+            for (int i = 0; i < C.Sites.Length; i++) { var t = C.Sites[i]; if (S.SiteOpen[i] || Under(t)) continue; if ((t.Pos-Truck).Len < MathF.Max(t.HX, t.HZ)+9 && Snow.SiteDone(i) > .4f) coax[n+i] += .5f; }
+        }
         /// <summary>At street level, below nine metres of old snow.</summary>
         bool Under(Site t) => t.NeedsThaw && !S.Thawed[(int)t.Region] && !S.Endless;
         void OpenSite(int i, bool dug)

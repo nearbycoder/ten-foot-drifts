@@ -10,8 +10,8 @@
   --gut: clamp(18px, 5vw, 88px);
 }
 * { box-sizing: border-box; }
-html { font-size: clamp(16px, 8px + .56vw, 24px); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--snow); }
-body { margin: 0; color: var(--ink); background: var(--snow); font: 400 1.14rem/1.55 var(--slab); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+html { overflow-x: clip; font-size: clamp(16px, 8px + .56vw, 24px); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--snow); }
+body { margin: 0; color: var(--ink); background: var(--snow); font: 400 1.14rem/1.55 var(--slab); overflow-x: clip; -webkit-font-smoothing: antialiased; }
 img, video, svg { display: block; max-width: 100%; }
 img, video { height: auto; }
 h1, h2, h3, p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; } ul, ol { list-style: none; } fieldset { border: 0; min-width: 0; }
