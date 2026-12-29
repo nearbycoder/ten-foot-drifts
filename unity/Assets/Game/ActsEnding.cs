@@ -33,7 +33,7 @@ namespace TenFoot
         }
         IEnumerator Posting()
         {
-            var c = G.C; Take(); if (!installed) Install(); bool gone = false; engineLamp = G.Look.Lamp(engineAt + Vector3.up * 3.1f + Flat3(engineFront * 2.1f), 9, new Color(1.5f, .95f, .55f)); tidy = () => { if (!gone) { G.Look.LampOff(engineLamp); engineLamp = -1; } Prompt("", 0, false); if (sheet) Destroy(sheet); if (!gone) GiveBack(); Quiet(1, 1); };
+            var c = G.C; Take(); if (!installed) Install(); bool gone = false; engineLamp = G.Look.Lamp(engineAt + Vector3.up * 3.1f + Flat3(engineFront * 2.1f), 9, new Color(.75f, .47f, .27f)); tidy = () => { if (!gone) { G.Look.LampOff(engineLamp); engineLamp = -1; } Prompt("", 0, false); if (sheet) Destroy(sheet); if (!gone) GiveBack(); Quiet(1, 1); };
             V2 front = engineFront, side = front.Right; var m = engineAt; var slot = m + Flat3(front * .74f, 1.33f); float back = 3.9f * Mathf.Lerp(1, Wide, .25f); sheet = Sheet(); float hold = 0, t = 0; Sounds("machine_loop", .5f);
             float outside = Snowfall; /* it does not snow in here */ Vector3 Eye_(float k) => m + Flat3(front * (back - .55f * k) + side * (1.15f - .35f * k), 1.85f - .1f * k);
             // in through the door

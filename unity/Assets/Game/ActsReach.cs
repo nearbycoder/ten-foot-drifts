@@ -25,6 +25,8 @@ namespace TenFoot
         {
             if (G.Boot == null || !G.Boot.Ready) return; var t = Shader.GetGlobalVector(idTime); if (Hang <= 0 && Plumb <= 0)
             {
+                // indoors it does not snow, whatever the mood outside is
+                if (Scene == "machine" && Snowfall < t.y) { holding = false; Shader.SetGlobalVector(idTime, wroteT = new Vector4(t.x, Snowfall, t.z, t.w)); return; }
                 // the sky clears a little with every road you open: less in the air, and further to see
                 holding = false; if (cleared < .01f) return; var f = Shader.GetGlobalVector(idFog); if (t != wroteT) Shader.SetGlobalVector(idTime, wroteT = new Vector4(t.x, t.y * (1 - .6f * cleared), t.z, t.w)); if (f != wroteF) Shader.SetGlobalVector(idFog, wroteF = new Vector4(f.x * (1 - .45f * cleared), f.y, f.z, f.w)); return;   // each on its own: whoever did not write this frame must not be thinned twice
             }

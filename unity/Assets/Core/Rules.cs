@@ -60,7 +60,7 @@ namespace TenFoot
                 w = Snow.Sweep(T.Blade, a, yawA, b, yawB);
                 if (T.WingR || T.WingL)
                 {
-                    var wb = T.Blade; wb.Width = T.WingWidth; wb.Vee = false; wb.Cast = Cast.Right; float off = (T.Blade.Width + T.WingWidth) * .5f - .15f;
+                    var wb = T.Blade; wb.Width = T.WingWidth; wb.Vee = false; wb.Cast = Cast.Right; float off = (T.Blade.Width + T.WingWidth) * .5f - .3f;
                     if (T.WingR) w.Add(Snow.Sweep(wb, a + fa.Right * off - fa * 1.2f, yawA, b + fb.Right * off - fb * 1.2f, yawB));
                     if (T.WingL) { wb.Cast = Cast.Left; w.Add(Snow.Sweep(wb, a - fa.Right * off - fa * 1.2f, yawA, b - fb.Right * off - fb * 1.2f, yawB)); }
                 }

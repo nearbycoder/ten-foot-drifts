@@ -5,9 +5,9 @@ EARLY="buy blade_2; buy lights; buy engine; buy gearbox; buy mouldboard"
 MID="buy blade_v; buy lights; buy engine; buy gearbox; buy mouldboard; buy chains; buy heater; buy horn; buy aerial; buy wing_r; buy boost"
 
 # ---- site
-shot hero 13.4 1920x1080 "$EARLY; road 0 372 -1; go 0 -1; wait 2; cam ride 14  -2.6 2.6 12.5  3.6 1.6 2  40   -3.4 3 10.5  3.7 1.5 2  41"
+shot hero 13.4 1920x1080 "$EARLY; road 0 352 -1; go 0 -1; wait 2; cam ride 14  -2.6 2.6 12.5  3.6 1.6 2  40   -3.4 3 10.5  3.7 1.5 2  41"
 shot verb-1 8.4 1920x1080 "$EARLY; road 0 66 1; go 0 1; wait 2; cam ride 9  -5 5.4 -9.5  .2 .5 5  46   -3.6 3.6 -8.2  .4 .8 6  46"
-shot verb-2 8.4 1920x1080 "$EARLY; openseg 2 3; clear 358 123 8.5; road 0 150 -1 -1.5; go 0 -1 -2.6 .8; wait .8; cam dolly 9  351 3.2 146  358 2 124  46   346 2.8 142  359 2.2 122  42"
+shot verb-2 8.4 1920x1080 "$EARLY; clear 357.5 123.5 8; road 0 148 -1 -2; go 0 -1 -2.8 .9; wait .8; cam dolly 9  351 3.2 146  358 2 124  46   346 2.8 142  359 2.2 122  42"
 shot verb-3 9 1920x1080 "openseg 0 7; openseg 60 81; openseg 123 123; openseg 126 130; clear 268 126 11; clear 286 128 11; clear 262 99 11; clear 294 101 11; clear 312 105 11; clear 284 146 11; clear 283 184 10; clear 359 122 12; clear 408 150 15; clear 398 196 10; clear 414 190 12; clear 336 212 12; clear 446 226 14; road 0 40 1; wait 4; dothaw 0; wait 1.2"
 
 # ---- trailer

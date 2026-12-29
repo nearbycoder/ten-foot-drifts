@@ -1,7 +1,7 @@
 # site/media/trailer.mp4: 38 seconds, cut to Music/trailer.ogg (hits at 12, 22 and 31 s, last chord at 34 s).
 W="$F/trailer"; mkdir -p "$W"; A=unity/Assets/Resources/Audio; FONT=unity/Assets/Resources/Fonts/Display.ttf
 # until (s)  clip  from (s)
-EDIT=(4.300 t-night .3   8.300 t-wide .3   12.000 t-push .5   14.857 t-lane .3   16.286 t-hud .6   18.429 t-lake .4   19.857 t-pass .8   22.000 t-depot .3   25.000 t-slide 3.0   26.500 t-blower .5   28.000 t-flame .4   31.000 t-city 1.5   34.000 verb-3 1.0   38.000 t-spring .6)
+EDIT=(4.300 t-night 1.45   8.300 t-wide .3   12.000 t-push .5   14.857 t-lane .3   16.286 t-hud .6   18.429 t-lake .4   19.857 t-pass .8   22.000 t-depot .3   25.000 t-slide 3.0   26.500 t-blower .5   28.000 t-flame .4   31.000 t-city 1.5   34.000 verb-3 1.0   38.000 t-spring .6)
 # from  to  words
 WORDS=("1.0|3.9|It snowed for ninety days." "4.8|7.9|You have the only working snowplough." "16.45|18.35|Roads you open stay open." "19.95|21.9|Then you bolt on something bigger." "28.3|30.8|There is a city under here somewhere.")
 LAST="Free, in your browser. Bring a flask."
