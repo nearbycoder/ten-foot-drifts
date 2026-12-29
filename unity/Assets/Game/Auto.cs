@@ -97,7 +97,13 @@ namespace TenFoot
             if (r.T.TeaStall && !r.InWarm && r.S.Stalls.Count < r.Level("teastall") && r.S.Act > 0 && (r.NearestWarm(G.Truck.Pos) - G.Truck.Pos).Len > 90) r.PlaceStall(G.Truck.Pos);
             if (time > depotAt && (G.Truck.Pos - G.C.Depot).Len < 17 && !Fast) { depotAt = time + 900; lookAt = 0; Say("looks in at the depot"); G.Depot.Enter(); }
         }
-        static Job Go(string name, V2 to) { var t = G.Truck; var j = new Job { Name = name, Last = t.Pos }; int a = Route.Near(t.Pos), b = Route.Near(to); var way = Route.Find(a, b, k => (G.R.S.SegOpen[k] ? 1 : 2.2f) * (G.R.SegBlocked(k) ? 30 : 1)); if (way == null || a == b) j.Path.Add(to); else j.Path = Route.Line(way, t.Pos, to, 1); return j; }
+        /// <summary>Not a piece of ice that has gone: after its spring nobody takes the short way over Spoon Mere.</summary>
+        static bool Dry(int k)
+        {
+            if (!G.R.S.Thawed[1]) return true; var g = G.C.Segments[k]; if (Acts.Lake(g.Mid) < 1.05f) return false; if (g.RoadId < 0) return true;
+            var road = G.C.Roads[g.RoadId]; for (float q = g.S0; q <= g.S1; q += 6) if (Acts.Lake(road.At(q)) < 1.05f) return false; return true;
+        }
+        static Job Go(string name, V2 to) { var t = G.Truck; var j = new Job { Name = name, Last = t.Pos }; int a = Route.Near(t.Pos, false, Dry), b = Route.Near(to, false, Acts.Lake(to) < 1.05f ? null : Dry); var way = Route.Find(a, b, k => (G.R.S.SegOpen[k] ? 1 : 2.2f) * (G.R.SegBlocked(k) ? 30 : 1) * (Dry(k) ? 1 : 200)); if (way == null || a == b) j.Path.Add(to); else j.Path = Route.Line(way, t.Pos, to, 1); return j; }
 
         static Job Choose()
         {

@@ -19,6 +19,9 @@ The game is free and has no paid certificate, so Windows and macOS warn you the 
 - Pieces of one street are numbered, so "Depot Lane, 2 of 3" is not "Depot Lane" starting again.
 - The stove waits while you read the map, and holds out longer until your first road is open.
 - Small incomes are given by the minute, and the bonus for opening a road is named.
+- Snow behaves like snow: cut walls run straight, the blade throws powder instead of panes, the blower blows over rooftops, and the flame bar is on fire.
+- On an upright phone the radio no longer sits on top of the truck.
+- Pressing Enter on the title starts the game, and only that.
 - You can see who is driving: the cab has real windows now.
-- Spring grass with flowers in it, ice floes that glow at the waterline, rocks that sit in the hill, and nobody standing on open water.
+- Spring grass with flowers in it, ice floes as thick slabs, rocks that sit in the hill, and nobody standing on open water.
 - "Radio for a tow" in the pause menu gets you out of anywhere.

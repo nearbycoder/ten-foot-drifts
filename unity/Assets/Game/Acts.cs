@@ -72,7 +72,7 @@ namespace TenFoot
         }
 
         // ---------------------------------------------------------------- the lake is a lake again
-        float wetAt = -99; static float Lake(V2 p) { var c = G.C; float dx = (p.X - c.LakeCentre.X) / (c.LakeRX * .99f), dz = (p.Z - c.LakeCentre.Z) / (c.LakeRZ * .99f); return dx * dx + dz * dz; }
+        float wetAt = -99; internal static float Lake(V2 p) { var c = G.C; float dx = (p.X - c.LakeCentre.X) / (c.LakeRX * .99f), dz = (p.Z - c.LakeCentre.Z) / (c.LakeRZ * .99f); return dx * dx + dz * dz; }
         /// <summary>After its spring Spoon Mere is water: she slides along the shore instead of driving out on it.</summary>
         void Shore()
         {
