@@ -274,7 +274,7 @@ namespace TenFoot
         /// <summary>The amber light that goes round and round, thrown on the snow beside her.</summary>
         void Glint()
         {
-            if (G.Look == null) return; float a = G.Set.Flashes && !G.Set.ReducedMotion ? beaconA * Mathf.Deg2Rad : 0, r = G.Set.Flashes && !G.Set.ReducedMotion ? 2.1f : 0; var at = sprung.TransformPoint(new Vector3(Mathf.Sin(a) * r, beaconUp, 1.7f + Mathf.Cos(a) * r)); if (lampId < 0) lampId = G.Look.Lamp(at, 8.5f, new Color(.62f, .27f, .03f)); else G.Look.LampMove(lampId, at);
+            if (G.Look == null) return; float a = G.Set.Flashes && !G.Set.ReducedMotion ? beaconA * Mathf.Deg2Rad : 0, r = G.Set.Flashes && !G.Set.ReducedMotion ? 2.1f : 0; var at = sprung.TransformPoint(new Vector3(Mathf.Sin(a) * r, beaconUp, 1.7f + Mathf.Cos(a) * r)); if (lampId < 0) lampId = G.Look.Lamp(at, 8.5f, new Color(.62f, .40f, .03f)); else { G.Look.LampMove(lampId, at); G.Look.LampLevel(lampId, Mathf.Lerp(.16f, 1, Shader.GetGlobalVector(idTime).z)); } // orange light on blue snow comes out pink: by day she only glimmers
         }
         float spinA, bladeTurn; Vector3 exhaustAt = new(-1.15f, .7f, -1.1f); readonly bool[] flip = new bool[4]; static readonly List<string> done = new();
         void Pop(float dt) { done.Clear(); foreach (var k in by.Keys) if (fresh.TryGetValue(k, out float t)) { done.Add(k); } foreach (var k in done) { float t = fresh[k] + dt * 2.2f; if (t >= 1 || !by.TryGetValue(k, out var p) || p == null) { fresh.Remove(k); if (by.TryGetValue(k, out p) && p != null) p.localScale = Vector3.one; continue; } fresh[k] = t; float s = 1 + Mathf.Sin(t * Mathf.PI * 2.5f) * (1 - t) * .35f; p.localScale = Vector3.one * Mathf.Max(.05f, Mathf.Clamp01(t * 6) * s); } }

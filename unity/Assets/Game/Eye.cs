@@ -19,7 +19,7 @@ namespace TenFoot
         public struct Shot { public Vector3 At; public float Yaw, Pitch, Fov; public Shot(Vector3 at, float yaw, float pitch, float fov = 0) { At = at; Yaw = yaw; Pitch = pitch; Fov = fov; } }
         public static Shot? Pose;
         /// <summary>Title shot, relative to the truck: degrees round from behind, metres away, degrees up. Acts or the UI may change it.</summary>
-        public static Vector3 TitlePose = new(148, 9.6f, 11);
+        public static Vector3 TitlePose = new(148, 9.6f, 17);
 
         Vector3 piv, pivV; float yaw, yawV, dist = 15, elev = 33, orbYaw, orbPitch, orbT = 9, near = 1, lift, fov = 52, fovKick, trauma, stop, kick, slow; bool ready, holding; float holdK, holdDur = 1, holdT; Vector3 hAt, hLook, fAt; Quaternion fRot = Quaternion.identity; float hFov, fFov; int holdFrame = -9; float driftT, seed, side; Vector3 nudge;
 
@@ -76,7 +76,7 @@ namespace TenFoot
             var bl = G.R.T.Blade; float wantS = -14 * (bl.Cast == Cast.Left ? -1 : 1) * (1 - tallK * .45f); side = Mathf.Lerp(side, wantS, D(1.1f, dt));
             float ye = yaw * Mathf.Rad2Deg + orbYaw, el = Mathf.Clamp(elev + orbPitch, 6, 76), di = dist, aheadM = 5 + fast * 2.5f - tallK * .8f; ye += side;
             // the title: round the front, low, drifting
-            float sway = Mathf.Sin(driftT * .09f) * 13, tYaw = tr.Yaw * Mathf.Rad2Deg + TitlePose.x + sway; float dy = Mathf.DeltaAngle(ye, tYaw); if (dy < 0) dy += 360; ye += dy * tk; el = Mathf.Lerp(el, TitlePose.z + Mathf.Sin(driftT * .13f + 1) * 1.5f + tallK * 6, tk); di = Mathf.Lerp(di, TitlePose.y * (1 + tallK * .55f), tk); aheadM = Mathf.Lerp(aheadM, 1.2f, tk);
+            float sway = Mathf.Sin(driftT * .09f) * 13, tYaw = tr.Yaw * Mathf.Rad2Deg + TitlePose.x + sway; float dy = Mathf.DeltaAngle(ye, tYaw); if (dy < 0) dy += 360; ye += dy * tk; el = Mathf.Lerp(el, TitlePose.z + Mathf.Sin(driftT * .13f + 1) * 1.5f, tk); di = Mathf.Lerp(di, TitlePose.y * (1 + tallK * .55f), tk); aheadM = Mathf.Lerp(aheadM, 1.2f, tk);
             Heading = (yaw + orbYaw * Mathf.Deg2Rad); if (tk > .02f) Heading = Mathf.LerpAngle(Heading * Mathf.Rad2Deg, tr.Yaw * Mathf.Rad2Deg, Mathf.Clamp01(tk * 4)) * Mathf.Deg2Rad;
 
             // stand there, and look over the blade

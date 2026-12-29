@@ -26,15 +26,15 @@ take() {
 shoot() { [ "${BUILD:-0}" = 1 ] && tools/shot.sh film/seq/_build "end"; local n; for n in "$@"; do while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done; take "$n" & sleep .3; done; wait; }
 look() { local n=$1 d; d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$C/$n.mp4"); $FF -i "$C/$n.mp4" -vf "fps=${N:-9}/$d,scale=640:-2,tile=3x3:padding=4" -frames:v 1 -q:v 3 "$F/look/$n.jpg"; }
 poster() { $FF -i "$1" -frames:v 1 -c:v libwebp -quality 84 -map_metadata -1 "$2"; }   # the very first frame
-check() { local b d; b=$(stat -c %s "$1"); d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"); printf '%-24s %5.2f MB of %s, %.1f s%s\n' "$1" "$(echo "$b/1000000" | bc -l)" "$2" "$d" "$([ "$b" -gt $(($2 * 100000)) ] && echo '  TOO BIG')"; }
+check() { local b d; b=$(stat -c %s "$1"); d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"); printf '%-24s %5.2f MB of %s, %.1f s%s\n' "$1" "$(awk -v b="$b" 'BEGIN{print b/1000000}')" "$(awk -v l="$2" 'BEGIN{print l/10}')" "$d" "$([ "$b" -gt $(($2 * 100000)) ] && echo '  TOO BIG')"; }
 # encode <in> <filter> <out> <crf> <limit in tenths of a MB>: a coarser setting until it fits
 encode() { local q=$4 b; while :; do $FF -i "$1" -vf "$2" -an $X -tune film -crf "$q" $CLEAN "$3"; b=$(stat -c %s "$3"); [ "$b" -le $(($5 * 100000)) ] || [ "$q" -ge 34 ] && break; q=$((q + 1)); done; echo "crf $q"; check "$3" "$5"; }
 # loop: the last second fades into a second of the same shot from just before its first frame, so the end meets the beginning
-seam() { local in=$1 fade=$2 size=$3 d; d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$in"); echo "split[a][b];[a]trim=start=$fade,setpts=PTS-STARTPTS[m];[b]trim=0:$fade,setpts=PTS-STARTPTS[h];[m][h]xfade=transition=fade:duration=$fade:offset=$(echo "$d - 2*$fade" | bc -l),scale=$size:flags=lanczos,format=yuv420p"; }
+seam() { local in=$1 fade=$2 size=$3 d; d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$in"); echo "split[a][b];[a]trim=start=$fade,setpts=PTS-STARTPTS[m];[b]trim=0:$fade,setpts=PTS-STARTPTS[h];[m][h]xfade=transition=fade:duration=$fade:offset=$(awk -v d="$d" -v f="$fade" 'BEGIN{print d-2*f}'),scale=$size:flags=lanczos,format=yuv420p"; }
 cut() {
   local w; for w in "$@"; do case $w in
     hero) encode "$C/hero.mp4" "$(seam "$C/hero.mp4" 1 1920:1080)" site/media/hero.mp4 21 58; poster site/media/hero.mp4 site/img/hero.webp ;;
-    verb-*) encode "$C/$w.mp4" "$(seam "$C/$w.mp4" .6 1280:720)" "site/media/$w.mp4" 20 24; poster "site/media/$w.mp4" "site/img/$w.webp" ;;
+    verb-*) encode "$C/$w.mp4" "$(seam "$C/$w.mp4" 0.6 1280:720)" "site/media/$w.mp4" 20 24; poster "site/media/$w.mp4" "site/img/$w.webp" ;;
     loop) . tools/films/loop.sh ;;
     trailer) . tools/films/trailer.sh ;;
   esac; done

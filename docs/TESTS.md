@@ -8,14 +8,14 @@ The autopilot plays by the same rules as everybody else: same prices, same heat,
 
 | Run | Truck | Game time | Real time | Errors | Roads | Places | Thaws | Freed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `-autofast 64 -autoquit 1` | simplified, slides along walls | 0:20:10 | 24 s | 0 | 166 of 173 | 102 of 111 | 4 | 0 |
+| `-autofast 64 -autoquit 1` | simplified, slides along walls | 0:21:13 | 26 s | 0 | 166 of 173 | 102 of 111 | 4 | 0 |
 | `-auto 64 -autoquit 1` | the real one | 3:00:01 | 174 s | 0 | 166 of 173 | 102 of 111 | 4 | 12 |
 
 Both reached `AUTO DONE`, after the machine was given the form.
 
 - "Freed" is how often the autopilot was stuck and was put right by the test, which a player cannot do. In the honest run that was 12 times, and once more it gave up on Moira's car at 74 % and the test cleared the rest. So this run proves that the game can be finished without an error. It does not prove that a real truck never gets stuck.
 - The seven roads and nine places left over are optional. They were not tested here.
-- Both runs used the current C# put into a slightly older player. At `-auto 16` the same honest run should take about eleven minutes; that is worked out, not timed.
+- Both runs used current C# put into a slightly older player. The fast one is the final code; the honest one ran before two last changes to the light and snow in the machine room. At `-auto 16` the same honest run should take about eleven minutes; that is worked out, not timed.
 - Not run: the web build with `?auto=8`, Windows, macOS, Android.
 
 ## Saves
@@ -42,4 +42,20 @@ Both reached `AUTO DONE`, after the machine was given the form.
 | Killed while playing | at most twelve seconds lost |
 
 These found one real fault: time away never paid, because the save never recorded when it was made. Fixed.
+
+## The big moments
+
+Looked at as pictures from the development player, not as a film with sound.
+
+| Moment | State |
+| --- | --- |
+| Village thaw, pass thaw, avalanche | good |
+| City thaw | restaged: the snow sinks past the statue and the shops, then the camera rises over the square |
+| Lake thaw | good; the truck used to end up standing on water. It now goes to the shore, but that has not been looked at again |
+| Picking up the Notice | the sheet is held up to the camera; a lamp post stands behind it |
+| The machine | it no longer snows indoors, and its lamp is half as bright: the dials were burnt out |
+| Snow standing still, then the sky clearing | good |
+| Drive home, lanterns, credits signs, parking | good, no camera inside anything in the pictures taken |
+| Credits card | good; a money message can peep out behind its top edge |
+| One more day | the button is there; what follows was not looked at |
 

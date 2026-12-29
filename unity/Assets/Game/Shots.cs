@@ -54,7 +54,7 @@ namespace TenFoot
                         case "thaw": { int k = (int)F(a[1]); G.R.S.Thawed[k] = true; G.Snow.SetThaw(k, 1); G.Land.Climate(k, 1, 1); if (k == 3) G.PackLevel = 0; } break;
                         case "dothaw": G.R.Thaw((int)F(a[1]), G.R.ThawChoices((int)F(a[1])).Item1); break;
                         case "depot": G.Depot.Enter(); break; case "map": G.Boot.Mode = Mode.Map; break; case "menu": G.Boot.Mode = Mode.Menu; break;
-                        case "mood": G.Look.Mood((int)F(a[1]), 0); break; case "lab": G.Look.Lab((int)F(a[1]), a[2] == "on"); if (!G.Boot.enabled) G.Look.Step(0); break; case "freeze": G.Boot.enabled = a[1] != "on"; Time.timeScale = G.Boot.enabled ? 1 : 0; break; case "quality": G.Set.Quality = (int)F(a[1]); break;
+                        case "mood": G.Look.Mood((int)F(a[1]), 0); break; case "lab": G.Look.Lab((int)F(a[1]), a[2] == "on"); break; case "freeze": G.Boot.Mode = a[1] == "on" ? Mode.Menu : Mode.Play; Time.timeScale = a[1] == "on" ? 0 : 1; break; case "quality": G.Set.Quality = (int)F(a[1]); break;
                         case "hud": hud = a[1] == "on"; break; case "haste": G.Boot.Haste = F(a[1]); break; case "horn": G.R.Horn(G.Truck.Pos, G.Truck.Yaw); break;
                         case "boost": Boost = true; hold = F(a[1]); break; case "flame": Flame = true; hold = F(a[1]); break; case "say": G.UI.Say("Pauline", string.Join(" ", a, 1, a.Length - 1), 6); break;
                         case "res": { var q = a[1].Split('x'); w = int.Parse(q[0]); h = int.Parse(q[1]); UI.TestDpr = a.Length > 2 ? F(a[2]) : 0; var o = rt; Target(); if (o) Destroy(o, 1); } hold = .4f; break; case "ui": hold = G.UI.Test(a); break; // sizes and screens: see UI.Test
