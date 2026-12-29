@@ -9,17 +9,17 @@ namespace TenFoot
         public static readonly List<Upgrade> All = new()
         {
             // ---- blades: one on the front at a time, swapped for nothing
-            U("blade_2", "The Proper Blade", "Wider than the one that came with the lorry, and nobody has driven it into a church.", Slot.Blade, 60, group: "blade", big: true, model: "blade_2"),
+            U("blade_2", "The Proper Blade", "Wider than the one that came with the lorry, and nobody has driven it into a church.", Slot.Blade, 40, group: "blade", big: true, model: "blade_2"),
             U("blade_v", "The Vee", "Splits a drift down the middle and throws half each way. Deep snow stops arguing.", Slot.Blade, 2400, group: "blade", big: true, from: Region.Lake, model: "blade_v"),
             U("blower", "The Blower", "Eats snow at the front and posts it over the hedge. No banks. Aim the chute at things.", Slot.Blade, 38000, group: "blade", big: true, from: Region.Pass, model: "blower"),
             U("rotary", "The Rotary", "Came off a train. Does not know it is not on a train.", Slot.Blade, 850000, group: "blade", big: true, from: Region.City, model: "rotary"),
-            U("edge", "Sharper Edge", "Carbide. Takes the crust off, and the paint, and most of a cattle grid.", Slot.Front, 30, 4, 3.1, tune: true),
-            U("mouldboard", "Taller Board", "More blade for the snow to climb before it comes over the bonnet.", Slot.Front, 30, 5, 2.6, tune: true),
+            U("edge", "Sharper Edge", "Carbide. Takes the crust off, and the paint, and most of a cattle grid.", Slot.Front, 55, 4, 3.0, tune: true),
+            U("mouldboard", "Taller Board", "More blade for the snow to climb before it comes over the bonnet.", Slot.Front, 50, 5, 2.6, tune: true),
             U("wing_r", "Wing Plough", "Folds out on the right. Clears the lane you are not in.", Slot.Front, 450, big: true, model: "wing_r"),
             U("wing_l", "The Other Wing", "For symmetry. The vicar asked.", Slot.Front, 6500, big: true, needs: "wing_r", from: Region.Lake, model: "wing_l"),
             U("carbide", "Ice Shoe", "Rides on the ice and polishes it. Skaters pay for a mirror.", Slot.Front, 2800, big: true, from: Region.Lake),
             U("flame", "Flame Bar", "Hold to breathe fire. Melts what is ahead, and it is lovely in the cab.", Slot.Front, 75000, big: true, from: Region.Pass, model: "flame_bar"),
-            U("flame_long", "Longer Flame", "The gas board has asked us not to describe it.", Slot.Front, 9000, 3, 2.6, needs: "flame", from: Region.Pass, tune: true),
+            U("flame_long", "Longer Flame", "The gas board has asked us not to describe it.", Slot.Front, 900, 3, 2.6, needs: "flame", from: Region.Pass, tune: true),
             U("probe", "The Long Pole", "Feels ahead for what is under there. It hums when it finds a car.", Slot.Front, 300, big: true, model: "probe"),
             // ---- back
             U("brine", "Brine Tank", "Salt water out of the back. Finishes what the blade left, and eats crust.", Slot.Back, 1700, big: true, from: Region.Lake, model: "brine_tank"),
@@ -30,15 +30,15 @@ namespace TenFoot
             U("sledge", "Passenger Sledge", "Carries people home. They bring biscuits, and they tell people about you.", Slot.Back, 8500, big: true, from: Region.Lake, model: "sledge"),
             U("ballast", "Ballast", "Two tonnes of sandbags. She stops bouncing off things.", Slot.Back, 90, 4, 2.7, tune: true, model: "ballast"),
             // ---- engine
-            U("engine", "Engine Tune", "She coughs less, and pushes more.", Slot.Engine, 20, 8, 2.1, tune: true),
-            U("gearbox", "Gearbox", "Finds third. Third was behind the seat.", Slot.Engine, 32, 6, 2.5, tune: true),
+            U("engine", "Engine Tune", "She coughs less, and pushes more.", Slot.Engine, 45, 8, 1.95, tune: true),
+            U("gearbox", "Gearbox", "Finds third. Third was behind the seat.", Slot.Engine, 60, 6, 2.3, tune: true),
             U("boost", "Run-Up", "Hold to wind her up, let go to hit the drift like you mean it.", Slot.Engine, 220, big: true, model: "stack"),
             U("boost_long", "Bigger Run-Up", "You may want to warn the drift.", Slot.Engine, 500, 3, 2.6, needs: "boost", tune: true),
             U("chains", "Snow Chains", "Grip on ice and on the hairpins. Sounds like a ghost with a job.", Slot.Engine, 4200, big: true, from: Region.Lake, model: "chains"),
             U("horn", "Air Horns", "Snow falls off roofs. Snow falls off mountains.", Slot.Engine, 14000, big: true, from: Region.Pass, model: "horn"),
             // ---- cab
-            U("heater", "Cab Stove", "With a chimney. The inspector has been told it is a hat.", Slot.Cab, 28, 6, 2.4, tune: true, model: "heater"),
-            U("rug", "Draught Excluders", "Tartan. Everywhere. The cold gives up looking for a way in.", Slot.Cab, 50, 5, 2.5, tune: true, model: "rug"),
+            U("heater", "Cab Stove", "With a chimney. The inspector has been told it is a hat.", Slot.Cab, 50, 6, 2.35, tune: true, model: "heater"),
+            U("rug", "Draught Excluders", "Tartan. Everywhere. The cold gives up looking for a way in.", Slot.Cab, 60, 5, 2.5, tune: true, model: "rug"),
             U("flask", "Flask of Tea", "One full warm-up, anywhere, when you need it. Refilled at any warm place.", Slot.Cab, 160, big: true, model: "flask", coin: Coin.Pounds),
             U("lights", "Roof Lamps", "Four of them. Owls have complained.", Slot.Cab, 240, 3, 3.0, model: "light_bar"),
             U("aerial", "Better Aerial", "Pauline comes in clear, and says where people are stuck.", Slot.Cab, 2, big: true, coin: Coin.Biscuits, model: "aerial"),
@@ -59,12 +59,12 @@ namespace TenFoot
             U("gritbins", "Grit Bins", "On every corner. Opened roads stay quick, and first passes pay more.", Slot.Town, 260, 4, 2.7, tune: true, model: "grit_bin"),
             // ---- spring: whoever joins you when a place thaws. One of each pair.
             U("sp_urns", "Mrs Aldous and the Urns", "Every warm place reaches twice as far.", Slot.Spring, 1, group: "sp0", big: true, coin: Coin.Spring, model: "person_c"),
-            U("sp_spanners", "Mr Aldous and the Spanners", "Everything at the depot costs a third less.", Slot.Spring, 1, group: "sp0", big: true, coin: Coin.Spring, model: "person_b"),
-            U("sp_skaters", "The Skating Club", "Polished ice pays triple, and they polish it for you.", Slot.Spring, 1, group: "sp1", big: true, coin: Coin.Spring, from: Region.Lake, model: "skater"),
+            U("sp_spanners", "Mr Aldous and the Spanners", "Whatever the depot sells in pounds costs a third less. Biscuits are still biscuits.", Slot.Spring, 1, group: "sp0", big: true, coin: Coin.Spring, model: "person_b"),
+            U("sp_skaters", "The Skating Club", "No ice left, so they have taken up roller skates. All traffic pays half as much again.", Slot.Spring, 1, group: "sp1", big: true, coin: Coin.Spring, from: Region.Lake, model: "skater"),
             U("sp_anglers", "The Anglers", "Meltwater runs in the ditches: whatever you throw beside a road melts by itself.", Slot.Spring, 1, group: "sp1", big: true, coin: Coin.Spring, from: Region.Lake, model: "person_g"),
             U("sp_guide", "The Mountain Guide", "No hill slows you down any more.", Slot.Spring, 1, group: "sp2", big: true, coin: Coin.Spring, from: Region.Pass, model: "person_a"),
             U("sp_brass", "The Brass Band", "The run-up charges by itself, in time with the tuba.", Slot.Spring, 1, group: "sp2", big: true, coin: Coin.Spring, from: Region.Pass, model: "person_e"),
-            U("sp_trams", "The Tram Drivers", "Trams run ahead of you and clear the rails. Drivers work twice as fast.", Slot.Spring, 1, group: "sp3", big: true, coin: Coin.Spring, from: Region.City, model: "person_b"),
+            U("sp_trams", "The Tram Drivers", "They want somebody to race. Your drivers go twice as fast, and are paid for it.", Slot.Spring, 1, group: "sp3", big: true, coin: Coin.Spring, from: Region.City, model: "person_b"),
             U("sp_cinema", "The Projectionist", "Opened streets light the ones next to them. Anything beside an open road starts half done.", Slot.Spring, 1, group: "sp3", big: true, coin: Coin.Spring, from: Region.City, model: "person_g"),
         };
     }

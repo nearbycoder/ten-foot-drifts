@@ -42,7 +42,7 @@ namespace TenFoot
         static string Purse() => $"[{Words.Money(G.R.S.Pounds)}, {G.R.S.Biscuits:0} biscuits, {Words.Money(G.R.Income)}/s]";
         static void Finish()
         {
-            if (Done) return; Done = true; foreach (var f in First) Debug.Log("AUTO saw: " + f); Debug.Log($"AUTO DONE time={Clock(time)} real={Time.realtimeSinceStartup - real0:0}s errors={Errors} freed={Freed} roads={opened}/{G.C.Segments.Length} sites={dug}/{G.C.Sites.Length} thaws={thaws} tows={G.R.S.Tows} pounds={G.R.S.TotalPounds:0} memory={GC.GetTotalMemory(false) / 1048576}MB"); On = false; if (G.Boot) G.Boot.Haste = 1; G.Inp.Auto = null; G.On -= Event; Application.logMessageReceived -= Heard;
+            if (Done) return; Done = true; foreach (var f in First) Debug.Log("AUTO saw: " + f); Debug.Log($"AUTO DONE time={Clock(time)} real={Time.realtimeSinceStartup - real0:0}s errors={Errors} freed={Freed} roads={opened}/{G.C.Segments.Length} sites={dug}/{G.C.Sites.Length} thaws={thaws} tows={G.R.S.Tows} pounds={G.R.S.TotalPounds:0} memory={GC.GetTotalMemory(false) / 1048576}MB"); On = false; G.Truck.Ghost = false; if (G.Boot) G.Boot.Haste = 1; G.Inp.Auto = null; G.On -= Event; Application.logMessageReceived -= Heard;
             if (quit)
             {
 #if UNITY_EDITOR
@@ -60,7 +60,7 @@ namespace TenFoot
         /// <summary>Once per step of the game, after everything else in it.</summary>
         public static void Tick(float dt)
         {
-            if (!asked) Ask(); if (!On || Done || G.R == null) return; var b = G.Boot; b.Haste = Speed; stick = Vector2.zero; boost = false;
+            if (!asked) Ask(); if (!On || Done || G.R == null) return; var b = G.Boot; b.Haste = Speed; G.Truck.Ghost = Fast; stick = Vector2.zero; boost = false;
             switch (b.Mode)
             {
                 case Mode.Title: if (Time.realtimeSinceStartup - real0 > 1.5f) { any = true; stick = Vector2.up; if (Time.realtimeSinceStartup - real0 > 6) b.Mode = Mode.Play; } break;

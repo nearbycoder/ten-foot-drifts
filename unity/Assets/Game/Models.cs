@@ -72,7 +72,7 @@ namespace TenFoot
         // ---------------------------------------------------------------- the file
         static Model Read(string name, byte[] d)
         {
-            var s = new ReadOnlySpan<byte>(d); if (d.Length < 8 || d[0] != 'T' || d[1] != 'F' || d[2] != 'M' || d[3] != '1') throw new Exception("not a TFM1 file");
+            d = ModelPack.Open(d); var s = new ReadOnlySpan<byte>(d); if (d.Length < 8 || d[0] != 'T' || d[1] != 'F' || d[2] != 'M' || d[3] != '1') throw new Exception("not a TFM1 file");
             int at = 4, n = I(s, ref at); if (n < 0 || n > 512) throw new Exception("too many nodes"); var parts = new List<Part>(n);
             for (int k = 0; k < n; k++)
             {

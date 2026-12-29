@@ -60,10 +60,12 @@ half Luma(half3 c) { return dot(c, half3(.2126, .7152, .0722)); }
 half Hash12(float2 p) { float3 q = frac(p.xyx*.1031); q += dot(q, q.yzx+33.33); return frac((q.x+q.y)*q.z); }
 
 // ---------------------------------------------------------------- sky and air
+/// The rim of the sky: warm on the side of the sun, cool behind you. Without this one colour of haze lies over everything.
+half3 Horizon(float2 d) { half k = (half)smoothstep(-.35, 1, dot(d, _TF_SunDir.xz)*rsqrt(max(dot(d, d)*dot(_TF_SunDir.xz, _TF_SunDir.xz), 1e-6))); return lerp(lerp(_TF_SkyMid.rgb, _TF_SkyLow.rgb, .30), _TF_SkyLow.rgb, k); }
 /// The sky without clouds and discs: what reflections, haze and ambient light are made of.
 half3 SkyColour(float3 d)
 {
-    float h = max(d.y, 0); half3 c = lerp(_TF_SkyLow.rgb, _TF_SkyMid.rgb, (half)(1-exp(-h*7))); c = lerp(c, _TF_SkyTop.rgb, (half)smoothstep(.06, .85, h)); float s = saturate(dot(d, _TF_SunDir.xyz)); float s2 = s*s, s8 = s2*s2; s8 *= s8;
+    float h = max(d.y, 0); half3 c = lerp(Horizon(d.xz), _TF_SkyMid.rgb, (half)(1-exp(-h*7))); c = lerp(c, _TF_SkyTop.rgb, (half)smoothstep(.06, .85, h)); float s = saturate(dot(d, _TF_SunDir.xyz)); float s2 = s*s, s8 = s2*s2; s8 *= s8;
     c += _TF_Glow.rgb*(half)(s8*.45*exp(-abs(d.y)*2.5)+pow(s, 48)*.6); return lerp(c, _TF_GroundBounce.rgb, (half)smoothstep(.02, -.30, d.y));
 }
 half Attn(float d2, float range) { float q = d2/(range*range); q = saturate(1-q*q); return (half)(q*q/(1+d2*.09)); }
@@ -145,7 +147,7 @@ half3 BeamLight(float3 ws, half3 n, half3 v, half3 albedo, half rough)
 /// Light from everywhere: zenith from above, the horizon from the side (warmer towards the sun), the ground from below.
 half3 Ambient(half3 n)
 {
-    half3 side = lerp(_TF_SkyMid.rgb, _TF_SkyLow.rgb, .45); half2 s = (half2)normalize(_TF_SunDir.xz+1e-4); side += _TF_Glow.rgb*(.18*saturate(dot(n.xz, s)*.5+.5)); half u = n.y; half3 up = lerp(_TF_SkyTop.rgb, _TF_SkyMid.rgb, .42);
+    half2 s = (half2)normalize(_TF_SunDir.xz+1e-4); half to = saturate(dot(n.xz, s)*.5+.5); to *= to; half3 side = lerp(_TF_SkyMid.rgb, _TF_SkyLow.rgb, .10+.42*to)+_TF_Glow.rgb*(.18*to); half u = n.y; half3 up = lerp(_TF_SkyTop.rgb, _TF_SkyMid.rgb, .42);
     half3 c = u > 0 ? lerp(side, up, u*(.6+.4*u)) : lerp(side, _TF_GroundBounce.rgb, sqrt(max(-u, 1e-4))); return c*_TF_ShadowTint.rgb;
 }
 /// Sunlight that comes through a thin or cloudy thing. thick 0 (tissue) .. 1 (solid); tint what colour it has when it comes out.

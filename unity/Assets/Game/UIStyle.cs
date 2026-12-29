@@ -21,7 +21,7 @@ namespace TenFoot
         public static readonly Color Cream = Hex(0xF5EDDA), Green = Hex(0x1B4D3E), GreenDark = Hex(0x123429), Yellow = Hex(0xFFCB3D), Amber = Hex(0xE98A24), Red = Hex(0xB23A2C), Ink = Hex(0x23272C), InkSoft = Hex(0x5B5A52), Manila = Hex(0xEADFC3), ManilaDark = Hex(0xCDBB90), Card = Hex(0xCFA873), Wool = Hex(0x8C2F33), WoolDark = Hex(0x61202A), Pine = Hex(0x2D5B49), Ice = Hex(0xCBE2F0), Snow = Hex(0xF8FBFF), Blue = Hex(0x2A5D93), Slate = Hex(0x20262D), Wood = Hex(0x6B4A2F), WoodDark = Hex(0x452E1D), Glow = Hex(0xFFB347);
         static readonly Font[] faces = new Font[5]; static readonly string[] faceNames = { "Text", "TextBold", "Sign", "Display", "Typed" };
         public static Font Get(Face f) { int i = (int)f; if (!faces[i]) faces[i] = Resources.Load<Font>("Fonts/" + faceNames[i]); return faces[i]; }
-        /// <summary>The player's text size, .85 to 1.4. All sizes given to UI.Text go through it.</summary>
+        /// <summary>The player's text size, .85 to 1.4. All sizes given to UI.Text go through it, and nothing comes out under 11 CSS pixels.</summary>
         public static float TextScale => Mathf.Clamp(G.Set?.TextSize ?? 1, .8f, 1.45f);
 
         // ------------------------------------------------------------------ numbers
@@ -40,7 +40,7 @@ namespace TenFoot
         // ------------------------------------------------------------------ words
         public static Label Text(string s, float size, Color c, Face f = Face.Bold, TextAnchor at = TextAnchor.MiddleLeft, bool wrap = false)
         {
-            var l = new Label(s) { pickingMode = PickingMode.Ignore, enableRichText = false }; var q = l.style; var font = Get(f); if (font) q.unityFontDefinition = FontDefinition.FromFont(font); q.unityFontStyleAndWeight = FontStyle.Normal; q.fontSize = Mathf.Round(size * TextScale * 2) / 2; q.color = c; q.unityTextAlign = at; q.marginLeft = q.marginRight = q.marginTop = q.marginBottom = 0; q.paddingLeft = q.paddingRight = q.paddingTop = q.paddingBottom = 0; q.whiteSpace = wrap ? WhiteSpace.Normal : WhiteSpace.NoWrap; if (wrap) q.flexShrink = 1; else q.flexShrink = 0; return l;
+            var l = new Label(s) { pickingMode = PickingMode.Ignore, enableRichText = false }; var q = l.style; var font = Get(f); if (font) q.unityFontDefinition = FontDefinition.FromFont(font); q.unityFontStyleAndWeight = FontStyle.Normal; q.fontSize = Mathf.Round(Mathf.Max(size * TextScale, 11.2f / Css) * 2) / 2; q.color = c; q.unityTextAlign = at; q.marginLeft = q.marginRight = q.marginTop = q.marginBottom = 0; q.paddingLeft = q.paddingRight = q.paddingTop = q.paddingBottom = 0; q.whiteSpace = wrap ? WhiteSpace.Normal : WhiteSpace.NoWrap; if (wrap) q.flexShrink = 1; else q.flexShrink = 0; return l;
         }
         /// <summary>Words that must be readable on top of the snow itself.</summary>
         public static Label Over(string s, float size, Color c, Face f = Face.Bold, TextAnchor at = TextAnchor.MiddleLeft, bool wrap = false) { var l = Text(s, size, c, f, at, wrap); l.style.textShadow = new TextShadow { offset = new Vector2(0, 1.5f), blurRadius = 4, color = new Color(.05f, .07f, .12f, .9f) }; return l; }
@@ -85,7 +85,7 @@ namespace TenFoot
         public Color Face { get => face; set { if (face != value) { face = value; MarkDirtyRepaint(); } } }
         public Color Line { get => line; set { if (line != value) { line = value; MarkDirtyRepaint(); } } }
         /// <summary>How much snow lies along the top, 0..1.</summary>
-        public float Lying { get => lying; set { if (Mathf.Abs(lying - value) > .02f || value == 0 && lying != 0) { lying = value; MarkDirtyRepaint(); } } }
+        public float Lying { get => lying; set { value = Mathf.Clamp(value, 0, 1.3f); if (Mathf.Abs(lying - value) > .02f || value == 0 && lying != 0) { lying = value; MarkDirtyRepaint(); } } }
         public Plate(Skin k, Color f, Color l) { Kind = k; face = f; line = l; seed = ++count * 13; pickingMode = PickingMode.Ignore; style.flexShrink = 0; generateVisualContent += Paint; if (k == Skin.Paper) R = 3; if (k == Skin.Wool) R = 4; }
         void Paint(MeshGenerationContext c)
         {
@@ -97,11 +97,11 @@ namespace TenFoot
                     Draw.Box(p, Draw.Shade(face, -.34f), 0, 0, w, h, R); Draw.Box(p, face, 0, 0, w, h - 2.5f, R); Draw.Box(p, new Color(1, 1, 1, .10f), 1.5f, 1.2f, w - 3, Mathf.Min(h * .42f, 16), R - 1);
                     { float i = Mathf.Min(4, h * .1f), t = Mathf.Clamp(h * .035f, 1.6f, 2.6f); Draw.Frame(p, line, i, i, w - i * 2, h - i * 2 - 2, Mathf.Max(2, R - 2), t); }
                     if (Screws && w > 64 && h > 26) { float m = h > 60 ? 13 : h / 2 - 1; float x = h > 60 ? 13 : 10.5f; Screw(p, x, m); Screw(p, w - x, m); if (h > 60) { Screw(p, x, h - 15); Screw(p, w - x, h - 15); } }
-                    for (int k = 0; k < 3; k++) { float a = Noise.Hash(k, 3, seed), b = Noise.Hash(k, 9, seed); float x = R + a * (w - R * 2), y = b > .5f ? h - 3.2f : 1.2f; if (b < .5f && lying > .1f) continue; Draw.Dot(p, new Color(.36f, .20f, .12f, .75f), new Vector2(x, y), .9f + b * 1.3f); }
+                    if (Screws) for (int k = 0; k < 3; k++) { float a = Noise.Hash(k, 3, seed), b = Noise.Hash(k, 9, seed); float x = R + a * (w - R * 2), y = b > .5f ? h - 3.2f : 1.2f; if (b < .5f && lying > .1f) continue; Draw.Dot(p, new Color(.36f, .20f, .12f, .75f), new Vector2(x, y), .9f + b * 1.3f); }
                     if (lying > .02f) Draw.SnowTop(p, R * .5f, w - R * .5f, 1.2f, lying * Mathf.Min(10, h * .22f + 3), seed); break;
                 case Skin.Paper:
                     Draw.Box(p, new Color(.03f, .05f, .09f, .14f), -2, 5, w + 4, h + 4, R + 4); Draw.Box(p, new Color(.03f, .05f, .09f, .28f), 0, 3, w, h, R + 1); Draw.Box(p, Draw.Shade(face, -.12f), 3, 4, w - 1, h - 1, R); Draw.Box(p, face, 0, 0, w, h, R);
-                    if (w > 220) { Draw.Box(p, new Color(1, 1, 1, .18f), 0, 0, w, 3, R); for (float y = 34; y < h - 20; y += Mathf.Max(60, (h - 68) / 5)) { Draw.Dot(p, new Color(.16f, .20f, .26f, .75f), new Vector2(11, y), 3.6f); Draw.Ring(p, Draw.Shade(face, -.2f), new Vector2(11, y), 4.2f, .9f); } }
+                    if (w > 220 && h > 120) { Draw.Box(p, new Color(1, 1, 1, .18f), 0, 0, w, 3, R); for (float y = 34; y < h - 20; y += Mathf.Max(60, (h - 68) / 5)) { Draw.Dot(p, new Color(.16f, .20f, .26f, .75f), new Vector2(11, y), 3.6f); Draw.Ring(p, Draw.Shade(face, -.2f), new Vector2(11, y), 4.2f, .9f); } }
                     break;
                 case Skin.Tag:
                     { float k = Mathf.Min(16, h * .3f); void Shape(Color q, float ox, float oy) => Draw.Poly(p, q, new(ox + k, oy), new(ox + w, oy), new(ox + w, oy + h), new(ox + k, oy + h), new(ox, oy + h - k), new(ox, oy + k)); Shape(new Color(.03f, .05f, .09f, .3f), 1.5f, 3.5f); Shape(Draw.Shade(face, -.25f), 0, 1.5f); Shape(face, 0, 0); Vector2 at = new(k * .5f + 5, h / 2); Draw.Dot(p, Draw.Shade(face, -.35f), at, 6.2f); Draw.Dot(p, Draw.Shade(face, .16f), at, 5.4f); Draw.Dot(p, new Color(.13f, .12f, .11f), at, 3); Draw.Curve(p, UI.Cream, 1.6f, at, at + new Vector2(-9, -6), at + new Vector2(-14, -12), at + new Vector2(-10, -20)); break; }
@@ -148,7 +148,7 @@ namespace TenFoot
         readonly Pic icon; readonly Label word; double cost = double.NaN; bool can; Coin coin;
         public Price(double c, Coin k, bool ok, float size) : base(Skin.Tag, UI.Card, UI.WoodDark) { this.Row(0, Align.Center).Pad(size * .6f, size * .3f); style.paddingLeft = size * .5f + 20; style.alignSelf = Align.FlexStart; coin = k; icon = UI.Icon(UI.CoinIcon(k), size * 1.15f, UI.Ink); icon.style.marginRight = size * .3f; Add(icon); word = UI.Text("", size, UI.Ink, UI_Face, TextAnchor.MiddleLeft); Add(word); can = !ok; Set(c, ok); }
         const TenFoot.Face UI_Face = TenFoot.Face.Sign;
-        public void Set(double c, bool ok) { if (c == cost && ok == can) return; if (c != cost) word.text = c <= 0 ? "Free" : UI.Fmt(c); cost = c; can = ok; Face = ok ? UI.Yellow : UI.Card; word.style.color = ok ? UI.Ink : UI.Hex(0x23272C, .62f); icon.Colour(ok ? UI.Ink : UI.Hex(0x23272C, .62f)); }
+        public void Set(double c, bool ok) { if (c == cost && ok == can) return; if (c != cost) word.text = c <= 0 ? "Free" : UI.Fmt(c); cost = c; can = ok; Face = ok ? UI.Yellow : UI.Card; word.style.color = ok ? UI.Ink : UI.Hex(0x23272C, .86f); icon.Colour(ok ? UI.Ink : UI.Hex(0x23272C, .86f)); }
         /// <summary>Instead of a price: "On the truck", "Full", "Paid".</summary>
         public void Say(string s, Color f) { cost = double.NaN; if (word.text != s) word.text = s; icon.See(false); Face = f; word.style.color = UI.Ink; }
     }

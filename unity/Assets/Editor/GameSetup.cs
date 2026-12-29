@@ -29,8 +29,10 @@ namespace TenFoot.EditorTools
         {
             foreach (var g in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Resources/Audio" }))
             {
-                var path = AssetDatabase.GUIDToAssetPath(g); if (!(AssetImporter.GetAtPath(path) is AudioImporter a)) continue; bool music = path.Contains("/Music/"); var s = a.defaultSampleSettings; var load = music ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad; float q = music ? .5f : .55f;
-                if (s.loadType == load && Mathf.Approximately(s.quality, q) && a.loadInBackground == music && s.compressionFormat == AudioCompressionFormat.Vorbis) continue; s.loadType = load; s.compressionFormat = AudioCompressionFormat.Vorbis; s.quality = q; s.preloadAudioData = !music; a.defaultSampleSettings = s; a.loadInBackground = music; a.SaveAndReimport();
+                var path = AssetDatabase.GUIDToAssetPath(g); if (!(AssetImporter.GetAtPath(path) is AudioImporter a)) continue; bool music = path.Contains("/Music/"); const string mark = "tfd-sound-2"; if (a.userData == mark) continue;
+                AudioImporterSampleSettings Want(AudioImporterSampleSettings s, float q) { s.loadType = music ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad; s.compressionFormat = AudioCompressionFormat.Vorbis; s.quality = q; s.preloadAudioData = !music; return s; }
+                a.defaultSampleSettings = Want(a.defaultSampleSettings, music ? .62f : .6f); a.loadInBackground = music;
+                var w = Want(a.defaultSampleSettings, music ? .3f : .35f); w.compressionFormat = AudioCompressionFormat.AAC; a.SetOverrideSampleSettings("WebGL", w); a.userData = mark; a.SaveAndReimport();      // a visitor of the page downloads this, so it is lighter there
             }
         }
         [SetupStep(3)]

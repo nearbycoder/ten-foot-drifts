@@ -22,11 +22,11 @@ namespace TenFoot
 
             public void Run()
             {
-                c.LakeCentre = new V2(600, 380); c.LakeRX = 90; c.LakeRZ = 58; c.LakeY = 14;
+                c.LakeCentre = new V2(600, 380); c.LakeRX = 90; c.LakeRZ = 58; c.LakeY = 14; c.Isle = new V2(581, 377); c.IsleR = 7;
                 PlanRoads(); foreach (var r in roads) Trace(r); main = roads[0];
                 Terrain(); foreach (var r in roads) Profile(r);
                 PlanAreas(); PlanSites(); PlaceSolids();
-                Pads(); Carve(); Footings(); Lake(); City(); SpringDip();
+                Pads(); Carve(); Footings(); Lake(); Talus(); Portal(); Island(); City(); SpringDip();
                 Paint(); Regions(); Segments(); Drifts();
                 PlanProps(); Finish();
             }
@@ -94,7 +94,7 @@ namespace TenFoot
                     float x = (i - 1) * st, z = (j - 1) * st, sw = 0, sh = 0; foreach (var a in anchors) { float dx = a.x - x, dz = a.z - z, d = dx * dx + dz * dz + 90, w = a.w / (d * d); sw += w; sh += w * a.y; }
                     float y = sh / sw, e = MathF.Min(MathF.Min(x * .92f, Size - x), z * 1.2f), en = Size - z;
                     // the county ends in hills, so nobody sees the edge of it
-                    float rim = 1 - Mth.Smooth(8, 135, e), top = 1 - Mth.Smooth(4, 78, en); y += rim * (38 + 46 * Noise.Fbm(x * .011f, z * .011f, 2, 5)) + top * (22 + 46 * Noise.Fbm(x * .013f, 3, 2, 9)); g[j * gw + i] = y;
+                    float rim = 1 - Mth.Smooth(8, 135, e), top = 1 - Mth.Smooth(4, 78, en); top *= Mth.Lerp(.12f, 1, Mth.Smooth(45, 125, MathF.Abs(x - 478))); y += rim * (38 + 46 * Noise.Fbm(x * .011f, z * .011f, 2, 5)) + top * (22 + 46 * Noise.Fbm(x * .013f, 3, 2, 9)); g[j * gw + i] = y;
                 }
                 H = new float[W * W]; Spline(g, gw, st, H);
                 // hillocks and crags, coarse grid then smoothed in between
@@ -131,7 +131,8 @@ namespace TenFoot
             {
                 natural = H; var level = new List<float>(); foreach (var a in areas) level.Add(a.Ice ? c.LakeY : float.IsNaN(a.Y) ? PadLevel(new V2(a.X, a.Z), .25f) : a.Y); var sl = new List<float>(); foreach (var s in sites) sl.Add(PadLevel(s.Pos, .7f));
                 for (int i = 0; i < areas.Count; i++) if (!areas[i].Ice) { var a = areas[i]; Flat(a.X, a.Z, a.HX + 1, a.HZ + 1, a.Yaw, level[i], 11, a.Oval); }
-                for (int i = 0; i < sites.Count; i++) { var s = sites[i]; if (OnLake(s.Pos)) continue; float y = sl[i]; for (int k = 0; k < areas.Count; k++) if (!areas[k].Ice && Inside(areas[k], s.Pos)) y = level[k]; bool small = s.HX < 4.5f; Flat(s.Pos.X, s.Pos.Z, small ? s.HX * .6f : s.HX - 1, small ? s.HZ * .6f : s.HZ - 1, s.Yaw, y, small ? 4 : 9); }
+                for (int i = 0; i < sites.Count; i++) { var s = sites[i]; if (OnLake(s.Pos)) continue; float y = sl[i]; for (int k = 0; k < areas.Count; k++) if (!areas[k].Ice && Inside(areas[k], s.Pos)) y = level[k]; if (s.Model == "tunnel_portal") y = Halt; bool small = s.HX < 4.5f; Flat(s.Pos.X, s.Pos.Z, small ? s.HX * .6f : s.HX - 1, small ? s.HZ * .6f : s.HZ - 1, s.Yaw, y, small ? 4 : 9); }
+                Flat(311, 714.9f, 10, 3.6f, 0, Halt, 4); // the line runs level into the hill
             }
             bool OnLake(V2 p, float k = 1) { float dx = (p.X - c.LakeCentre.X) / c.LakeRX, dz = (p.Z - c.LakeCentre.Z) / c.LakeRZ; return dx * dx + dz * dz < k; }
             static bool Inside(AreaPlan a, V2 p) { Turn(a.Yaw, out float s, out float k); float dx = p.X - a.X, dz = p.Z - a.Z, lx = (dx * k - dz * s) / a.HX, lz = (dx * s + dz * k) / a.HZ; return a.Oval ? lx * lx + lz * lz < 1 : MathF.Abs(lx) < 1 && MathF.Abs(lz) < 1; }
@@ -158,7 +159,7 @@ namespace TenFoot
             {
                 foreach (var s in sites)
                 {
-                    var (fx, fz) = Foot(s.Model); fx *= s.Scale; fz *= s.Scale; if (fx + fz < 4 || OnLake(s.Pos)) continue; V2 front = s.Pos + V2.Dir(s.Yaw) * (fz + 1.5f); float y = .35f * Bi(H, s.Pos.X, s.Pos.Z) + .65f * Bi(H, front.X, front.Z); float hx = fx + .8f, hz = fz + .8f, soft = 5, R = MathF.Sqrt(hx * hx + hz * hz) + soft; Turn(s.Yaw, out float sn, out float cs);
+                    var (fx, fz) = Foot(s.Model); fx *= s.Scale; fz *= s.Scale; if (fx + fz < 4 || OnLake(s.Pos) || s.Model == "tunnel_portal") continue; V2 front = s.Pos + V2.Dir(s.Yaw) * (fz + 1.5f); float y = .35f * Bi(H, s.Pos.X, s.Pos.Z) + .65f * Bi(H, front.X, front.Z); float hx = fx + .8f, hz = fz + .8f, soft = 5, R = MathF.Sqrt(hx * hx + hz * hz) + soft; Turn(s.Yaw, out float sn, out float cs);
                     for (int z = Math.Max(0, (int)(s.Pos.Z - R)); z <= Math.Min(Size, s.Pos.Z + R); z++) for (int x = Math.Max(0, (int)(s.Pos.X - R)); x <= Math.Min(Size, s.Pos.X + R); x++)
                     { float dx = x - s.Pos.X, dz = z - s.Pos.Z, ex = MathF.Max(0, MathF.Abs(dx * cs - dz * sn) - hx), ez = MathF.Max(0, MathF.Abs(dx * sn + dz * cs) - hz), d = MathF.Sqrt(ex * ex + ez * ez); if (d >= soft) continue; int i = z * W + x; H[i] = Mth.Lerp(H[i], y, (1 - Mth.Smooth(0, soft, d)) * Mth.Smooth(-.2f, 2.5f, near[i])); }
                 }
@@ -170,6 +171,32 @@ namespace TenFoot
                     float dx = (x - m.X) / c.LakeRX, dz = (z - m.Z) / c.LakeRZ, q = MathF.Sqrt(dx * dx + dz * dz); int i = z * W + x; float d = (q - 1) * 68; if (d <= .6f) H[i] = c.LakeY; else if (d < 18) H[i] = Mth.Lerp(c.LakeY, MathF.Max(H[i], c.LakeY + .25f), Mth.Smooth(.6f, 18, d));
                 }
             }
+            /// <summary>No cutting stands up like a wall: earth lies back from every road and yard at a slope snow can rest on, with ledges in it. Between two roads one above the other it is as steep as it has to be.</summary>
+            void Talus()
+            {
+                const float K = .74f, KD = K * 1.4142f, Far = 1e6f; int n = W * W; var E = new float[n]; var F = new float[n]; var lo = new float[n]; var hi = new float[n]; var still = new bool[n]; Array.Fill(E, Far); Array.Fill(F, -Far);
+                for (int i = 0; i < n; i++) if (near[i] <= .4f) Seed(i);
+                foreach (var a in areas) if (!a.Ice) Raster(a.X, a.Z, a.HX + 1, a.HZ + 1, a.Yaw, a.Oval, 1, (i, x, z) => Seed(z * W + x)); foreach (var s in sites) { var (fx, fz) = Foot(s.Model); if (fx + fz > 4 && !OnLake(s.Pos)) Raster(s.Pos.X, s.Pos.Z, fx + 1.5f, fz + 1.5f, s.Yaw, false, 1, (i, x, z) => Seed(z * W + x)); }
+                void Seed(int i) { still[i] = true; E[i] = F[i] = lo[i] = hi[i] = H[i]; }
+                void Step(int i, int j, float d) { if (still[i]) return; float e = E[j] + d; if (e < E[i]) { E[i] = e; lo[i] = lo[j]; } e = F[j] - d; if (e > F[i]) { F[i] = e; hi[i] = hi[j]; } }
+                for (int z = 1; z < W - 1; z++) for (int x = 1; x < W - 1; x++) { int i = z * W + x; Step(i, i - 1, K); Step(i, i - W, K); Step(i, i - W - 1, KD); Step(i, i - W + 1, KD); }
+                for (int z = W - 2; z > 0; z--) for (int x = W - 2; x > 0; x--) { int i = z * W + x; Step(i, i + 1, K); Step(i, i + W, K); Step(i, i + W + 1, KD); Step(i, i + W - 1, KD); }
+                for (int z = 1; z < W - 1; z++) for (int x = 1; x < W - 1; x++)
+                {
+                    int i = z * W + x; if (still[i] || E[i] > Far / 2 || OnLake(new V2(x, z), 1.3f)) continue; float up = E[i] - lo[i], down = hi[i] - F[i], y = H[i], ledge = (Noise.Fbm(x * .045f, z * .045f, 2, 97) - .5f) * MathF.Min(9, up * .55f);
+                    if (E[i] < F[i]) { float t = up / MathF.Max(.01f, up + down); t = t * t * (3 - 2 * t) * .4f + t * .6f; H[i] = Mth.Lerp(lo[i], hi[i], t); }
+                    else { float top = MathF.Max(F[i], E[i] + ledge), over = y - top; if (over > 0) H[i] = top + 10 * (1 - MathF.Exp(-over / 40)) * Mth.Smooth(2, 26, up); else if (y < F[i]) H[i] = F[i]; }
+                }
+                for (int x = 0; x < W; x++) { H[x] = H[x + W]; H[(W - 1) * W + x] = H[(W - 2) * W + x]; } for (int z = 0; z < W; z++) { H[z * W] = H[z * W + 1]; H[z * W + W - 1] = H[z * W + W - 2]; }
+            }
+            /// <summary>The hill the tunnel goes into, right up to the stones round the hole.</summary>
+            void Portal()
+            {
+                var s = Find("tunnel"); if (s.Model != "tunnel_portal") return; Turn(s.Yaw, out float sn, out float cs); float y0 = Bi(H, s.Pos.X, s.Pos.Z); for (int z = (int)s.Pos.Z - 60; z < s.Pos.Z + 60; z++) for (int x = (int)s.Pos.X - 70; x < s.Pos.X + 20; x++)
+                { float dx = x - s.Pos.X, dz = z - s.Pos.Z, lx = MathF.Abs(dx * cs - dz * sn), lz = dx * sn + dz * cs; int i = z * W + x; if (near[i] < 3) continue; float back = 1 - Mth.Smooth(-2.2f, .2f, lz), k = back * (1 - Mth.Smooth(11, 30, lx)) * (1 - Mth.Smooth(24, 58, -lz)); if (k > 0) H[i] = MathF.Max(H[i], Mth.Lerp(y0, y0 + 9.2f + MathF.Min(6, -lz * .22f), k)); }
+            }
+            /// <summary>Spoon Mere has one island, with four trees and an opinion of itself.</summary>
+            void Island() { V2 o = c.Isle; for (int z = (int)o.Z - 11; z <= o.Z + 11; z++) for (int x = (int)o.X - 11; x <= o.X + 11; x++) { V2 q = new(x - o.X, z - o.Z); float r = q.Len / (c.IsleR * (1 + .22f * MathF.Sin(MathF.Atan2(q.X, q.Z) * 3 + 1))); if (r < 1.15f) H[z * W + x] = c.LakeY - .1f + 1.9f * (1 - Mth.Smooth(.1f, 1.15f, r)); } }
             void City()
             {
                 c.Pack = new float[W * W]; for (int z = 550; z < 906; z++) for (int x = 530; x < 890; x++)
@@ -202,7 +229,7 @@ namespace TenFoot
                         }
                     }
                 }
-                V2 m = c.LakeCentre; for (int z = (int)(m.Z - c.LakeRZ); z <= m.Z + c.LakeRZ; z++) for (int x = (int)(m.X - c.LakeRX); x <= m.X + c.LakeRX; x++) if (OnLake(new V2(x + .5f, z + .5f))) c.Surface[z * Size + x] = (byte)Surf.Ice;
+                V2 m = c.LakeCentre; for (int z = (int)(m.Z - c.LakeRZ); z <= m.Z + c.LakeRZ; z++) for (int x = (int)(m.X - c.LakeRX); x <= m.X + c.LakeRX; x++) if (OnLake(new V2(x + .5f, z + .5f))) c.Surface[z * Size + x] = (byte)((new V2(x + .5f, z + .5f) - c.Isle).Len < c.IsleR ? Surf.Grass : Surf.Ice);
             }
             /// <summary>Visits the cells of a turned box or oval on a grid with k cells to the metre.</summary>
             static void Raster(float px, float pz, float hx, float hz, float yaw, bool oval, int k, Action<int, int, int> hit)
@@ -261,7 +288,7 @@ namespace TenFoot
             {
                 if (patch != 0) return; int first = id; V2 m = c.LakeCentre; var own = c.Owner; for (int z = (int)(m.Z - c.LakeRZ) * 2; z <= (m.Z + c.LakeRZ) * 2; z++) for (int x = (int)(m.X - c.LakeRX) * 2; x <= (m.X + c.LakeRX) * 2; x++)
                 {
-                    int k = z * OwnN + x; if (own[k] != 0) continue; float dx = ((x + .5f) * .5f - m.X) / c.LakeRX, dz = ((z + .5f) * .5f - m.Z) / c.LakeRZ, q = dx * dx + dz * dz; if (q >= .985f) continue; float r = MathF.Sqrt(q), a = MathF.Atan2(dx, dz) / (2 * MathF.PI) + 1; int p = r < .24f ? 0 : r < .62f ? 1 + (int)(a * 6 + .25f) % 6 : 7 + (int)(a * 11) % 11; own[k] = (ushort)(first + p);
+                    int k = z * OwnN + x; if (own[k] != 0 || (new V2((x + .5f) * .5f, (z + .5f) * .5f) - c.Isle).Len < c.IsleR + .8f) continue; float dx = ((x + .5f) * .5f - m.X) / c.LakeRX, dz = ((z + .5f) * .5f - m.Z) / c.LakeRZ, q = dx * dx + dz * dz; if (q >= .985f) continue; float r = MathF.Sqrt(q), a = MathF.Atan2(dx, dz) / (2 * MathF.PI) + 1; int p = r < .24f ? 0 : r < .62f ? 1 + (int)(a * 6 + .25f) % 6 : 7 + (int)(a * 11) % 11; own[k] = (ushort)(first + p);
                 }
             }
 

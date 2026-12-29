@@ -32,12 +32,15 @@ namespace TenFoot
             void Set()
             {
                 // the railway: down the platform, into the hill, and out over the valley below the city
-                Fit("tender", 351.7f, 716.75f, 88); for (int i = 0; i < 20; i++) Prop("rail_track", new V2(309 + i * 6, 715.2f + i * .21f), 88 * D2R);
+                Fit("tender", 351.7f, 716.75f, 88); for (int i = -1; i < 20; i++) Prop("rail_track", new V2(309 + i * 6, 715.2f + i * .21f), 88 * D2R);
                 float low = 1e9f; for (int i = 0; i < 18; i++) low = MathF.Min(low, Bi(H, 580 + i * 16, 548)); for (int i = 0; i < 18; i++) { var p = new V2(580 + i * 16, 548); Prop("viaduct_arch", p, 0, 1, 0, 0, low - Bi(H, p.X, p.Z)); Solid(p, 8, 2.7f, 0); Take(p, 9); }
                 // the chair lift climbs from the hairpin towards the hotel and beyond
                 for (int i = 0; i < 6; i++) { var p = new V2(196 - i * 7, 634 + i * 27); if (RoadGap(p.X, p.Z) > 3) { Prop("pylon", p, -15 * D2R, 1, 1.4f); Take(p, 3); } }
                 foreach (var (x, z, yaw) in new[] { (152f, 572f, 130f), (158, 580, 130), (146, 564, 130), (322, 574, 178), (334, 574, 182), (432, 722, 190), (446, 720, 185), (470, 899, 180), (486, 899, 178) }) if (Free(x, z, 1)) { Prop("avalanche_fence", new V2(x, z), yaw * D2R); Take(new V2(x, z), 3); }
-                foreach (var (x, z, sc) in new[] { (299f, 720f, 1f), (300, 709, .9f), (176, 548, 1), (404, 582, .9f), (596, 905, 1), (364, 868, 1) }) if (RoadGap(x, z) > 3 && c.OwnerAt(x, z) == 0) { Prop("ice_fall", new V2(x, z), 160 * D2R, sc); Take(new V2(x, z), 3); }
+                foreach (var (x, z, sc) in new[] { (299f, 720f, 1f), (300, 709, .9f), (176, 548, 1), (404, 582, .9f), (596, 905, 1), (364, 868, 1) }) {
+                    // water froze where it fell: on the steepest bit of hill hereabouts, or not at all
+                    V2 b = default; float most = .78f; for (int j = -22; j <= 22; j += 2) for (int i = -22; i <= 22; i += 2) { float g = Rise(x + i, z + j); if (g > most && RoadGap(x + i, z + j) > 4 && c.OwnerAt(x + i, z + j) == 0 && !Taken(x + i, z + j)) { most = g; b = new V2(x + i, z + j); } } if (b.X > 0) { Prop("ice_fall", b, Downhill(b.X, b.Z), sc, 0, 0, -2.2f); Take(b, 4); }
+                }
                 foreach (var (x, z) in new[] { (312f, 172f), (607f, 316.5f), (283f, 649f), (430f, 580f), (596f, 715.5f), (742f, 795f), (392f, 857f), (463f, 958f) }) { var p = new V2(x, z); Prop("brazier", p, 0, 1, .5f); Take(p, 2); warm.Add(new WarmSpot { Pos = p, Radius = 9, SiteId = -1 }); }
                 foreach (var (model, x, z, yaw, paint) in new (string, float, float, float, uint)[] {
                     ("notice_board", 326, 141, 30, 0), ("post_box", 345, 125.5f, -30, 0), ("barrel_planter", 349.5f, 125, 0, 0), ("barrel_planter", 366, 134, 0, 0), ("grit_bin", 309, 111, 0, 0), ("bench", 341, 184, 200, 0), ("bench", 322, 178, 120, 0), ("signpost", 306, 123.5f, 0, 0), ("signpost", 393, 206, 0, 0), ("signpost", 455, 285.5f, 20, 0), ("signpost", 531.5f, 473.5f, 90, 0), ("signpost", 392, 566, 60, 0), ("signpost", 285, 649.5f, 0, 0), ("signpost", 581.5f, 890, 0, 0), ("signpost", 374, 858, 0, 0),
@@ -48,8 +51,14 @@ namespace TenFoot
                 // the orchard: rows, because somebody cared
                 for (int j = 0; j < 4; j++) for (int i = 0; i < 5; i++) { var p = new V2(240 + i * 7.5f + j * 1.2f, 198 + j * 8 + Noise.Hash(i, j, 6)); if (Free(p.X, p.Z, 2)) { Prop("apple", p, Noise.Hash(i, j, 7) * 6.28f, .9f + .25f * Noise.Hash(i, j, 8), .4f); Take(p, 3); } }
                 // two old oaks on the green and a line of birches by the church
-                foreach (var (x, z, sc) in new[] { (310f, 183f, 1.15f), (356, 188, 1.05f), (372, 135, .95f), (326, 128, .8f) }) { var p = new V2(x, z); if (RoadGap(x, z) > 1.5f) { Prop("oak", p, x, sc, .6f); Take(p, 5); } }
+                foreach (var (x, z, sc) in new[] { (310f, 183f, 1.15f), (356, 188, 1.05f), (372, 135, .95f) }) { var p = new V2(x, z); if (RoadGap(x, z) > 1.5f) { Prop("oak", p, x, sc, .6f); Take(p, 5); } }
                 foreach (var (x, z) in new[] { (396f, 168f), (404, 169), (412, 168), (420, 166), (398, 131), (408, 130), (418, 131) }) if (Free(x, z, 1)) { Prop("birch", new V2(x, z), z, .95f, .4f); Take(new V2(x, z), 2); }
+            }
+            /// <summary>Level ground under something that was not on the plan. The pack keeps its top.</summary>
+            void Level(V2 p, float hx, float hz, float yaw)
+            {
+                float y = Bi(H, p.X, p.Z), R = MathF.Sqrt(hx * hx + hz * hz) + 5; Turn(yaw, out float sn, out float cs); for (int z = (int)(p.Z - R); z <= p.Z + R; z++) for (int x = (int)(p.X - R); x <= p.X + R; x++)
+                { if (x < 1 || z < 1 || x >= W - 1 || z >= W - 1) continue; float dx = x - p.X, dz = z - p.Z, ex = MathF.Max(0, MathF.Abs(dx * cs - dz * sn) - hx), ez = MathF.Max(0, MathF.Abs(dx * sn + dz * cs) - hz), d = MathF.Sqrt(ex * ex + ez * ez); if (d >= 4) continue; int i = z * W + x; float h = Mth.Lerp(H[i], y, (1 - Mth.Smooth(0, 4, d)) * Mth.Smooth(-.2f, 2, near[i])); if (c.Pack[i] > 0) c.Pack[i] = MathF.Max(0, c.Pack[i] + H[i] - h); H[i] = h; }
             }
             /// <summary>Blocks of flats wherever a street still has a gap.</summary>
             void Blocks()
@@ -60,9 +69,15 @@ namespace TenFoot
                 }
                 // and the suburbs, up to their necks
                 for (int i = 0; i < 46; i++) { float a = i / 46f * 2 * MathF.PI, x = 707 + Mth.Clamp(MathF.Sin(a) * 210, -138, 138), z = 728 + Mth.Clamp(MathF.Cos(a) * 200, -124, 124); string m = kinds[(i * 5 + 1) % 4]; var (fx, fz) = Foot(m); V2 q = new V2(x + Noise.Hash(i, 1, 81) * 10 - 5, z + Noise.Hash(i, 2, 81) * 10 - 5), o = MathF.Abs(x - 707) / 138 > MathF.Abs(z - 728) / 124 ? new V2(MathF.Sign(x - 707), 0) : new V2(0, MathF.Sign(z - 728)); if (Noise.Hash(i, 3, 81) < .25f || CityEdge(q.X, q.Z) > 56 || !Room(q, o.Right, o, fx + 1, fz + 1)) continue; Stand(m, q, (o * -1).Yaw); }
+                // rows of small houses between them, up to the gutters where the ground is low and up to the knees where it is high
+                string[] small = { "terrace", "terrace", "cottage_b", "terrace", "cottage_c", "terrace", "cottage_a" }; int h = 0; for (int ring = 0; ring < 4; ring++) for (int side = 0; side < 4; side++) for (float s = -150; s < 150; s += 5)
+                {
+                    float far = 17 + ring * 13.5f; bool ns = side < 2; float sg = (side & 1) * 2 - 1; V2 q = ns ? new V2(707 + s, 728 + sg * (74 + far)) : new V2(707 + sg * (88 + far), 728 + s), o = ns ? new V2(0, sg) : new V2(sg, 0); if (CityEdge(q.X, q.Z) < far - 3) continue; if (Noise.Value(s * .05f + side * 40, ring * 7, 83) < .36f) continue;
+                    string m = small[h % 7]; var (fx, fz) = Foot(m); if (!Room(q, o.Right, o, fx + .3f, fz + 2)) continue; Stand(m, q, (o * ((ring & 1) == 0 ? -1 : 1)).Yaw); h++; s += fx * 2 - 4;
+                }
             }
             bool Room(V2 q, V2 d, V2 o, float fx, float fz) { for (float a = -fx; a <= fx + .01f; a += fx / 6) for (float b = -fz; b <= fz + .01f; b += fz / 4) { V2 t = q + d * a + o * b; if (c.OwnerAt(t.X, t.Z) != 0 || Taken(t.X, t.Z) || RoadGap(t.X, t.Z) < 1.3f) return false; } return true; }
-            void Stand(string m, V2 q, float yaw) { var (fx, fz) = Foot(m); Prop(m, q, yaw); Solid(q, fx, fz, yaw); V2 f = V2.Dir(yaw), d = f.Right; for (float a = -fx; a <= fx; a += 1.9f) for (float b = -fz; b <= fz; b += 1.9f) Take(q + d * a + f * b, .6f); }
+            void Stand(string m, V2 q, float yaw) { var (fx, fz) = Foot(m); Level(q, fx + .8f, fz + .8f, yaw); Prop(m, q, yaw); Solid(q, fx, fz, yaw); V2 f = V2.Dir(yaw), d = f.Right; for (float a = -fx; a <= fx; a += 1.9f) for (float b = -fz; b <= fz; b += 1.9f) Take(q + d * a + f * b, .6f); }
             void Verges()
             {
                 foreach (var r in roads)
@@ -125,7 +140,10 @@ namespace TenFoot
             }
             void Shore()
             {
-                V2 m = c.LakeCentre; for (int i = 0; i < 260; i++) { float a = i * 2 * MathF.PI / 260, k = 1.035f + .05f * Noise.Hash(i, 0, 71); if (Noise.Value(i * .09f, 4, 72) < .42f) continue; V2 p = m + new V2(MathF.Sin(a) * (c.LakeRX * k + 1), MathF.Cos(a) * (c.LakeRZ * k + 1)); if (RoadGap(p.X, p.Z) < 1.4f || c.OwnerAt(p.X, p.Z) != 0) continue; Prop("reeds", p, a * 7, .8f + .5f * Noise.Hash(i, 1, 73)); }
+                V2 m = c.LakeCentre, o = c.Isle; foreach (var (model, x, z, sc, y) in new[] { ("pine_a", -1.6f, 1.4f, 1.05f, 0f), ("pine_b", 1.5f, 2.2f, .95f, 0), ("pine_a", 2.4f, -1.2f, .78f, 0), ("birch", -2.6f, -1.8f, .8f, 0), ("rock_c", 4.6f, 1.6f, 1.1f, -.5f), ("rock_b", -4.8f, .6f, 1.2f, -.3f), ("rock_c", -1.2f, -4.7f, .9f, -.4f), ("rock_a", 3.2f, -4, 1.3f, -.1f), ("rock_b", .4f, 5, 1.1f, -.3f) }) Prop(model, o + new V2(x, z), x * 2 + z, sc, 0, 0, y);
+                // spinneys along the water, with gaps where the road wants to look
+                for (int i = 0; i < 230; i++) { float a = i * 2 * MathF.PI / 230, off = 9 + 15 * Noise.Hash(i, 5, 76), v = Noise.Value(i * .13f, 8, 77); if (v < (MathF.Cos(a) < -.35f ? .66f : .46f)) continue; V2 p = m + new V2(MathF.Sin(a) * (c.LakeRX + off), MathF.Cos(a) * (c.LakeRZ + off)); if (RoadGap(p.X, p.Z) < 3.4f || !Free(p.X, p.Z, 1.6f)) continue; float t = Noise.Hash(i, 6, 78); Prop(t < .34f ? "birch" : t < .7f ? "pine_a" : t < .9f ? "pine_b" : "oak", p, t * 50, .8f + .4f * Noise.Hash(i, 7, 79), .4f); Take(p, 1.5f); }
+                for (int i = 0; i < 260; i++) { float a = i * 2 * MathF.PI / 260, k = 1.035f + .05f * Noise.Hash(i, 0, 71); if (Noise.Value(i * .09f, 4, 72) < .42f) continue; V2 p = m + new V2(MathF.Sin(a) * (c.LakeRX * k + 1), MathF.Cos(a) * (c.LakeRZ * k + 1)); if (RoadGap(p.X, p.Z) < 1.4f || c.OwnerAt(p.X, p.Z) != 0) continue; Prop("reeds", p, a * 7, .8f + .5f * Noise.Hash(i, 1, 73)); }
                 for (int i = 0; i < 26; i++) { float a = i * 2 * MathF.PI / 26 + Noise.Hash(i, 2, 74) * .2f; V2 p = m + new V2(MathF.Sin(a) * (c.LakeRX + 7), MathF.Cos(a) * (c.LakeRZ + 7)); if (RoadGap(p.X, p.Z) > 2.5f && c.OwnerAt(p.X, p.Z) == 0) Prop(i % 3 == 0 ? "rock_c" : "rock_a", p, i, .7f + .5f * Noise.Hash(i, 3, 75), .7f, 0, -.1f); }
             }
         }

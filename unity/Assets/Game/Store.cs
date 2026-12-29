@@ -14,12 +14,12 @@ namespace TenFoot
         public static void Hook() { Kit.Saves.Leaving -= Now; Kit.Saves.Leaving += Now; }
         public static void Settings() { try { G.Set = Prefs.Load() ?? new Settings(); } catch (Exception e) { Debug.LogWarning("settings: " + e.Message); G.Set = new Settings(); } }
         public static void SaveSettings() { if (Off) return; try { Prefs.Save(G.Set); } catch (Exception e) { Debug.LogWarning("settings: " + e.Message); } }
-        static Box Fill() { box.rules = G.R.SaveText(); box.snow = Convert.ToBase64String(G.Snow.Save()); return box; }
+        static Box Fill() { G.R.S.SavedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); /* what the time away is counted from */ box.rules = G.R.SaveText(); box.snow = Convert.ToBase64String(G.Snow.Save()); return box; }
         /// <summary>Writes now if there is something to write.</summary>
         public static void Now() { if (Off || G.R == null || G.Boot == null || G.Boot.Mode == Mode.Title && G.R.S.PlayTime < 1) return; try { Disk.Save(Fill()); last = Time.unscaledTime; } catch (Exception e) { Debug.LogWarning("save: " + e.Message); } }
         public static void Step() { if (Time.unscaledTime - last > 12) { last = Time.unscaledTime; Now(); } }
         /// <summary>Loads into G.Snow and returns the rules, or null when there is nothing (or nothing readable).</summary>
-        public static Rules Load() { if (Off) return null; try { if (!Disk.Exists) return null; var b = Disk.Load(); return Open(b); } catch (Exception e) { Debug.LogWarning("load: " + e.Message); return null; } }
+        public static Rules Load() { if (Off) return null; try { if (!Disk.Exists) return null; var b = Disk.Load(); if (Disk.State != Kit.SaveState.Good || Problem.Length > 0) Debug.Log("TFD save: " + Disk.State + ", " + Problem); return Open(b); } catch (Exception e) { Debug.LogWarning("load: " + e.Message); return null; } }
         static Rules Open(Box b)
         {
             if (b == null || string.IsNullOrEmpty(b.rules)) return null; byte[] s = null; try { s = Convert.FromBase64String(b.snow ?? ""); } catch { }

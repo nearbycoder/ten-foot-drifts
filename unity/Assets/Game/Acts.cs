@@ -68,8 +68,20 @@ namespace TenFoot
         // ---------------------------------------------------------------- frame
         public void Step(float dt)
         {
-            Dt = Mathf.Min(dt, .05f); if (G.R == null || !T) return; Turns(); Weather(); if (G.Boot.Mode == Mode.Title) { Auto.Tick(Dt); return; } Opened(); Scenes(); Machine(); Board(); Cards(); SkipHint(); Auto.Tick(Dt);
+            Dt = Mathf.Min(dt, .05f); if (G.R == null || !T) return; Turns(); Weather(); if (G.Boot.Mode == Mode.Title) { Auto.Tick(Dt); return; } Opened(); Scenes(); Shore(); Machine(); Board(); Cards(); SkipHint(); Auto.Tick(Dt);
         }
+
+        // ---------------------------------------------------------------- the lake is a lake again
+        float wetAt = -99; static float Lake(V2 p) { var c = G.C; float dx = (p.X - c.LakeCentre.X) / (c.LakeRX * .99f), dz = (p.Z - c.LakeCentre.Z) / (c.LakeRZ * .99f); return dx * dx + dz * dz; }
+        /// <summary>After its spring Spoon Mere is water: she slides along the shore instead of driving out on it.</summary>
+        void Shore()
+        {
+            if (!G.R.S.Thawed[1] || G.Boot.Mode != Mode.Play || Cinematic || Lake(T.Pos) > 1.3f) return; if (Lake(T.Pos) < .72f) { V2 dry = Dry(T.Pos, out float y); T.Place(dry, y); T.Speed = 0; return; }
+            bool wet = false; for (int k = -1; k < 2; k++) { V2 p = T.Pos + T.Fwd * (k * 2.8f); float q = Lake(p); if (q >= 1) continue; wet = true; V2 m = G.C.LakeCentre; T.Pos = T.Pos + (p - m) * (1 / Mathf.Sqrt(Mathf.Max(.01f, q)) - 1); }
+            if (!wet) return; if (Mathf.Abs(T.Speed) > 3.5f) T.Speed *= 1 - Mathf.Min(1, 3 * Dt); if (G.Boot.Clock - wetAt < 25) return; wetAt = G.Boot.Clock; Sounds("splash", .5f); G.Fx.Burst("splash", G.At(T.Pos + T.Fwd * 3.5f, .3f), 1.5f); G.UI.Toast("It is a lake again. Round the outside.");
+        }
+        /// <summary>The nearest bit of road that is not in the lake.</summary>
+        static V2 Dry(V2 p, out float yaw) { yaw = 0; V2 best = p; float bd = 1e9f; foreach (var r in G.C.Roads) for (int i = 1; i + 1 < r.Pts.Length; i++) { float d = (r.Pts[i] - p).Len2; if (d >= bd || Lake(r.Pts[i]) < 1.15f || Route.Blocked(r.Pts[i], 2)) continue; bd = d; best = r.Pts[i]; yaw = (r.Pts[i + 1] - r.Pts[i - 1]).Yaw; } return best; }
 
         // ---------------------------------------------------------------- where we are
         int region = -1, maybe; float sure; int entered; bool named; readonly int[] shown = new int[5];

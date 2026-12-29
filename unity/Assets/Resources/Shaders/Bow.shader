@@ -28,14 +28,14 @@ Shader "TenFoot/Bow"
         }
         float Spring(float4 h[4], float s) { float t = saturate(s*.5+.5)*14.999; int i = (int)t; float f = t-i; f = f*f*(3-2*f); int j = i+1; return lerp(h[i >> 2][i & 3], h[j >> 2][j & 3], f); }
         // A point of the wave in the space of the blade (x right, z forwards, y metres over the ground). air: 0 on the blade .. 1 landed. 
-        float3 Wave(float2 g, out float air, out float2 flow, out float thick)
+        float3 Wave(float2 g, out float air, out float2 flow, out float thick, out float3 rough)
         {
-            float side = sign(g.x+1e-5), s = clamp(g.x, -1, 1), e = max(abs(g.x)-1, 0), W = _BowA.x, v = g.y, kind = _BowC.z; air = e; float3 p;
+            float side = sign(g.x+1e-5), s = clamp(g.x, -1, 1), e = max(abs(g.x)-1, 0), W = _BowA.x, v = g.y, kind = _BowC.z; air = e; rough = 0; float3 p;
             if (kind > .5)
             {   // thrown: an arc from the chute, a rope at first and a cloud at the end
                 float on = kind > 1.5 ? 1 : step(0, g.x*(_BowA.w < 0 ? -1 : 1)); float t = abs(g.x)*.5; air = t; float big = kind > 1.5 ? 1.7 : 1, a = (v+.02)*6.2831853*.98, T = kind > 1.5 ? 1.5 : 1.35, time = t*T; flow = float2(v*2.4+time*.3, time*3.2-_BowB.y*.5);
                 float3 o = kind > 1.5 ? float3(side*.8, 1.9, .5) : float3(side*.35, 2.35, -.9); float3 vel = float3(side*_BowB.w/T, 4.905*T-(o.y-.2)/T, -_BowB.x*.28); float3 c = o+vel*time; c.y -= 4.905*time*time;
-                float3 d = normalize(vel-float3(0, 9.81*time, 0)), n1 = normalize(cross(d, float3(0, 0, 1))), n2 = cross(d, n1); float r = (.12+.62*t+.40*t*t)*big*_BowC.x*on; float lump = SAMPLE_TEXTURE2D_LOD(_FxNoise, sampler_FxNoise, flow*float2(.4166, .16), 1).r-.45; r *= 1+lump*(1.3+1.8*t); thick = lerp(1, .15, t);
+                float3 d = normalize(vel-float3(0, 9.81*time, 0)), n1 = normalize(cross(d, float3(0, 0, 1))), n2 = cross(d, n1); float r = (.12+.62*t+.40*t*t)*big*_BowC.x*on; float lump = SAMPLE_TEXTURE2D_LOD(_FxNoise, sampler_FxNoise, flow*float2(.4166, .16), 2).r-.45; r *= 1+lump*(1.3+1.8*t); thick = lerp(1, .15, t);
                 p = c+(n1*cos(a)*(1+.4*t)+n2*sin(a))*r; if (on < .5) p = o; return p;
             }
             float H = Spring(_BowH, s), D = Spring(_BowD, s), curl = _BowC.w; float2 q = Profile(v); q.x *= lerp(1, lerp(.30, 1, curl), smoothstep(.72, 1.0, q.y)); float size = (.30+.52*H)*_BowC.x, rise = max(H-D, 0);
@@ -49,13 +49,14 @@ Shader "TenFoot/Bow"
                 float3 c = float3(p.x, H*.72, p.z-m.x)+float3(vel.x, vel.y, vel.z)*t; c.y -= 4.905*t*t; float3 thrown = c+float3(m.x*-.35*side*e, w.y, w.x); p = lerp(p, thrown, cast*smoothstep(0, .06, e)); flow.x += e*side*_BowB.w; thick *= lerp(1, .35, e); if (cast < .5) { air = 0; }
                 p.y = max(p.y, .02);
             }
-            float n = SAMPLE_TEXTURE2D_LOD(_FxNoise, sampler_FxNoise, flow*float2(.19, .21), 1).r-.47, n2 = SAMPLE_TEXTURE2D_LOD(_FxNoise, sampler_FxNoise, flow*float2(.55, .61)+.37, 1).g-.41; float lift = (n*.55+n2*.26)*(.25+.45*H)*smoothstep(0, .22, v)*smoothstep(1, .9, v)*(1+e*1.4)*_BowC.x; p += float3(0, lift*.75, lift*.65*sign(.7-v+.001)); return p;
+            float n = SAMPLE_TEXTURE2D_LOD(_FxNoise, sampler_FxNoise, flow*float2(.19, .21), 2.6).r-.47, n2 = SAMPLE_TEXTURE2D_LOD(_FxNoise, sampler_FxNoise, flow*float2(.55, .61)+.37, 2.4).g-.38; float lift = (n*.62+n2*.20)*(.25+.45*H)*smoothstep(0, .22, v)*smoothstep(1, .9, v)*(1+e*1.4)*_BowC.x; rough = float3(0, lift*.75, lift*.65*clamp((.7-v)*8, -1, 1)); return p+rough;
         }
         float3 ToWorld(float3 p, out float floorY) { float s, c; sincos(_BowAt.w, s, c); float2 xz = _BowAt.xz+float2(p.x*c+p.z*s, p.z*c-p.x*s); floorY = GroundH(xz); float y = lerp(_BowAt.y, floorY, .7); return float3(xz.x, max(y+p.y, floorY-.05), xz.y); }
         void Shape(float2 g, out float3 ws, out float3 N, out float3 T, out float4 info, out float2 flow)
         {
-            float air, thick, a2, t2, y, fy; float2 f2; float3 p = Wave(g, air, flow, thick), px = Wave(g+float2(.05, 0), a2, f2, t2), pv = Wave(g+float2(0, .03), a2, f2, t2); if (g.y > .96) pv = p+(p-Wave(g-float2(0, .03), a2, f2, t2)); if (g.x > 1.94) px = p+(p-Wave(g-float2(.05, 0), a2, f2, t2));
-            float3 tu = px-p, tv = pv-p, n = cross(tu, tv); float l = length(n); n = l > 1e-6 ? n/l : float3(0, 1, 0); tu = normalize(tu+float3(1e-5, 0, 0)); p += n*_Shell*(.05+.10*_BowC.x+air*.25);
+            float air, thick, a2, t2, fy; float2 f2; float3 k, kx, kv; float3 p = Wave(g, air, flow, thick, k), q = p-k; // the way it faces comes from the smooth wave: the lumps are painted on in the pixels
+            float du = g.x > 1.92 ? -.06 : .06, dv = g.y > .95 ? -.04 : .04; float3 px = Wave(g+float2(du, 0), a2, f2, t2, kx)-kx, pv = Wave(g+float2(0, dv), a2, f2, t2, kv)-kv;
+            float3 tu = (px-q)*sign(du), tv = (pv-q)*sign(dv), n = cross(tu, tv); float l = length(n); n = l > 1e-6 ? n/l : float3(0, 1, 0); tu = normalize(tu+float3(1e-5, 0, 0)); p += n*_Shell*(.05+.10*_BowC.x+air*.25);
             ws = ToWorld(p, fy); float s, c; sincos(_BowAt.w, s, c); N = float3(n.x*c+n.z*s, n.y, n.z*c-n.x*s); T = float3(tu.x*c+tu.z*s, tu.y, tu.z*c-tu.x*s); info = float4(g.y, air, thick, ws.y-fy);
         }
         ENDHLSL
@@ -72,18 +73,19 @@ Shader "TenFoot/Bow"
             {
                 half4 n0 = SAMPLE_TEXTURE2D(_FxNoise, sampler_FxNoise, i.f.xy*float2(.31, .27)), n1 = SAMPLE_TEXTURE2D(_FxNoise, sampler_FxNoise, i.f.xy*float2(.93, .81)+.31), n2 = SAMPLE_TEXTURE2D(_FxNoise, sampler_FxNoise, i.f.xy*float2(3.1, 2.7)+.17);
                 float3 V0 = normalize(_WorldSpaceCameraPos-i.ws); half3 N = normalize(i.n), T = normalize(i.t), B = normalize(cross(N, T)); half2 slope = (n0.ba-.5)*1.1+(n1.ba-.5)*1.3+(n2.ba-.5)*.9; if (dot(N, V0) < 0) N = -N; half3 Nb = normalize(N-(T*slope.x+B*slope.y)*(.4+.6*_TF_On[2]));
-                float v = i.i.x, air = i.i.y, blown = _BowC.z; half lumps = n0.r*.5+n1.g*.32+n2.g*.18; half thick = saturate(i.i.z*(.55+.9*lumps));
-                // where it is thin it comes apart: at the lip, and more and more on the way down
-                half lip = blown > .5 ? 0 : saturate(1-abs(v-LIP)*7), tear = lip*.34+air*.62+(blown > .5 ? .17 : 0)+saturate(-.02+.10*(1-_BowC.x)); half solid = smoothstep(tear-.10, tear+.13, lumps+.06);
-                half edge = blown > .5 ? smoothstep(0, .03, air)*smoothstep(.96, .40, air) : smoothstep(0, .10, v)*smoothstep(1, .93, v)*smoothstep(1, .80, air); half alpha = solid*edge*saturate(i.i.w*9+.25)*smoothstep(0, .25, _BowC.x);
-                half nv = saturate(dot(N, V0)); alpha *= lerp(1, smoothstep(0, .50, nv), saturate(blown > .5 ? .35+air : air*1.4)); // no hard outline on something that is mostly air
-                if (_Shell > 0) { half fuzz = smoothstep(.24+.12*_Shell, .80, lumps+.25*lip+.12*air); alpha = fuzz*edge*(.18+.55*lip+.30*air)*smoothstep(.0, .55, nv)*_BowC.x*saturate(1.25-_Shell*.28)*saturate(i.i.w*3); thick *= .5; }
-                clip(alpha-.01);
-                half3 L = _TF_SunDir.xyz; half sh = i.from.w, nl = dot(Nb, L), w = saturate(nl*.72+.28); w *= lerp(1, w, .5); half3 sun = FxSunCol()*sh; half cave = blown > .5 ? 1 : lerp(1, .42, smoothstep(.12, .34, v)*smoothstep(.62, .46, v)*_BowC.w); // the inside of the curl
-                half3 alb = half3(.90, .935, .975); half3 sky = FxSky(Nb)*cave*lerp(.75, 1.05, n1.r); half back = saturate(dot(-V0, normalize(L+N*.35))); back = pow(back, 3)*1.1+.30*saturate(-dot(N, L)); half through = (1-thick)*_TF_On[6];
-                half3 c = sun*(w*lerp(1, cave, .55)+back*through*half3(1, .97, .92)*1.25)+sky+lerp(half3(.10, .20, .34), half3(.02, .05, .09), thick)*(sun*.55+_TF_SkyMid.rgb*.5)*through;
-                half ln = dot(Nb, i.from.xyz); c += i.lamp.rgb*(saturate(ln*.6+.4)*lerp(1, cave, .4)+through*(.55+.5*saturate(-ln))); c *= alb*lerp(.80, 1.08, lumps*1.05);
-                half3 H = normalize(L+V0); half gl = saturate(n2.r*n2.g*4-1.75)*pow(saturate(dot(Nb, H)), 6); c += gl*sun*2.2; c += pow(1-nv, 3)*_TF_On[9]*(sun*.16+_TF_SkyMid.rgb*.28)*cave;
+                float v = i.i.x, air = i.i.y, blown = _BowC.z; half lumps = n0.r*.42+n1.g*.36+n2.g*.22; half thick = saturate(i.i.z*(.6+.9*lumps));
+                // where it is thin it comes apart: at the lip, and more and more on the way down, in lumps and crumbs and never in panes
+                half lip = blown > .5 ? 0 : saturate(1-abs(v-LIP)*7), tear = lip*.30+air*(blown > .5 ? .66 : .84)+(blown > .5 ? .17 : -.03)+.08*(1-_BowC.x)+air*(.5-n2.r)*.5; half solid = smoothstep(tear-.05, tear+.10, lumps+.05);
+                half edge = blown > .5 ? smoothstep(0, .03, air)*smoothstep(.96, .40, air) : smoothstep(0, .08, v)*smoothstep(1, .90, v)*smoothstep(.92, .55, air); half alpha = solid*edge*saturate(i.i.w*9+.25)*smoothstep(0, .25, _BowC.x);
+                half nv = saturate(dot(normalize(i.n), V0)*(dot(i.n, V0) < 0 ? -1 : 1)); alpha *= lerp(1, smoothstep(.02, .40, nv), saturate(blown > .5 ? .35+air : air*1.6)); // no hard outline on something that is mostly air
+                if (_Shell > 0) { half crumb = smoothstep(.50, .72, n2.r*.55+n2.g*.45+.14*lip+.10*n1.r); alpha = crumb*edge*(.30+.45*lip+.30*air)*smoothstep(.10, .60, nv)*_BowC.x*saturate(1.2-_Shell*.30)*saturate(i.i.w*3)*smoothstep(.15, .45, v); thick *= .5; }
+                else alpha = smoothstep(.12, .62, alpha);
+                clip(alpha-.02);
+                half3 L = _TF_SunDir.xyz; half sh = i.from.w, nl = dot(Nb, L), w = saturate(nl*.70+.30); w *= lerp(1, w, .6); half3 sun = FxSunCol()*sh; half deep = blown > .5 ? 0 : smoothstep(.10, .32, v)*smoothstep(.64, .48, v)*_BowC.w; half3 cave = lerp(half3(1, 1, 1), half3(.50, .64, .84), deep); // the inside of the curl is blue
+                half3 alb = half3(.92, .95, .985); half3 sky = FxSky(Nb)*cave*lerp(.85, 1.12, n1.r); half back = saturate(dot(-V0, normalize(L+N*.35))); back = back*back*back*.8+.22*saturate(-dot(N, L)); half through = (1-thick)*_TF_On[6];
+                half3 c = sun*(w*lerp(half3(1, 1, 1), cave, .6)+back*through*half3(.86, .95, 1)*.8)+sky+half3(.05, .11, .19)*(sun*.4+_TF_SkyMid.rgb*.5)*(.4+through);
+                half ln = dot(Nb, i.from.xyz); c += i.lamp.rgb*(saturate(ln*.6+.4)+through*(.35+.4*saturate(-ln))); half3 H = normalize(L+V0); half gl = saturate(n2.r*n2.g*4-1.75)*pow(saturate(dot(Nb, H)), 6); c += pow(1-nv, 3)*_TF_On[9]*(sun*.12+_TF_SkyMid.rgb*.22)*cave;
+                c = FxTame(c, FxWhite(i.lamp.rgb))*alb*lerp(.70, 1.06, smoothstep(.22, .62, lumps)); c += gl*sun*.8;
                 c = lerp(c, i.fog.rgb, i.fog.a); return half4(min(c, 40)*alpha, alpha);
             }
             ENDHLSL

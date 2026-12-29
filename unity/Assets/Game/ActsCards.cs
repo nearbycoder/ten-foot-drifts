@@ -19,7 +19,8 @@ namespace TenFoot
 
         // ---------------------------------------------------------------- the county sign
         sealed class Board_ { public VisualElement Box; public VisualElement Up; public float T, For, H; }
-        readonly Queue<(string, string, float, bool)> signs = new(); Board_ board;
+        readonly Queue<(string, string, float, bool)> signs = new(); Board_ board; /// <summary>A sign is standing there: nothing else should be written over it.</summary>
+        public bool SignUp => board != null || signs.Count > 0;
         /// <summary>An enamel county sign comes up out of the snow, stands there, and goes back down.</summary>
         public void Sign(string name, string sub, float seconds, bool big) { if (signs.Count < 3) signs.Enqueue((name, sub, seconds, big)); if (board != null) board.For = Mathf.Min(board.For, board.T + .4f); }
         void Board()
@@ -33,7 +34,7 @@ namespace TenFoot
             var root = Layer; float k = Mathf.Clamp(Mathf.Min(layerW / 760f, layerH / 620f), .46f, 1.15f), size = (s.big ? 44 : 30) * k, h = (s.big ? 150 : 118) * k; var box = new VisualElement().Dead(); box.style.position = Position.Absolute; box.style.left = box.style.right = 0; box.style.top = Length.Percent(layerH > layerW ? 17 : 12); box.style.alignItems = Align.Center; box.style.overflow = Overflow.Hidden; box.style.height = h + 26 * k;
             var up = new VisualElement().Dead(); up.style.alignItems = Align.Center; up.style.height = h + 26 * k; float pw = 7 * k;
             var legs = new Pic((p, w, q) => { Draw.Box(p, UI.Hex(0x6E757B), w * .22f, q * .3f, pw, q); Draw.Box(p, UI.Hex(0x9BA3A9), w * .22f, q * .3f, pw * .35f, q); Draw.Box(p, UI.Hex(0x6E757B), w * .78f - pw, q * .3f, pw, q); Draw.Box(p, UI.Hex(0x9BA3A9), w * .78f - pw, q * .3f, pw * .35f, q); }).Fill(); up.Add(legs);
-            var plate = UI.Sign(UI.Green, UI.Cream, 34 * k, 12 * k, 9 * k); plate.style.alignItems = Align.Center; plate.style.marginTop = 12 * k; plate.style.maxWidth = layerW - 20; plate.Add(UI.Text(s.name, size, UI.Cream, Face.Sign, TextAnchor.MiddleCenter)); if (!string.IsNullOrEmpty(s.sub)) { var l = UI.Text(s.sub, size * .4f, UI.Yellow, Face.Text, TextAnchor.MiddleCenter, true); l.style.maxWidth = layerW - 60; plate.Add(l); } up.Add(plate); box.Add(up);
+            var plate = UI.Sign(UI.Green, UI.Cream, 34 * k, 13 * k, region >= 0 && G.R.S.Thawed[region] || G.R.S.Ended && !snowing ? 0 : 1.15f); plate.style.alignItems = Align.Center; plate.style.marginTop = 12 * k; plate.style.maxWidth = layerW - 20; plate.Add(UI.Text(s.name, size, UI.Cream, Face.Sign, TextAnchor.MiddleCenter)); if (!string.IsNullOrEmpty(s.sub)) { var l = UI.Text(s.sub, size * .4f, UI.Yellow, Face.Text, TextAnchor.MiddleCenter, true); l.style.maxWidth = layerW - 60; plate.Add(l); } up.Add(plate); box.Add(up);
             var drift = new Pic((p, w, q) => Drift(p, w, q)).Dead(); drift.style.position = Position.Absolute; drift.style.bottom = 0; drift.style.height = 34 * k; drift.style.width = Mathf.Min(layerW * .92f, 620 * k); box.Add(drift); root.Add(box); up.style.translate = new Translate(0, h + 50); board = new Board_ { Box = box, Up = up, For = s.seconds, H = h };
         }
         static void Drift(Painter2D p, float w, float h)

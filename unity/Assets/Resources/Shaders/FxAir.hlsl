@@ -6,7 +6,11 @@ TEXTURE2D(_FxNoise); SAMPLER(sampler_FxNoise); // 128 x 128, made in Fx.cs: R lu
 float4 _FxDrift;                               // how far the air has moved: xz metres, y metres fallen, w how hard it blows 0..1
 
 /// Light bounces about in a cloud of snow until some of its colour is gone.
-half3 FxSunCol() { return lerp(Luma(_TF_SunCol.rgb).xxx, _TF_SunCol.rgb, .7); }
+half3 FxSunCol() { return lerp(Luma(_TF_SunCol.rgb).xxx, _TF_SunCol.rgb, .5); }
+/// What a flat bit of clean snow next to it would show: the measure for how bright anything loose may get.
+half FxWhite(half3 lamp) { return Luma(_TF_SunCol.rgb)*(.16+.75*saturate(_TF_SunDir.y))+Luma(Ambient(half3(0, 1, 0)))*.9+Luma(lamp)*.8+.004; }
+/// Powder is snow, not a lamp: brighter than the ground where it faces the sun, never a white hole.
+half3 FxTame(half3 lit, half white) { half x = Luma(lit)/white; half y = x < .85 ? x : .85+.62*(1-exp(-(x-.85)*.75)); lit *= y/max(x, 1e-3); return lit; }
 /// Every warm lamp in reach, and which way the light comes from.
 void FxLamps(float3 p, inout half3 col, inout float3 from)
 {
@@ -23,7 +27,7 @@ void FxBeams(float3 p, inout half3 col, inout float3 from)
     for (int j = 0; j < 2; j++)
     {
         float3 q = p-_TF_Beam[j*2].xyz, D = _TF_Beam[j*2+1].xyz; float z = dot(q, D), range = max(_TF_Beam[j*2].w, 1), co = _TF_Beam[j*2+1].w; if (z < .05 || z > range) continue; float wide = max(.18, sqrt(saturate(1-co*co))/max(co, .2)); float3 g = (q-D*z)/(z*wide+.12); float e = dot(g, g); half k = (half)saturate(1-e); k = k*k*.7+(half)exp(-e*4)*1.3;
-        half3 c = _TF_BeamCol[j].rgb*(k*(half)(saturate(1-z/range)*1.6/(1+dot(q, q)*.012))); col += c; from -= q*(rsqrt(max(dot(q, q), .01))*dot(c, half3(.4, .4, .2)));
+        half3 c = _TF_BeamCol[j].rgb*(k*(half)(saturate(1-z/range)*1.6/(1+dot(q, q)*.012))); c *= saturate(.25+z*.22); col += c; from -= q*(rsqrt(max(dot(q, q), .01))*dot(c, half3(.4, .4, .2)));
     }
 }
 #define FxSky(n) Ambient(n)

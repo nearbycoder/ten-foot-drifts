@@ -71,7 +71,7 @@ namespace TenFoot
             float k = anyThaw ? Scale(x, z) : 1; if (k <= 0) return 0; float gx = x * 4 - .5f, gz = z * 4 - .5f; int xi = (int)MathF.Floor(gx), zi = (int)MathF.Floor(gz); gx -= xi; gz -= zi;
             float a = Raw(xi, zi), b = Raw(xi + 1, zi), c = Raw(xi, zi + 1), d = Raw(xi + 1, zi + 1); return (a + (b - a) * gx + (c - a) * gz + (a - b - c + d) * gx * gz) * Unit * k;
         }
-        /// <summary>Wind crust in the pass and on the mountain, until something has broken it. A blade without Scrape only gets half its bite there.</summary>
+        /// <summary>Wind crust in the pass and on the mountain, until something has broken it. A blade without Scrape loses a fifth of its bite there.</summary>
         public bool CrustAt(float x, float z) => Crust(x, z) > .5f;
         float Crust(float x, float z)
         {
@@ -95,20 +95,60 @@ namespace TenFoot
         public float SiteLeft(int id) => (uint)id >= (uint)nSite ? 0 : (total[nSeg + 1 + id] - bare[nSeg + 1 + id]) * CellArea;
         public void FinishSegment(int id) { if ((uint)id < (uint)nSeg) Finish(id + 1); }
         public void FinishSite(int id) { if ((uint)id < (uint)nSite) Finish(nSeg + 1 + id); }
-        byte[] near = Array.Empty<byte>();
+        float[] fA = Array.Empty<float>(), fB = Array.Empty<float>(), fC = Array.Empty<float>(), eF = Array.Empty<float>(), eZ = Array.Empty<float>(); ushort[] fD = Array.Empty<ushort>(); int[] fQ = Array.Empty<int>(), eV = Array.Empty<int>();
+        /// <summary>Distance in cells from every place to the nearest place where f was 0, exact. In: 0 or anything big. Two sweeps down and up, then the lower envelope of the parabolas along each row.</summary>
+        void Spread(float[] f, int w, int h)
+        {
+            const float Far = 4096; if (eV.Length < w + 2) { eV = new int[w + 2]; eF = new float[w + 2]; eZ = new float[w + 2]; }
+            for (int y = 1; y < h; y++) for (int i = y * w, e = i + w; i < e; i++) if (f[i] > f[i - w] + 1) f[i] = f[i - w] + 1; for (int y = h - 2; y >= 0; y--) for (int i = y * w, e = i + w; i < e; i++) if (f[i] > f[i + w] + 1) f[i] = f[i + w] + 1;
+            for (int y = 0; y < h; y++)
+            {
+                int o = y * w, k = -1; for (int x = 0; x < w; x++) { float v = f[o + x]; eF[x] = v >= Far ? -1 : v * v; }
+                for (int x = 0; x < w; x++) { float v = eF[x]; if (v < 0) continue; float at = -1e9f; while (k >= 0) { int q = eV[k]; at = (v + x * x - eF[q] - q * q) / (2f * (x - q)); if (at > eZ[k]) break; k--; at = -1e9f; } eV[++k] = x; eZ[k] = at; }
+                if (k < 0) { Array.Fill(f, Far, o, w); continue; } int n = 0; for (int x = 0; x < w; x++) { while (n < k && eZ[n + 1] < x) n++; int d = x - eV[n]; f[o + x] = MathF.Sqrt(d * d + eF[eV[n]]); }
+            }
+        }
+        /// <summary>
+        /// Everything that belongs to o goes. What nobody owns and is left beside it becomes a bank: the edge is what a ball of two metres can roll along (no corners, no stairs, and anything slimmer than the ball is gone),
+        /// pushed about by a slow noise, with a slope as steep as snow lies. Islands that nobody could ever want go altogether.
+        /// </summary>
         void Finish(int o)
         {
-            // Distance to the owned area (chamfer, in twelfths of a cell), then everything inside goes and the rest gets a sloping lip.
-            CellRect r = box[o]; if (r.Empty) return; const int pad = 8; int x0 = Math.Max(0, r.X0 - pad), y0 = Math.Max(0, r.Y0 - pad), x1 = Math.Min(N, r.X1 + pad), y1 = Math.Min(N, r.Y1 + pad), w = x1 - x0, h = y1 - y0; if (near.Length < w * h) near = new byte[w * h]; var a = near;
-            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) a[y * w + x] = OwnerCell(x0 + x, y0 + y) == o ? (byte)0 : (byte)200;
-            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int i = y * w + x, v = a[i]; if (v == 0) continue; if (x > 0) v = Math.Min(v, a[i - 1] + 12); if (y > 0) { v = Math.Min(v, a[i - w] + 12); if (x > 0) v = Math.Min(v, a[i - w - 1] + 17); if (x < w - 1) v = Math.Min(v, a[i - w + 1] + 17); } a[i] = (byte)v; }
-            for (int y = h - 1; y >= 0; y--) for (int x = w - 1; x >= 0; x--) { int i = y * w + x, v = a[i]; if (v == 0) continue; if (x < w - 1) v = Math.Min(v, a[i + 1] + 12); if (y < h - 1) { v = Math.Min(v, a[i + w] + 12); if (x < w - 1) v = Math.Min(v, a[i + w + 1] + 17); if (x > 0) v = Math.Min(v, a[i + w - 1] + 17); } a[i] = (byte)v; }
-            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+            CellRect r = box[o]; if (r.Empty) return; const int pad = 44; const float Ball = 8.6f, Big = 9000; int x0 = Math.Max(0, r.X0 - pad), y0 = Math.Max(0, r.Y0 - pad), x1 = Math.Min(N, r.X1 + pad), y1 = Math.Min(N, r.Y1 + pad), w = x1 - x0, h = y1 - y0, all = w * h;
+            if (fA.Length < all) { fA = new float[all]; fB = new float[all]; fC = new float[all]; fD = new ushort[all]; fQ = new int[all]; } float[] own = fA, open = fB, core = fC; for (int y = 0; y < h; y++) { int cy = y0 + y; for (int x = 0; x < w; ) { int cx = x0 + x, n = Math.Min(w - x, Chunk - (cx & 63)), c = (cy >> 6) * CN + (cx >> 6); if (D[c] != null) Buffer.BlockCopy(D[c], ((cy & 63) << 6 | cx & 63) * 2, fD, (y * w + x) * 2, n * 2); else VirginRow(cx, cy, n, new Span<ushort>(fD, y * w + x, n)); x += n; } }
+            for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++, i++) { bool mine = OwnerCell(x0 + x, y0 + y) == o; own[i] = mine ? 0 : Big; open[i] = mine || fD[i] <= BareMax ? 0 : Big; }
+            Islands(open, x0, y0, w, h); Spread(own, w, h); Spread(open, w, h); for (int i = 0; i < all; i++) core[i] = open[i] > Ball ? 0 : Big; Spread(core, w, h);
+            for (int i = 0; i < all; i++) open[i] = MathF.Min(40, core[i] == 0 ? open[i] : MathF.Max(-Ball, Ball - core[i])); Blur(open, core, w, h, 1, w); Blur(core, open, h, w, w, 1); // what is left of the stairs of the half metre map
+            for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++, i++)
             {
-                int v = a[y * w + x]; if (v > pad * 12) continue; int cx = x0 + x, cy = y0 + y, c = Touch(cx, cy), i = (cy & 63) << 6 | cx & 63, old = D[c][i]; if (old == 0) continue; int now = v == 0 ? 0 : Math.Min(old, (int)((v - 6) * (Cell / 12 * WallTan * .8f * 256)));
-                if (now == old) continue; Put(c, i, cx, cy, old, now); if (S[c][i] < 60) S[c][i] = 60; Mark(c);
+                bool isle = fD[i] == 65535, mine = own[i] == 0; float far = own[i] * Cell; if (far > 6.4f && !isle || fD[i] == 0) continue; int cx = x0 + x, cy = y0 + y, old = isle ? Raw(cx, cy) : fD[i], now = 0;
+                if (!mine && !isle)
+                {
+                    int who = OwnerCell(cx, cy); bool others = who > 0 && bare[who] < total[who] * .9f; float px = cx * Cell, pz = cy * Cell, rough = Noise.Value(px * .13f, pz * .13f, 80) * 1.1f + Noise.Value(px * .31f, pz * .31f, 81) * .7f + Noise.Value(px * .8f, pz * .8f, 82) * .25f - .3f;
+                    float t = others ? far - .15f - rough * .3f : open[i] * Cell - rough + MathF.Max(0, far - 3.2f) * 1.6f; // somebody else's snow keeps its volume: it is still to be paid for
+                    if (t > 0) { float d = old * Unit, cap = t * (.62f + .5f / (1 + t)) * (1 + lump[(cy & (NT - 1)) * NT + (cx & (NT - 1))] * .3f); now = Math.Min(old, (int)(Lower(d, cap, .3f + d * .8f) * 256)); }
+                }
+                fD[i] = (ushort)now; if (now == old) continue; int c = Touch(cx, cy), j = (cy & 63) << 6 | cx & 63; Put(c, j, cx, cy, old, now); byte st = mine ? (byte)60 : now <= BareMax ? (byte)44 : (byte)14; if (S[c][j] < st) S[c][j] = st; Mark(c);
             }
+            // the melting may have cut off islands of its own
+            for (int i = 0; i < all; i++) open[i] = fD[i] <= BareMax ? 0 : Big; Islands(open, x0, y0, w, h);
+            for (int i = 0; i < all; i++) if (fD[i] == 65535) { int cx = x0 + i % w, cy = y0 + i / w, c = Touch(cx, cy), j = (cy & 63) << 6 | cx & 63; Put(c, j, cx, cy, D[c][j], 0); if (S[c][j] < 44) S[c][j] = 44; Mark(c); }
             Changed(x0, y0, x1, y1);
+        }
+        /// <summary>The mean of seven neighbours along one direction: n cells with step a, m rows with step b.</summary>
+        static void Blur(float[] f, float[] to, int n, int m, int a, int b) { for (int j = 0; j < m; j++) { int o = j * b; float sum = f[o] * 4; for (int k = 1; k <= 3; k++) sum += f[o + Math.Min(k, n - 1) * a]; for (int i = 0; i < n; i++) { to[o + i * a] = sum * (1 / 7f); sum += f[o + Math.Min(i + 4, n - 1) * a] - f[o + Math.Max(i - 3, 0) * a]; } } }
+        /// <summary>Snow that is cut off on every side, belongs to nobody and would fit in a garden counts as open.</summary>
+        void Islands(float[] open, int x0, int y0, int w, int h)
+        {
+            var q = fQ; for (int s = 0; s < w * h; s++)
+            {
+                if (open[s] < 5000) continue; int n = 0, at = 0; bool keep = false; q[n++] = s; open[s] = 4999; while (at < n)
+                {
+                    int i = q[at++], x = i % w, y = i / w; if (x == 0 || y == 0 || x == w - 1 || y == h - 1) keep = true; else if (!keep) { int who = OwnerCell(x0 + x, y0 + y); if (who > 0 && bare[who] < total[who] * .9f) keep = true; }
+                    if (x > 0 && open[i - 1] >= 5000) { open[i - 1] = 4999; q[n++] = i - 1; } if (x < w - 1 && open[i + 1] >= 5000) { open[i + 1] = 4999; q[n++] = i + 1; } if (y > 0 && open[i - w] >= 5000) { open[i - w] = 4999; q[n++] = i - w; } if (y < h - 1 && open[i + w] >= 5000) { open[i + w] = 4999; q[n++] = i + w; }
+                }
+                if (!keep && n < 3400) for (int k = 0; k < n; k++) { open[q[k]] = 0; fD[q[k]] = 65535; }
+            }
         }
 
         // ---- the blade
@@ -197,7 +237,7 @@ namespace TenFoot
                     int c = (cy >> 6) * CN + (cx >> 6); if (D[c] == null) Touch(cx, cy); int i = (cy & 63) << 6 | cx & 63, old = D[c][i]; byte st = S[c][i]; float d = old * Unit;
                     if (s >= s0 && s <= s1)
                     {
-                        float bt = st > 0 && st < Packed ? bite * Loose : bite; if (!b.Scrape && old > 0 && st == 0 && regionAt != null) { float cr = Crust(px, pz); if (cr > 0) { bt *= 1 - .5f * cr; if (cr > .5f && d > .1f) o.Crust = true; } }
+                        float bt = st > 0 && st < Packed ? bite * Loose : bite; if (!b.Scrape && old > 0 && st == 0 && regionAt != null) { float cr = Crust(px, pz); if (cr > 0) { bt *= 1 - .2f * cr; if (cr > .5f && d > .1f) o.Crust = true; } }
                         int now = d <= bt ? 0 : (int)((d - bt) * 256); if (old > 0) { float v = (old - now) * (Unit * CellArea); if (s < mid && !b.Vee || b.Vee && !wallR) vl += v; else vr += v; int g = Put(c, i, cx, cy, old, now); if (g != 0) { bared++; if (g == 3) paid++; } hit = true; Mark(c); }
                         byte ns; if (now == 0 && b.Scrape && surface != null && surface[(cy >> 2) * County.Size + (cx >> 2)] == (byte)Surf.Ice) { int pol = st >= 128 ? st - 128 : 0, np2 = Math.Min(127, pol + 80); o.Polished += (np2 - pol) * (CellArea / 127); ns = (byte)(128 + np2); } else ns = st >= 128 && now == 0 ? st : now > 0 ? (byte)Packed : (byte)96;
                         if (ns != st) { S[c][i] = ns; hit = true; Mark(c); }

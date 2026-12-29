@@ -24,10 +24,19 @@ namespace TenFoot
 
         void BuildRadio()
         {
-            var l = Kids(layers["top"]); float x = Safe.x + (Small ? 10 : 18), xr = Safe.z + (Small ? 10 : 18), yb = Safe.w + (Small ? 10 : 18); radioBox = new VisualElement().Dead(); if (Portrait) radioBox.At(x, null, xr, yb + (G.Inp.Touch ? 268 : 132)); else if (Low) radioBox.At(x, null, null, yb, Mathf.Min(300, (W - 240) / 2 - x - 4)); else radioBox.At(x, null, null, yb, Mathf.Min(430, (W - 300) / 2 - x - 14)); l.Add(radioBox);
+            var l = Kids(layers["top"]); float x = Safe.x + (Small ? 10 : 18), xr = Safe.z + (Small ? 10 : 18), yb = Safe.w + (Small ? 10 : 18); radioBox = new VisualElement().Dead(); radioIn = (Mode)(-1); l.Add(radioBox);
             radio = new Btn(Skip, Tone.Quiet) { Hush = 1 }; radio.Back.See(false); radio.style.flexDirection = FlexDirection.Row; radio.style.alignItems = Align.FlexEnd; radioBox.Add(radio); float s = Small ? 54 : 72; dial = new Pic(DrawSet, s, s * .78f); dial.style.flexShrink = 0; radio.Add(dial);
             var talk = Dark(13, 9).Grow(); talk.style.marginLeft = -4; talk.style.marginBottom = 3; radioWho = Text("", Small ? 12 : 13.5f, Glow, Face.Sign); radioText = Text("", Small ? 13 : 14.5f, Cream, Face.Typed, TextAnchor.UpperLeft, true); radioText.enableRichText = true; radioText.style.marginTop = 3; talk.With(radioWho, radioText); radio.Add(talk); radio.See(false); shownChars = -1; if (now != null) { radio.See(true); radioWho.Say(now.Who); }
-            var tb = new VisualElement().Dead().At(x, Safe.y + (Portrait ? 176 : Low ? 58 : 76), xr); tb.style.alignItems = Align.Center; toast = Sign(Cream, Ink, 18, 9, .8f); toast.style.maxWidth = Mathf.Min(W - x - xr, 560); toastText = Text("", Small ? 14 : 16, Ink, Face.Bold, TextAnchor.MiddleCenter, true); toast.Add(toastText); toast.See(toastT >= 0); tb.Add(toast); l.Add(tb); l.Add(popLayer = new VisualElement().Fill().Dead()); RebuildPops();
+            var tb = toastBox = new VisualElement().Dead().At(x, 0, xr); tb.style.alignItems = Align.Center; toast = Sign(Cream, Ink, 18, 9, .8f); toast.style.maxWidth = Mathf.Min(W - x - xr, 560); toastText = Text("", Small ? 14 : 16, Ink, Face.Bold, TextAnchor.MiddleCenter, true); toast.Add(toastText); toast.See(toastT >= 0); tb.Add(toast); l.Add(tb); PlaceRadio(); l.Add(popLayer = new VisualElement().Fill().Dead()); RebuildPops();
+        }
+        VisualElement toastBox; Mode radioIn = (Mode)(-1); bool radioTouch;
+        /// <summary>Lower left while driving. In the depot that is where the stations are, so it stands between the purse and the way out. A thumb goes straight through it.</summary>
+        void PlaceRadio()
+        {
+            var m = G.Boot.Mode; bool dep = m == Mode.Depot; radioIn = m; radioTouch = G.Inp.Touch; float x = Safe.x + (Small ? 10 : 18), xr = Safe.z + (Small ? 10 : 18), yb = Safe.w + (Small ? 10 : 18); var q = radioBox.style; q.left = x; q.right = q.top = q.bottom = q.width = StyleKeyword.Auto;
+            if (dep) { q.top = Safe.y + (Portrait ? 70 : 10); if (Portrait) q.right = xr; else { float a = Safe.x + (Low ? 318 : 336), b = W - Safe.z - (Low ? 160 : 176); float w = Mathf.Min(Low ? 440 : 520, b - a); q.left = (a + b - w) / 2; q.width = w; } }
+            else if (Portrait) { q.right = xr; q.bottom = yb + (G.Inp.Touch ? 262 : 146); } else { q.bottom = yb; q.width = Low ? Mathf.Min(300, (W - 240) / 2 - x - 4) : Mathf.Min(430, (W - 300) / 2 - x - 14); }
+            toastBox.style.top = Safe.y + (dep ? Portrait ? 160 : 112 : Portrait ? 244 : Low ? 58 : 76); radio.pickingMode = m == Mode.Play && G.Inp.Touch ? PickingMode.Ignore : PickingMode.Position;
         }
         /// <summary>A little set with a glowing dial. The needle moves when somebody else comes on.</summary>
         void DrawSet(Painter2D p, float w, float h)
@@ -39,7 +48,7 @@ namespace TenFoot
         void Skip() { if (now == null) return; if (typed < now.Text.Length) typed = now.Text.Length; else { lineT = 999; } }
         void StepRadio(float dt)
         {
-            StepToast(dt); bool wait = G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title; radioBox.See(!wait); if (wait) return; if (now == null)
+            if (radioIn != G.Boot.Mode || radioTouch != G.Inp.Touch) PlaceRadio(); StepToast(dt); bool wait = G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title; radioBox.See(!wait); if (wait) return; SeatRadio(); if (now == null)
             {
                 if (queue.Count == 0) { if (radio.Seen()) { shutT += dt; if (shutT > 0) radio.See(false); } return; }
                 now = queue.Dequeue(); lineT = typed = 0; shownChars = -1; radio.See(true); radioWho.Say(now.Who); dialGoal = .12f + .76f * Noise.Hash(now.Who.Length * 7 + now.Who[0], now.Who[now.Who.Length - 1]);
@@ -48,9 +57,12 @@ namespace TenFoot
             float a = Mathf.Min(1, dialAt == dialGoal ? 1 : dt * 5); dialAt = Mathf.Lerp(dialAt, dialGoal, a); dialTick -= dt; if (dialTick <= 0) { dialTick = .09f; dialGlow = typed < n && !G.Set.ReducedMotion ? .72f + .28f * UnityEngine.Random.value : .85f; dial.Again(); }
             float stay = now.For > 0 ? Mathf.Max(1.2f, now.For - n / 46f) : 1.5f + n * .034f; if (queue.Count > 2) stay *= .7f; if (lineT > stay) { now = null; shutT = -.12f; }
         }
+        /// <summary>Somebody is on the air. In the depot, upright, the card is at the bottom: then the set stands at the top.</summary>
+        public static bool Talking => G.UI && G.UI.now != null; bool radioUp; VisualElement radioSeat;
+        void SeatRadio() { bool up = Portrait && G.Boot.Mode == Mode.Depot; if (up == radioUp && radioSeat == radioBox) return; bool was = radioUp && radioSeat == radioBox; radioUp = up; radioSeat = radioBox; if (up) { radioBox.style.bottom = StyleKeyword.Auto; radioBox.style.top = Safe.y + 66; } else if (was) { radioBox.style.top = StyleKeyword.Auto; radioBox.style.bottom = Safe.w + 10 + (G.Inp.Touch ? 268 : 132); } }
         void StepToast(float dt)
         {
-            if (toastT < 0) { if (toastHold > 0) { toastHold -= dt; return; } if (toasts.Count == 0 || G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title || G.Acts && G.Acts.Cinematic) return; toastText.Say(toasts.Dequeue()); toastT = 0; toast.See(true); }
+            bool aside = G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title; toast.See(toastT >= 0 && !aside); if (aside) return; if (toastT < 0) { if (toastHold > 0) { toastHold -= dt; return; } if (toasts.Count == 0 || G.Boot.Mode is Mode.Menu or Mode.Map or Mode.Title || G.Acts && (G.Acts.Cinematic || G.Acts.SignUp)) return; toastText.Say(toasts.Dequeue()); toastT = 0; toast.See(true); }
             toastT += dt; float stay = 1.6f + toastText.text.Length * .045f, i = Mathf.Clamp01(toastT / .28f), o = Mathf.Clamp01((toastT - stay) / .25f); float y = (1 - (1 - i) * (1 - i)) - 1; toast.style.translate = new Translate(0, G.Set.ReducedMotion ? 0 : y * 30 - o * 14); toast.style.opacity = i * (1 - o); if (o >= 1) { toastT = -1; toast.See(false); }
         }
 
@@ -94,14 +106,14 @@ namespace TenFoot
             switch (e.Kind)
             {
                 case Ev.Radio: Say(e.Who, e.Text); break; case Ev.ActStart: toastHold = 5.5f; break; case Ev.Toast: Toast(e.Text); break; case Ev.Milestone: Toast(e.Text); break;
-                case Ev.SegmentOpen: if (e.A == segId) segFlash = 1; else if (segHide > 1) { segId = e.A; siteId = -1; segFlash = 1; segShown = .9f; } segName.Say((e.A >= 0 && e.A < G.C.Segments.Length && !string.IsNullOrEmpty(G.C.Segments[e.A].Name) ? G.C.Segments[e.A].Name : "The road") + " is open"); moneyWait = 1.1f; break;
+                case Ev.SegmentOpen: Learn("road"); if (e.A == segId) segFlash = 1; else if (segHide > 1) { segId = e.A; siteId = -1; segFlash = 1; segShown = .9f; } segName.Say((e.A >= 0 && e.A < G.C.Segments.Length && !string.IsNullOrEmpty(G.C.Segments[e.A].Name) ? G.C.Segments[e.A].Name : "The road") + " is open"); moneyWait = 1.1f; break;
                 case Ev.SiteOpen: if (e.A == siteId) segFlash = 1; break;
                 case Ev.RegionReady: Toast(G.C.Regions[e.A].Name + " is ready for spring. It is on the map."); break;
                 case Ev.HeatLow: Toast(G.R.T.Flask && G.R.S.FlaskFull ? "The stove is nearly out. There is tea in the flask." : "The stove is nearly out. Somewhere warm, soon."); break;
                 case Ev.IcedOver: Toast("The cab has iced over. Somebody is coming with a flask."); break; case Ev.Towed: Toast("Towed in. Nothing lost but dignity."); break;
                 case Ev.DriverHired: Toast(DriverName(e.A) + " has joined. Teach them a round from the crew page."); break; case Ev.DriverRoute: Toast(DriverName(e.A) + " knows the round by heart."); break;
                 case Ev.ThawDone: Toast(G.C.Regions[e.A].Name + ": spring. For good."); break;
-                case Ev.BusRound: if (e.V > 0) Toast("The Number 9 got all the way round. " + Pounds(e.V) + "."); break;
+                case Ev.BusRound: if (e.V > 0) Toast("The 42 got all the way round. " + Pounds(e.V) + "."); break;
             }
         }
         static string DriverName(int i) => i >= 0 && i < G.R.S.Drivers.Count ? G.R.S.Drivers[i].Name : "Somebody";

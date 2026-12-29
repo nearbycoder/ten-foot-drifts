@@ -31,6 +31,7 @@ namespace Kit.EditorTools
             if (html.IndexOf(Mark, StringComparison.Ordinal) < 0) { File.WriteAllText(index, html); Debug.Log("BUILD web pack skipped: the template has no pack slot"); return; }
             string data = One(build, "*.data"), code = One(build, "*.wasm"); if (data == null || code == null) { Debug.LogError("BUILD web pack: no data or code file in " + build); return; }
 
+            Scrub(data); Scrub(code); if (phoneDir != null) foreach (var f in Directory.GetFiles(Path.Combine(phoneDir, "Build"))) Scrub(f);
             var json = new StringBuilder("{"); long total = 0, raw = 0, small = 0, smallRaw = 0;
             json.Append("\"data\":").Append(Cut(data, build, Piece, ref total, ref raw));
             if (phoneDir != null)
@@ -50,6 +51,14 @@ namespace Kit.EditorTools
         }
 
         static string Esc(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace("\"", "&quot;");
+        /// <summary>The engine's own messages carry the folder it was compiled in, and with it a user name. Same length, no name.</summary>
+        static void Scrub(string file)
+        {
+            var home = Encoding.UTF8.GetBytes(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)); if (home.Length < 4) return; var d = File.ReadAllBytes(file); int hits = 0;
+            for (int i = Array.IndexOf(d, home[0]); i >= 0 && i + home.Length <= d.Length; i = Array.IndexOf(d, home[0], i + 1)) { if (!d.AsSpan(i, home.Length).SequenceEqual(home)) continue; for (int k = 1; k < home.Length; k++) d[i + k] = (byte)'_'; hits++; }
+            if (hits > 0) { File.WriteAllBytes(file, d); Debug.Log($"BUILD web pack: {hits} folder names taken out of {Path.GetFileName(file)}"); }
+        }
+
         static string One(string dir, string pattern) => Directory.GetFiles(dir, pattern).FirstOrDefault();
 
         static string Cut(string file, string dir, int size, ref long total, ref long raw)

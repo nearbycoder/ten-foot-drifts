@@ -7,20 +7,21 @@ namespace TenFoot
     public sealed partial class County
     {
         /// <summary>True for city sites that stand on top of the packed snow (their floor is Ground + Pack, and they ride down with it), by site id. All other models stand on Ground.</summary>
-        public bool[] OnPack = Array.Empty<bool>();
+        public bool[] OnPack = Array.Empty<bool>(); /// <summary>The island in the lake.</summary>
+        public V2 Isle; public float IsleR;
         /// <summary>Half width and half depth of a model on the ground, metres.</summary>
         public static (float x, float z) Foot(string model) => model switch
         {
-            "cottage_a" => (5.2f, 4.5f), "cottage_b" => (5f, 4.5f), "cottage_c" => (5.8f, 4.1f), "terrace" => (8.3f, 4.2f), "pub" => (7.5f, 5.2f), "church" => (6.5f, 12f), "shop" => (5f, 4.5f), "school" => (9.5f, 5.5f), "depot" => (8.4f, 7.3f), "bandstand" => (3.6f, 3.6f), "phone_box" => (.5f, .5f), "post_box" => (.3f, .3f), "bus_shelter" => (1.9f, .8f), "bench" => (.9f, .35f),
-            "car_a" => (.85f, 1.95f), "car_b" => (.9f, 2.1f), "van" => (1f, 2.5f), "tractor" => (1.1f, 1.9f), "caravan" => (1.15f, 2.5f), "snowman" => (.6f, .6f), "tea_stall" => (1.5f, 1.1f), "well" => (.9f, .9f), "swing" => (1.8f, 1f), "brazier" => (.4f, .4f), "bin" => (.3f, .3f), "washing_line" => (2.4f, .3f), "notice_board" => (.8f, .15f), "telegraph_pole" => (.15f, .15f),
-            "hotel_grand" => (11.5f, 7f), "store" => (11.5f, 7f), "cinema" => (9.4f, 7f), "clock_tower" => (3.4f, 3.4f), "library" => (11.4f, 7.5f), "station_hall" => (17f, 9f), "block_a" => (9.5f, 6.5f), "block_b" => (8.2f, 6.3f), "block_c" => (11.3f, 6.5f), "block_d" => (9.6f, 6.6f), "tram" => (1.2f, 6.5f), "bus" => (1.25f, 4.6f), "taxi" => (.9f, 2.2f), "statue" => (1.5f, 1.5f), "fountain" => (3.2f, 3.2f), "kiosk" => (1.4f, 1.4f), "market_stall" => (1.5f, 1.1f), "billboard" => (3.2f, .4f), "viaduct_arch" => (8f, 2.7f), "chimney" => (2f, 2f), "roof_shed" => (1.6f, 1.4f), "skylight" => (1.2f, 1.2f), "roof_tank" => (1.4f, 1.4f),
-            "alpine_hotel" => (11f, 7f), "hut" => (3f, 2.6f), "loco" => (1.5f, 5.4f), "tender" => (1.45f, 3.2f), "coach" => (1.55f, 9.05f), "tunnel_portal" => (4.5f, 1.4f), "ice_hut" => (1.4f, 1.6f), "rowing_boat" => (.7f, 1.8f), "jetty" => (1.2f, 6f), "skate_sign" => (.6f, .15f), "picnic_table" => (.9f, .8f), "cairn" => (.9f, .9f), "pylon" => (1.6f, 1.6f), "chair" => (.8f, .5f), "sheep" => (.3f, .6f), "deer" => (.3f, .8f), "rock_a" => (0.75f, 0.6f), "rock_b" => (1.4f, 1f), "rock_c" => (2.3f, 1.5f), "crag_a" => (8.7f, 4f), "crag_b" => (6.9f, 4f),
-            "station_main" => (8f, 6f), "machine" => (2f, 1.6f), "mast" => (1.2f, 1.2f), "radar_dish" => (2f, 2f), "station_gate" => (4.2f, .4f), "stevenson_screen" => (.5f, .5f), "anemometer" => (.3f, .3f), "crate" => (.6f, .6f), _ => (.5f, .5f)
+            "cottage_a" => (5.2f, 4.5f), "cottage_b" => (5f, 4.5f), "cottage_c" => (5.8f, 4.1f), "terrace" => (8.3f, 4.2f), "pub" => (7.5f, 5.2f), "church" => (4.9f, 9.5f), "shop" => (5f, 4.5f), "school" => (6.9f, 4.8f), "depot" => (8.4f, 7.3f), "bandstand" => (3.6f, 3.6f), "phone_box" => (.5f, .5f), "post_box" => (.3f, .3f), "bus_shelter" => (2f, 1.2f), "bench" => (.9f, .35f),
+            "car_a" => (.85f, 1.95f), "car_b" => (.9f, 2.1f), "van" => (1f, 2.5f), "tractor" => (1.1f, 1.9f), "caravan" => (1.3f, 2.6f), "snowman" => (.6f, .6f), "tea_stall" => (1.8f, 1.3f), "well" => (.9f, .9f), "swing" => (1.8f, 1f), "brazier" => (.4f, .4f), "bin" => (.3f, .3f), "washing_line" => (2.4f, .3f), "notice_board" => (.9f, .35f), "telegraph_pole" => (.15f, .15f),
+            "hotel_grand" => (11.5f, 7f), "store" => (11.5f, 7f), "cinema" => (9.4f, 7f), "clock_tower" => (6f, 6f), "library" => (11.4f, 7.5f), "station_hall" => (12.1f, 10f), "block_a" => (9.5f, 6.5f), "block_b" => (8.2f, 6.3f), "block_c" => (11.3f, 6.5f), "block_d" => (9.6f, 6.6f), "tram" => (1.3f, 5.5f), "bus" => (1.25f, 4.6f), "taxi" => (.9f, 2.2f), "statue" => (1.5f, 1.5f), "fountain" => (3.2f, 3.2f), "kiosk" => (2f, 1.6f), "market_stall" => (1.8f, 1.1f), "billboard" => (4.2f, 1.2f), "viaduct_arch" => (8f, 2.7f), "chimney" => (2.9f, 2.9f), "roof_shed" => (1.6f, 1.4f), "skylight" => (1.8f, 1.2f), "roof_tank" => (1.4f, 1.4f),
+            "alpine_hotel" => (12.6f, 8.5f), "hut" => (3.7f, 3.3f), "loco" => (1.5f, 5.4f), "tender" => (1.45f, 3.2f), "coach" => (1.55f, 9.05f), "tunnel_portal" => (12.7f, 5f), "ice_hut" => (1.4f, 1.6f), "rowing_boat" => (.7f, 1.8f), "jetty" => (1.2f, 6f), "skate_sign" => (.6f, .15f), "picnic_table" => (.9f, .8f), "cairn" => (.9f, .9f), "pylon" => (.8f, .8f), "chair" => (.8f, .5f), "sheep" => (.3f, .6f), "deer" => (.3f, .8f), "rock_a" => (0.75f, 0.6f), "rock_b" => (1.4f, 1f), "rock_c" => (2.3f, 1.5f), "crag_a" => (8.7f, 4f), "crag_b" => (6.9f, 4f),
+            "station_main" => (10.5f, 8f), "machine" => (2f, 1.6f), "mast" => (1.2f, 1.2f), "radar_dish" => (2f, 2f), "station_gate" => (4.2f, .4f), "stevenson_screen" => (.5f, .5f), "anemometer" => (.3f, .3f), "crate" => (.6f, .6f), _ => (.5f, .5f)
         };
 
         sealed partial class Maker
         {
-            const float Auto = float.NaN;
+            const float Auto = float.NaN, Halt = 92.6f;
             void PlanRoads()
             {
                 // x, z, level, region. The only road there is.
@@ -48,7 +49,7 @@ namespace TenFoot
                 Road("Lookout", Region.Pass, 2.5f, Surf.Gravel, "", 385, 572, 410, 570, 434, 576, 452, 590);
                 Road("Sheep Track", Region.Pass, 2.3f, Surf.Gravel, "wall", 300, 494, 286, 474, 262, 460, 234, 456, 208, 464);
                 Road("Hotel Drive", Region.Pass, 2.7f, Surf.Gravel, "", 222, 630, 208, 646, 200, 668, 208, 688, 226, 698);
-                Road("Halt Road", Region.Pass, 2.7f, Surf.Gravel, "", 290, 643, 296, 664, 312, 682, 344, 690, 380, 694, 412, 692, 434, 679);
+                Road("Halt Road", Region.Pass, 2.7f, Surf.Gravel, "", 290, 643, 100, 2, 296, 664, 97.4f, 2, 312, 682, 94.2f, 2, 344, 690, 92.4f, 2, 376, 694, 90.6f, 2, 406, 692, 87.2f, 2, 434, 679, 82.8f, 2).Stride = 4;
                 Road("Refuge Track", Region.Pass, 2.3f, Surf.Gravel, "", 194, 520, 176, 516, 156, 522, 142, 540);
                 // Great Mither
                 Road("Fore Street", Region.City, 4.4f, Surf.Cobble, "city", 625, 655, 625, 702, 625, 755, 625, 802);
@@ -73,7 +74,7 @@ namespace TenFoot
                     (600, 380, 13), (560, 250, 24), (640, 240, 30), (720, 260, 32), (500, 380, 16), (780, 340, 20), (800, 420, 30), (760, 470, 26), (820, 300, 34), (620, 180, 46), (540, 160, 42), (520, 230, 27), (760, 180, 66), (860, 380, 62), (650, 110, 74), (740, 90, 88), (850, 110, 100), (860, 250, 84), (560, 90, 56), (470, 60, 40), (900, 330, 80), (700, 160, 52), (420, 40, 30), (420, 400, 26), (450, 440, 22), (380, 360, 38), (320, 380, 52), (280, 320, 48),
                     (150, 440, 84), (160, 600, 112), (120, 520, 104), (250, 440, 46), (330, 440, 42), (400, 440, 32), (170, 690, 130), (240, 710, 104), (290, 700, 104), (360, 712, 100), (300, 760, 128), (400, 760, 118), (240, 790, 140), (440, 620, 78), (470, 640, 74), (440, 540, 62), (500, 560, 54), (520, 620, 62), (160, 470, 72), (420, 735, 122), (370, 742, 130), (320, 738, 126), (480, 740, 112), (540, 760, 88), (560, 790, 86), (470, 790, 100),
                     (600, 600, 66), (700, 590, 68), (800, 600, 67), (640, 530, 44), (720, 520, 42), (600, 510, 34), (800, 530, 46), (860, 560, 66), (900, 700, 82), (880, 820, 88), (760, 890, 92), (840, 900, 104), (940, 600, 90), (700, 880, 86), (900, 480, 70),
-                    (660, 910, 118), (640, 950, 140), (560, 960, 158), (490, 985, 190), (440, 990, 186), (390, 985, 172), (330, 930, 136), (300, 870, 112), (250, 900, 142), (330, 820, 112), (400, 800, 104), (500, 805, 94), (600, 805, 80), (370, 900, 118), (610, 905, 130), (420, 905, 126), (160, 860, 150) }) Anchor(x, z, y);
+                    (660, 910, 118), (640, 950, 140), (560, 960, 158), (490, 985, 163), (440, 990, 164), (390, 985, 166), (330, 930, 136), (300, 870, 112), (250, 900, 142), (330, 820, 112), (400, 800, 104), (500, 805, 94), (600, 805, 80), (370, 900, 118), (610, 905, 130), (420, 905, 126), (160, 860, 150) }) Anchor(x, z, y);
             }
             AreaPlan Area(string name, Region r, float x, float z, float hx, float hz, float yawDeg, Surf s, bool oval = false, float y = Auto) { var a = new AreaPlan { Name = name, Reg = r, X = x, Z = z, HX = hx, HZ = hz, Yaw = yawDeg * D2R, S = s, Oval = oval, Y = y }; areas.Add(a); return a; }
             void PlanAreas()
@@ -82,7 +83,7 @@ namespace TenFoot
                 Area("Depot Yard", V, 246, 116, 10, 9, 0, Surf.Asphalt); Area("Village Green, west", V, 316, 160, 18, 26, 0, Surf.Grass).Gate = (299, 160, 6, 12, 0); Area("Village Green, east", V, 347, 176, 13, 20, 0, Surf.Grass).Gate = (362, 176, 9, 9, 0);
                 Area("The Late Lamb car park", V, 338, 100, 13, 9, 12, Surf.Gravel).Gate = (324, 113, 4, 9, 0); Area("Church Path", V, 382, 149, 15, 7, 0, Surf.Gravel); Area("School Yard", V, 450, 207, 15, 11, 0, Surf.Asphalt); Area("Orchard End", V, 232, 238, 10, 9, 0, Surf.Dirt); Area("Ford Corner", V, 293, 275, 9, 9, 0, Surf.Gravel);
                 Area("Anglers' Car Park", L, 634, 318, 14, 7, 6, Surf.Gravel).Gate = (634, 311, 6, 4, 0); Area("Happy Bay, front pitches", L, 749, 338, 21, 13, 0, Surf.Grass).Gate = (746, 324, 6, 5, 0); Area("Happy Bay, back pitches", L, 751, 367, 24, 13, 0, Surf.Grass); Area("Pie Lay-by", L, 469.7f, 276.8f, 5.4f, 13, 65, Surf.Gravel); Area("Spring Hollow", L, 768, 446, 14, 12, 0, Surf.Gravel, true);
-                Area("Lookout Point", P, 458, 596, 11, 9, 40, Surf.Gravel, true); Area("Fold", P, 202, 466, 10, 9, 0, Surf.Grass, true); Area("Hotel Forecourt", P, 238, 702, 13, 10, 0, Surf.Gravel); Area("Mither Halt, up end", P, 334, 708, 15, 17, 0, Surf.Gravel); Area("Mither Halt, platform", P, 366, 709, 16, 17, 0, Surf.Gravel); Area("Mither Halt, down end", P, 402, 710, 20, 17, 0, Surf.Gravel); Area("Refuge Corner", P, 138, 546, 9, 8, 0, Surf.Gravel);
+                Area("Lookout Point", P, 458, 596, 11, 9, 40, Surf.Gravel, true); Area("Fold", P, 202, 466, 10, 9, 0, Surf.Grass, true); Area("Hotel Forecourt", P, 238, 702, 13, 10, 0, Surf.Gravel); Area("Mither Halt, up end", P, 334, 708, 15, 17, 0, Surf.Gravel, false, Halt); Area("Mither Halt, platform", P, 366, 709, 16, 17, 0, Surf.Gravel, false, Halt); Area("Mither Halt, down end", P, 402, 710, 20, 17, 0, Surf.Gravel, false, Halt); Area("Refuge Corner", P, 138, 546, 9, 8, 0, Surf.Gravel);
                 Area("Great Square, west", C, 696, 728, 11.5f, 22.5f, 0, Surf.Paving, false, 60); Area("Great Square, east", C, 719.5f, 728, 12, 22.5f, 0, Surf.Paving, false, 60); Area("Station Forecourt", C, 762, 812, 22, 7, 0, Surf.Paving, false, 60); Area("Bishop's Yard", C, 652, 778, 7, 19, 0, Surf.Cobble, false, 60); Area("Theatre Yard", C, 762, 678, 7, 18, 0, Surf.Cobble, false, 60); Area("Fish Yard", C, 652, 667, 12, 8, 0, Surf.Cobble, false, 60); Area("Tram Yard", C, 804, 702, 10, 9, 0, Surf.Cobble, false, 60); Area("West Gate", C, 608, 709, 13, 7, 0, Surf.Cobble, false, 60);
                 Area("Weather Station Yard", M, 478, 952, 16, 11, 0, Surf.Gravel, false, 148); Area("Cairn Top", M, 648, 916, 10, 9, 0, Surf.Rock, true); Area("Hermit's Garden", M, 306, 876, 9, 8, 0, Surf.Grass, true); Area("Radar Flat", M, 384, 954, 10, 9, 0, Surf.Gravel, true);
                 for (int i = 0; i < 18; i++) { var a = Area(i == 0 ? "Spoon Mere, the middle" : i < 7 ? "Spoon Mere, the deep end" : "Spoon Mere, the edge", L, 600, 380, 40, 30, 0, Surf.Ice); a.Ice = true; a.Y = i; }
@@ -113,10 +114,10 @@ namespace TenFoot
                 S("cottage_eve", "Number Five", SiteKind.House, "cottage_c", 312, 105, "The cat came out first and looked at you as if you were late.", 1, 10);
                 S("cottage_fern", "Fern Cottage", SiteKind.House, "cottage_b", 284, 146, "They'd burned the piano. It was not a good piano.", 1, 10);
                 S("cottage_gil", "Gil's", SiteKind.House, "cottage_a", 283, 184, "Gil has written a novel. He is going to tell you about it.", 1, 10, set: 4);
-                S("pub", "The Late Lamb", SiteKind.Pub, "pub", 359, 122, "Last orders were in September. They'd like to go again.", 3, 15, set: 6);
-                S("church", "St Agnes in the Drift", SiteKind.Church, "church", 408, 150, "The bell still works. The vicar has been ringing it for the exercise.", 3, 12, yaw: -90, hx: 9.5f, hz: 14);
+                S("pub", "The Late Lamb", SiteKind.Pub, "pub", 359, 122, "Last orders were ninety days ago. They'd like to go again.", 3, 15, set: 6);
+                S("church", "St Agnes in the Drift", SiteKind.Church, "church", 408, 150, "The bell still works. The vicar has been ringing it for the exercise.", 3, 12, yaw: -90, hx: 8.4f, hz: 12.8f);
                 S("shop", "Pym's Stores", SiteKind.Shop, "shop", 398, 196, "Milk, bread, stamps, gossip. The milk is a biscuit now.", 2, 10, set: 4);
-                S("school", "Little Mither School", SiteKind.School, "school", 446, 226, "Nobody told the teachers it was a snow day. They're on fractions.", 3, 12, yaw: 180, hx: 12, hz: 7.5f);
+                S("school", "Little Mither School", SiteKind.School, "school", 446, 226, "Nobody told the teachers it was a snow day. They're on fractions.", 3, 12, yaw: 180, hx: 10.2f, hz: 7.6f);
                 S("terrace_mill", "Mill Terrace", SiteKind.House, "terrace", 414, 190, "Three front doors, one long argument about whose shovel it was.", 2, 11, set: 4);
                 S("terrace_green", "Green Terrace", SiteKind.House, "terrace", 336, 212, "They'd knocked through. It's one big house now. Nobody minds.", 2, 11, set: 4);
                 S("bandstand", "The Bandstand", SiteKind.Bandstand, "bandstand", 335, 163, "The brass band was inside. They have been working on something.", 4, 8, yaw: 180, hx: 7, hz: 7);
@@ -160,8 +161,8 @@ namespace TenFoot
                 S("coach_a", "Coach A", SiteKind.Train, "coach", 364, 717.2f, "The passengers have formed a committee. There are minutes.", 3, 8, yaw: 88, hx: 4, hz: 9.6f);
                 S("coach_b", "Coach B", SiteKind.Train, "coach", 383.4f, 717.9f, "The Quiet Coach. Two divorces and a wedding, all in whispers.", 3, 8, yaw: 88, hx: 4, hz: 9.6f);
                 S("coach_c", "The buffet car", SiteKind.Train, "coach", 402.8f, 718.6f, "Down to one sandwich. It has become a sort of mascot.", 3, 9, yaw: 88, hx: 4, hz: 9.6f);
-                S("alpine_hotel", "The Edelweiss, Mither", SiteKind.Hotel, "alpine_hotel", 236, 722, "Half board, full since September. The yodelling is not optional.", 5, 16, yaw: 180, hx: 14, hz: 10);
-                S("tunnel", "Elbow Tunnel", SiteKind.Tower, "tunnel_portal", 306, 714.5f, "Light at the end of it. It's a man with a torch, asking if there's light at the end of it.", 3, yaw: 88, hx: 6, hz: 4);
+                S("alpine_hotel", "The Hotel Elbow", SiteKind.Hotel, "alpine_hotel", 236, 722, "Half board, full since September. The yodelling is not optional.", 5, 16, yaw: 180, hx: 15.4f, hz: 11.4f);
+                S("tunnel", "Elbow Tunnel", SiteKind.Tower, "tunnel_portal", 306, 714.5f, "Light at the end of it. It's a man with a torch, asking if there's light at the end of it.", 3, yaw: 88, hx: 7.5f, hz: 6.4f);
                 S("refuge", "The refuge", SiteKind.Hut, "hut", 134, 552, "Six climbers and one pan. They have opinions about soup.", 3, 13, yaw: 120, hx: 6, hz: 5.6f);
                 S("bothy", "Halfway hut", SiteKind.Hut, "hut", 296, 562, "\"Halfway to where?\" Nobody has ever got that far.", 2, 13, set: 4);
                 S("sheep_fold", "Forty-one sheep", SiteKind.Animal, "sheep", 200, 468, "There were forty. Nobody is saying anything.", 2, 6, yaw: 60, hx: 6, hz: 6);
@@ -177,12 +178,12 @@ namespace TenFoot
                 S("caravan_pass", "A caravan, on the pass", SiteKind.House, "caravan", 430, 660, "Everybody behind him has forgiven him now. There were only thirty.", 2, 9, set: 1.8f, side: true);
 
                 reg = Region.City;
-                S("clock_tower", "The clock tower", SiteKind.Tower, "clock_tower", 692, 742, "Ten past eight. It has been ten past eight since the clouds came in.", 5, 12, yaw: 180, hx: 6.4f, hz: 6.4f);
+                S("clock_tower", "The clock tower", SiteKind.Tower, "clock_tower", 693.6f, 740.6f, "Ten past eight. It has been ten past eight since the clouds came in.", 5, 12, yaw: 180, hx: 8.7f, hz: 9);
                 S("hotel_grand", "The Grand Mither", SiteKind.Hotel, "hotel_grand", 707, 767, "Reception is now on the third floor. Breakfast is where it always was, under it.", 5, 15, set: 4);
                 S("cinema", "The Regal", SiteKind.Cinema, "cinema", 715, 686, "They've seen it two hundred and six times. They'd like to stay for the end.", 4, 13, set: 3);
                 S("store", "Pettifer & Daughters", SiteKind.Shop, "store", 654, 690, "Four floors, one lift, everybody in Bedding.", 4, 13, set: 3);
                 S("library", "The Central Library", SiteKind.School, "library", 706, 641, "No fines. She's thought about it, and no fines.", 4, 13, set: 3);
-                S("station_hall", "Great Mither station", SiteKind.Train, "station_hall", 762, 826, "The 8.14 is expected. The 8.14 is always expected.", 5, 14, yaw: 180, hx: 20, hz: 11);
+                S("station_hall", "Great Mither station", SiteKind.Train, "station_hall", 762, 826, "The 8.14 is expected. The 8.14 is always expected.", 5, 14, yaw: 180, hx: 15.4f, hz: 12.4f);
                 S("flats_a", "Assurance House", SiteKind.House, "block_a", 607, 728, "They knocked on the window from the inside. The fourth-floor window.", 3, 12, set: 3);
                 S("flats_b", "Fore Street Mansions", SiteKind.House, "block_b", 641, 731, "Everybody moved up a floor every week. They've run out of floors.", 3, 12, set: 3);
                 S("flats_c", "Paragon Buildings", SiteKind.House, "block_c", 664, 774, "A string quartet on five, a drummer on six. They've come to an arrangement.", 3, 12, set: 3);
@@ -207,14 +208,14 @@ namespace TenFoot
                 S("fountain", "The Jubilee Fountain", SiteKind.Fountain, "fountain", 720, 718, "Frozen mid-splash. It carried straight on as if you'd interrupted.", 4, yaw: 0, thaw: true, hx: 6, hz: 6);
                 S("kiosk_flowers", "Flower stall", SiteKind.Kiosk, "market_stall", 706, 711, "Snowdrops. She did see the funny side, around week six.", 3, yaw: 120, thaw: true, hx: 3.6f, hz: 3.6f);
                 S("phone_city", "A phone box, off the hook", SiteKind.PhoneBox, "phone_box", 689, 688, "\"Hello? Yes, still holding.\"", 2, set: 1.4f, thaw: true);
-                S("car_mayor", "The mayor's car", SiteKind.Car, "car_b", 633, 676, "With the mayor in. He'd like it known he was working.", 4, set: 1.4f, thaw: true, paint: 0x1C1D20, side: true);
+                S("car_mayor", "The mayor's car", SiteKind.Car, "car_b", 633, 676, "Parked for a short meeting, with trailers. The mayor is still in it.", 4, set: 1.4f, thaw: true, paint: 0x1C1D20, side: true);
                 S("van_piano", "A piano, being delivered", SiteKind.Van, "van", 672, 723, "Third floor, they'd said. For a while there it was easy.", 3, set: 1.4f, thaw: true, paint: 0x2F5C86, side: true);
                 S("bench_city", "Bishop's bench", SiteKind.Bench, "bench", 652, 765, "Two people met here on the first of October. They've met again.", 2, yaw: 180, thaw: true, hx: 3, hz: 2.6f);
                 S("post_city", "The central post box", SiteKind.PostBox, "post_box", 617, 684, "One letter. It says \"How's the weather?\"", 2, set: 1.4f, thaw: true);
 
                 reg = Region.Station;
                 int gate = 0; for (int i = 1; i < main.Pts.Length - 1; i++) if ((main.Pts[i] - new V2(443, 926)).Len2 < (main.Pts[gate] - new V2(443, 926)).Len2) gate = i;
-                S("station_main", "The weather station", SiteKind.Machine, "station_main", 480, 971, "\"Do you have an appointment?\"", 6, 16, yaw: 180, hx: 11, hz: 8.5f); c.Machine = new V2(480, 962.5f); c.MachineYaw = MathF.PI;
+                S("station_main", "The weather station", SiteKind.Machine, "station_main", 480, 971, "\"Do you have an appointment?\"", 6, 16, yaw: 180, hx: 13.6f, hz: 10.8f); c.Machine = new V2(480, 962.5f); c.MachineYaw = MathF.PI;
                 S("station_gate", "The front gate", SiteKind.Tower, "station_gate", main.Pts[gate].X, main.Pts[gate].Z, "\"Closed due to weather.\" There's a long queue of weather.", 3, yaw: (main.Pts[gate + 1] - main.Pts[gate - 1]).Yaw / D2R + 180, hx: 5.4f, hz: 2.6f);
                 S("mast", "The mast", SiteKind.Tower, "mast", 500, 959, "97.3. You're standing on Pauline.", 4, 6, yaw: 0, hx: 5, hz: 5);
                 S("screens", "The Stevenson screens", SiteKind.Hut, "stevenson_screen", 464, 956, "Louvred, white, and very sure of themselves. Minus nineteen.", 3, yaw: 170, hx: 3.4f, hz: 3.2f);
@@ -222,18 +223,19 @@ namespace TenFoot
                 S("radar", "The radar dish", SiteKind.Tower, "radar_dish", 380, 953, "It says there's something orange coming. It says it's friendly.", 4, yaw: 120, hx: 5.4f, hz: 5.4f);
                 S("cairn_dither", "The top cairn", SiteKind.Secret, "cairn", 652, 919, "A tin with a visitors' book in it. Last entry: \"Bit nippy.\"", 3, yaw: 0, hx: 3.6f, hz: 3.6f);
                 S("hermit", "The hermit", SiteKind.Hut, "hut", 300, 880, "\"Ninety days? I'd have said a fortnight. Close the door.\"", 4, 14, yaw: 125, hx: 6, hz: 5.6f);
-                S("anemometer", "The anemometer", SiteKind.Tower, "anemometer", 566, 868, "It measures wind. It would like the wind to know that.", 2, set: 2.5f);
+                S("anemometer", "The anemometer", SiteKind.Tower, "anemometer", 540, 886, "It measures wind. It would like the wind to know that.", 2, set: 2.2f);
                 S("van_form", "A courier's van", SiteKind.Van, "van", 450, 829, "Parcel for the weather station. \"Sorry we missed you\", it says, on the inside.", 4, 9, set: 1.6f, paint: 0x6E5A8A, side: true);
-                S("hut_dither", "Shift hut", SiteKind.Hut, "hut", 520, 890, "Two forecasters, playing cards. One of them always knows what's coming.", 3, 14, set: 4);
+                S("hut_dither", "Shift hut", SiteKind.Hut, "hut", 512, 890, "Two forecasters, playing cards. One of them always knows what's coming.", 3, 14, set: 4);
                 c.OnPack = new bool[sites.Count]; for (int i = 0; i < sites.Count; i++) c.OnPack[i] = sites[i].Key.StartsWith("pack_", StringComparison.Ordinal);
             }
 
             void Solid(V2 p, float hx, float hz, float yaw) => solids.Add(new Solid { Pos = p, HX = hx, HZ = hz, Yaw = yaw });
             void PlaceSolids()
             {
+                Solid(c.Isle, c.IsleR - .8f, c.IsleR * .7f, 0); Solid(c.Isle, c.IsleR * .7f, c.IsleR - .8f, 0);
                 foreach (var s in sites)
                 {
-                    var (fx, fz) = Foot(s.Model); fx *= s.Scale; fz *= s.Scale; if (s.Kind is SiteKind.Animal || s.Model is "jetty" or "tunnel_portal") continue;
+                    var (fx, fz) = Foot(s.Model); fx *= s.Scale; fz *= s.Scale; if (s.Kind is SiteKind.Animal || s.Model == "jetty") continue; if (s.Model == "tunnel_portal") { V2 f = V2.Dir(s.Yaw), r = f.Right; Solid(s.Pos + r * 8.4f, 4.2f, 3, s.Yaw); Solid(s.Pos - r * 8.4f, 4.2f, 3, s.Yaw); Solid(s.Pos - f * 4.4f, 4.4f, 2.6f, s.Yaw); continue; }
                     if (s.Model == "station_gate") { V2 r = V2.Dir(s.Yaw).Right; Solid(s.Pos + r * 5.3f, .4f, .4f, s.Yaw); Solid(s.Pos - r * 5.3f, .4f, .4f, s.Yaw); continue; }
                     if (s.Kind == SiteKind.Spring) { Solid(s.Pos, 4.2f, 2.4f, 0); Solid(s.Pos, 2.4f, 4.2f, 0); Solid(s.Pos, 3.5f, 3.5f, 0); continue; } // a ring of stones, and it is hot
                     Solid(s.Pos, fx, fz, s.Yaw);

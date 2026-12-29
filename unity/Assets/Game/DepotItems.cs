@@ -12,11 +12,11 @@ namespace TenFoot
         sealed class Station { public string Name; public Slot[] Slots; public Vector3 Cam, Look, Lamp, Board; public float Wide = 62, Yaw, BW = 3.2f, BH = 1.9f, Foot = .78f; public int N; }
         sealed class Item
         {
-            public Upgrade U; public int St; public Kind Kind; public Transform Pivot; public GameObject Body, Outline, Hook, Mug; public Vector3 Home, Out, TruckAt; public Quaternion Turn; public float Fit = 1, Lift, Spin, Show, Want, Shake; public Bounds B; public bool Flying, Soon, Away; public double Wait; public float Reach; /* half the size on the wall, for picking and cards */
+            public Upgrade U; public int St; public Kind Kind; public Transform Pivot; public GameObject Body, Outline, Hook, Mug; public Vector3 Home, Out, TruckAt; public Quaternion Turn; public float Fit = 1, Lift, Spin, Show, Want, Shake; public Bounds B; public bool Flying, Soon, Away, Can; public double Wait; public float Reach; /* half the size on the wall, for picking and cards */
             public Transform Head, ArmL, ArmR, LegL, LegR; public float Bright = 1, Stand, StandGoal, Phase, Cheer; public Vector2 Panel; public float PanelR; public bool OnScreen;
         }
         sealed class Flight { public Item It; public Vector3 A, Z; public Quaternion Ra, Rz; public float Sa, Sz, T, For; public Action Land; public bool Back; }
-        readonly List<Station> stations = new(); readonly List<Item> items = new(); readonly List<Flight> flights = new(); int at = -1, focus = -1; bool dirty; float soonAt; readonly List<UnityEngine.Object> made = new(); static readonly Vector3 StoveAt = new(6.2f, 0, -3.0f);
+        readonly List<Station> stations = new(); readonly List<Item> items = new(); readonly List<Flight> flights = new(); int at = -1, focus = -1; bool dirty; float soonAt; readonly List<UnityEngine.Object> made = new(); static readonly Vector3 StoveAt = new(-6.2f, 0, -3.0f);
         static readonly Dictionary<string, Mesh> kit = new(); static Mesh Kit(string id, Func<Mesh> make) { if (kit.TryGetValue(id, out var m) && m) return m; m = make(); m.hideFlags = HideFlags.DontSave; kit[id] = m; return m; }
 
         /// <summary>Where things end up on her, in her own space (front axle z 2.15, blade edge z 4.1). Models that are drawn in her space do not need it.</summary>
@@ -32,8 +32,8 @@ namespace TenFoot
             {
                 var to = cam - board; stations.Add(new Station { Name = name, Slots = slots, Cam = cam, Board = board, Look = look, Wide = wide, BW = bw, BH = bh, Yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, Lamp = slots.Length == 0 ? Vector3.zero : new Vector3(board.x, 0, board.z) + new Vector3(to.x, 0, to.z).normalized * 1.15f + Vector3.up * 2.9f });
             }
-            S("Blades and front", new(-2.9f, 1.95f, 6.1f), new(4.6f, 0, 4.3f), new(1.15f, 1.05f, 3.16f), 74, 3.7f, 2.0f, Slot.Blade, Slot.Front);
-            S("Back", new(-4.2f, 2.1f, -5.9f), new(2.2f, 0, -5.0f), new(.04f, 1.1f, -3.25f), 74, 2.6f, 1.9f, Slot.Back);
+            S("Front", new(-2.9f, 1.95f, 6.1f), new(4.6f, 0, 4.3f), new(1.15f, 1.05f, 3.16f), 74, 3.7f, 2.0f, Slot.Blade, Slot.Front);
+            S("Back", new(-5.1f, 2.15f, -5.25f), new(2.2f, 0, -5.0f), new(.04f, 1.05f, -3.9f), 66, 2.6f, 1.9f, Slot.Back);
             S("Engine", new(-3.3f, 2.05f, 5.9f), new(-4.9f, 0, .6f), new(-2.95f, 1.15f, .9f), 72, 2.6f, 1.9f, Slot.Engine);
             S("Cab", new(3.9f, 2.7f, -4.0f), new(4.9f, 0, 1.2f), new(3.1f, 1.45f, .94f), 72, 2.6f, 1.9f, Slot.Cab);
             S("Crew", new(-2.6f, 1.75f, -.6f), new(-3.9f, 0, -5.6f), new(-3.1f, .85f, -5.6f), 68, 3.9f, 1.2f, Slot.Crew, Slot.Spring);
@@ -137,8 +137,8 @@ namespace TenFoot
             Vector3 w(float x, float y, float z) => root.TransformPoint(new Vector3(x, y, z)); for (int x = -1; x < 2; x += 2) for (int z = 0; z < 2; z++) Shafts.Cone(w(x * 3.6f, 4.0f, z == 0 ? -2.9f : 3.1f), Vector3.down, .16f, 1.7f, 3.6f, new Color(1, .68f, .34f, .16f), set, false, 1); foreach (var s in stations) if (s.Lamp != Vector3.zero) Shafts.Cone(w(s.Lamp.x, s.Lamp.y - .1f, s.Lamp.z), Vector3.down, .08f, .9f, 2.2f, new Color(1, .74f, .42f, .10f), set, false, 1);
             Shafts.Window(w(0, 2.3f, D + 1.2f), root.TransformDirection(new Vector3(.12f, -.13f, -1)), new Vector2(6.6f, 4.2f), 9.5f, new Color(.46f, .66f, 1, .20f), set, false, 1);
             for (int i = 0; i < 3; i++) { int k = i; motes[i] = Piece("dust", Kit("dust " + i, () => Dust(k)), new Vector3(i == 2 ? 2.6f : -.6f, 1.9f, i == 0 ? 4.4f : i == 1 ? 1.2f : -2.6f), Quaternion.identity); motes[i].GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off; }
-            P("dog", new Vector3(5.1f, .05f, -1.9f), 118); if (G.R.Level("cat") == 0) P("cat", new Vector3(4.35f, .05f, .55f), 192); // she has not decided about the lorry yet
-            P("crate", new Vector3(6.6f, .05f, 1.7f), 12); P("crate", new Vector3(6.7f, .05f, 2.8f), -9, .85f); P("lantern", new Vector3(6.55f, 1.05f, 1.7f), 30); P("sandbag_pile", new Vector3(-5.9f, .05f, 5.0f), 40, .8f);
+            P("dog", new Vector3(-4.75f, .05f, -3.75f), -62 + 180); if (G.R.Level("cat") == 0) P("cat", new Vector3(4.35f, .05f, .55f), 192); // she has not decided about the lorry yet
+            P("crate", new Vector3(6.75f, .05f, 2.75f), 12); P("lantern", new Vector3(6.85f, .96f, 1.55f), 30);
         }
         readonly Transform[] motes = new Transform[3];
         /// <summary>Specks that hang about in the beam.</summary>
@@ -191,7 +191,7 @@ namespace TenFoot
         }
         void Settle(Item it, float dt)
         {
-            bool look = focus >= 0 && focus < items.Count && items[focus] == it; it.Lift = Mth.Damp(it.Lift, look ? 1 : 0, 10, dt); it.Shake = Mathf.Max(0, it.Shake - dt * 2.5f); float br = 1 + .38f * it.Lift; if (Mathf.Abs(br - it.Bright) > .015f) { it.Bright = br; Warm(it.Body, br); } if (it.Kind == Kind.Person) { it.Pivot.localPosition = it.Home; it.Pivot.localRotation = it.Turn; Person(it, dt); return; }
+            bool look = focus >= 0 && focus < items.Count && items[focus] == it; it.Lift = Mth.Damp(it.Lift, look ? 1 : 0, 10, dt); it.Shake = Mathf.Max(0, it.Shake - dt * 2.5f); it.Can = it.Wait <= 0 && G.R.Level(it.U.Id) < it.U.Max; float br = it.Kind == Kind.Person ? 1 + .15f * it.Lift : (it.Can ? 1.12f + (Calm ? 0 : .10f * Mathf.Sin(clock * 3.4f + it.Phase)) : .82f) + .3f * it.Lift; if (Mathf.Abs(br - it.Bright) > .015f) { it.Bright = br; Warm(it.Body, br); } if (it.Kind == Kind.Person) { it.Pivot.localPosition = it.Home; it.Pivot.localRotation = it.Turn; Person(it, dt); return; }
             if (it.Outline) { bool bare = it.Show < .98f || it.Lift > .02f || it.Flying; if (it.Outline.activeSelf != bare) it.Outline.SetActive(bare); } if (it.Flying) return; it.Show = Mathf.MoveTowards(it.Show, it.Want, dt * (it.Want > it.Show ? 4 : 9)); bool on = it.Show > .01f; if (it.Body.activeSelf != on) it.Body.SetActive(on); if (!on) return;
             float live = Calm ? 0 : 1, e = it.Lift, pop = it.Show < 1 ? Back(it.Show) : 1; it.Spin = look ? it.Spin + dt * live : Mth.Damp(it.Spin, 0, 6, dt); float no = Mathf.Sin(it.Shake * 40) * it.Shake * 9; bool bought = it.Kind == Kind.Map && G.R.Level(it.U.Id) > 0;
             if (it.Kind == Kind.Map) { it.Pivot.localPosition = it.Home + Vector3.up * (.10f * e + (bought ? 0 : .012f)); it.Pivot.localRotation = it.Turn * Quaternion.Euler(0, it.Spin * 34 + no, 0); it.Pivot.localScale = Vector3.one * (it.Fit * pop * (1 + .12f * e)); return; }

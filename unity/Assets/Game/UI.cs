@@ -14,7 +14,7 @@ namespace TenFoot
     {
         UIDocument doc; PanelSettings panel; readonly Dictionary<string, VisualElement> layers = new(); static readonly string[] order = { "frost", "hud", "touch", "depot", "screen", "top" }; bool up;
         /// <summary>Size of the picture in panel units, and how many pixels one unit is.</summary>
-        public static float W = 1280, H = 720, Px = 1; /// <summary>Taller than wide; short and wide (a phone on its side); small either way.</summary>
+        public static float W = 1280, H = 720, Px = 1, Css = 1; /// <summary>Taller than wide; short and wide (a phone on its side); small either way.</summary>
         public static bool Portrait, Low, Small; /// <summary>What to keep clear of at the edges (notches, home bars), in panel units: left, top, right, bottom.</summary>
         public static Vector4 Safe; /// <summary>The picture or the text changed size: build your screen again.</summary>
         public static event Action Restyled; float builtText; Vector2Int builtFor; bool builtTouch, builtHand;
@@ -33,10 +33,28 @@ namespace TenFoot
         Vector2Int Picture { get { var t = panel ? panel.targetTexture : null; return t ? new Vector2Int(t.width, t.height) : new Vector2Int(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height)); } }
         bool Measure()
         {
-            var s = Picture; float dpi = Screen.dpi; if (dpi < 40 || float.IsNaN(dpi)) dpi = 96; float unit = Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer ? dpi / 160 : Application.platform == RuntimePlatform.WebGLPlayer ? dpi / 96 : 1; if (panel.targetTexture) { unit = 1; if (Boot.Arg("dpr") is string d && float.TryParse(d, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float q)) unit = q; }
+            var s = Picture; float dpi = Screen.dpi; if (dpi < 40 || float.IsNaN(dpi)) dpi = 96; float unit = Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer ? dpi / 160 : Application.platform == RuntimePlatform.WebGLPlayer ? dpi / 96 : 1; if (panel.targetTexture) { unit = TestDpr > 0 ? TestDpr : 1; if (TestDpr <= 0 && Boot.Arg("dpr") is string d && float.TryParse(d, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float q)) unit = q; }
             unit = Mathf.Clamp(unit, .5f, 5); float w = s.x / unit, h = s.y / unit; Portrait = h > w * 1.05f; float k = Portrait ? Mathf.Clamp(Mathf.Min(w / 390, h / 690), .8f, 2.6f) : Mathf.Clamp(Mathf.Min(h / 720, w / 1060), .92f, 4); if (!Portrait && h < 330) k = Mathf.Max(.6f, h / 360);
-            Px = k * unit; W = s.x / Px; H = s.y / Px; Low = !Portrait && H < 520; Small = Portrait || Low; if (Mathf.Abs(panel.scale - Px) > .001f) panel.scale = Px; var a = panel.targetTexture ? new Rect(0, 0, s.x, s.y) : Screen.safeArea; if (a.width < 10 || a.height < 10) a = new Rect(0, 0, s.x, s.y);
+            Css = k; Px = k * unit; W = s.x / Px; H = s.y / Px; Low = !Portrait && H < 520; Small = Portrait || Low; if (Mathf.Abs(panel.scale - Px) > .001f) panel.scale = Px; var a = panel.targetTexture ? new Rect(0, 0, s.x, s.y) : Screen.safeArea; if (a.width < 10 || a.height < 10) a = new Rect(0, 0, s.x, s.y);
             Safe = new Vector4(Mathf.Max(0, a.xMin), Mathf.Max(0, s.y - a.yMax), Mathf.Max(0, s.x - a.xMax), Mathf.Max(0, a.yMin)) / Px; bool fresh = s != builtFor || builtText != TextScale; builtFor = s; builtText = TextScale; return fresh;
+        }
+
+        /// <summary>For tools/shot.sh: how many pixels of the picture are one CSS pixel (0: as asked with -dpr), and what is in the player's hands.</summary>
+        public static float TestDpr; static string testHand;
+        /// <summary>"ui settings", "ui touch", "ui pad", "ui keys", "ui text 1.36", "ui scroll 300", "ui go down 3" (moves the choice), "ui press", "ui back", "ui thaw 0", "ui away", "ui hire". Says how long to wait.</summary>
+        public float Test(string[] a)
+        {
+            string b = a.Length > 2 ? a[2] : ""; float N(float d) => float.TryParse(b, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : d;
+            switch (a[1])
+            {
+                case "touch": case "pad": case "keys": testHand = G.Inp.Device = a[1]; break; case "text": G.Set.TextSize = N(1); break; case "scroll": if (scroll != null) scroll.scrollOffset = new Vector2(0, N(200)); break; case "back": Back(); break; case "toast": Toast(string.Join(" ", a, 2, a.Length - 2)); break; case "left": G.Set.LeftHanded = b == "on"; break;
+                case "go": { int n = a.Length > 3 ? int.Parse(a[3]) : 1; var d = b switch { "up" => new Vector2Int(0, -1), "down" => new Vector2Int(0, 1), "left" => new Vector2Int(-1, 0), _ => new Vector2Int(1, 0) }; showRing = true; var top = Top; if (top == null) break; if (!Alive(Sel, top)) First(top); for (int i = 0; i < n; i++) if (d.x != 0 && Sel?.Nudge != null) Sel.Nudge(d.x); else if (Sel != null) Shift(top, d); Debug.Log("SHOT ui chosen " + (Sel?.Key ?? Sel?.Word?.text)); break; }
+                case "press": Sel?.Press(); break; case "thaw": G.Boot.Mode = Mode.Map; Open("map"); ThawCard((int)N(0)); break; case "pins": foreach (var p in pins) if (p.kind == 0) { p.b.Press(); break; } break;
+                case "away": awayNow = new Away { Seconds = 27000, Pounds = 48210, Lines = new[] { "The traffic paid " + Pounds(41300) + " in tolls and good will.", "Moira did her round 31 times.", "It snowed twice. Nobody was surprised.", "The cat had your seat." } }; G.Boot.Mode = Mode.Menu; Close(); Open("away"); break;
+                case "hire": for (int i = 0; i < (int)N(1); i++) { G.R.S.Biscuits += 999; foreach (var u in G.R.All) if (u.Name.StartsWith("Hire") && G.R.Level(u.Id) == 0) { G.R.Buy(u.Id); break; } } break;
+                default: if (G.Boot.Mode == Mode.Play) G.Boot.Mode = Mode.Menu; Open(a[1]); break;
+            }
+            return .7f;
         }
 
         // ------------------------------------------------------------------ start and frame
@@ -55,13 +73,14 @@ namespace TenFoot
         public void Step(float dt)
         {
             if (!up || G.R == null) return; bool fresh = Measure(); if (fresh || builtTouch != G.Inp.Touch || builtHand != G.Set.LeftHanded) { builtTouch = G.Inp.Touch; builtHand = G.Set.LeftHanded; BuildAll(); if (startLine != null) startLine.Say(HowToStart); if (fresh) { Restyled?.Invoke(); if (Page != "") Reopen(); } }
-            var m = G.Inp.Point; if (m != seenPoint) { seenPoint = m; G.Inp.OverUI = !G.Inp.Touch && Hit(m); } Modes(); Navigate(dt); StepHud(dt); StepRadio(dt); StepScreen(dt); StepRing(dt);
+            if (testHand != null) { G.Inp.Device = testHand; G.Inp.Touch = testHand == "touch"; G.Inp.Pad = testHand == "pad"; } var m = G.Inp.Point; if (m != seenPoint) { seenPoint = m; G.Inp.OverUI = !G.Inp.Touch && Hit(m); } Modes(); Navigate(dt); StepHud(dt); StepRadio(dt); StepScreen(dt); StepRing(dt);
         }
 
         /// <summary>Who has the buttons: the title starts on anything, Esc stops and goes back, M opens the map.</summary>
         void Modes()
         {
-            var i = G.Inp; var b = G.Boot; if (Page == "" && b.Mode == Mode.Title) Open("title"); if (Page == "" && b.Mode == Mode.Menu) Open("pause"); if (Page == "" && b.Mode == Mode.Map) Open("map"); if (Page != "" && b.Mode is Mode.Play or Mode.Depot or Mode.Thaw or Mode.Ending or Mode.Credits || Page is "title" && b.Mode != Mode.Title) if (Page != "") Close();
+            var i = G.Inp; var b = G.Boot; if (Typing) { var kb = Keyboard.current; var gp = Gamepad.current; if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) || gp != null && (gp.buttonEast.wasPressedThisFrame || gp.buttonSouth.wasPressedThisFrame || gp.dpad.ReadValue() != Vector2.zero)) { (doc.rootVisualElement.focusController?.focusedElement as VisualElement)?.Blur(); Typing = false; } return; }
+            if (Page == "" && b.Mode == Mode.Title) Open("title"); if (Page == "" && b.Mode == Mode.Menu) Open("pause"); if (Page == "" && b.Mode == Mode.Map) Open("map"); if (Page != "" && b.Mode is Mode.Play or Mode.Depot or Mode.Thaw or Mode.Ending or Mode.Credits || Page is "title" && b.Mode != Mode.Title) if (Page != "") Close();
             switch (b.Mode)
             {
                 case Mode.Title: if (Page == "title") { if (i.Pause && !i.TouchPause) { Open("pause", true); return; } if (i.Any && !i.Pause && Time.unscaledTime - pageAt > .35f) StartPlay(); } else if (Page != "" && (i.Back || i.Pause) && !Typing) Back(); break;

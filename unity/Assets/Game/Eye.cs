@@ -21,7 +21,7 @@ namespace TenFoot
         /// <summary>Title shot, relative to the truck: degrees round from behind, metres away, degrees up. Acts or the UI may change it.</summary>
         public static Vector3 TitlePose = new(148, 9.6f, 11);
 
-        Vector3 piv, pivV; float yaw, yawV, dist = 11, elev = 28, orbYaw, orbPitch, orbT = 9, near = 1, lift, fov = 52, fovKick, trauma, stop, kick, slow; bool ready, holding; float holdK, holdDur = 1, holdT; Vector3 hAt, hLook, fAt; Quaternion fRot = Quaternion.identity; float hFov, fFov; int holdFrame = -9; float driftT, seed;
+        Vector3 piv, pivV; float yaw, yawV, dist = 15, elev = 33, orbYaw, orbPitch, orbT = 9, near = 1, lift, fov = 52, fovKick, trauma, stop, kick, slow; bool ready, holding; float holdK, holdDur = 1, holdT; Vector3 hAt, hLook, fAt; Quaternion fRot = Quaternion.identity; float hFov, fFov; int holdFrame = -9; float driftT, seed, side; static float[] tune;
 
         void Awake() { Make(); }
         void Make()
@@ -70,9 +70,12 @@ namespace TenFoot
             var lk = G.Inp != null ? G.Inp.Look : Vector2.zero; if (lk.sqrMagnitude > 1e-5f && !title) { orbYaw = Mathf.Repeat(orbYaw + lk.x + 180, 360) - 180; orbPitch = Mathf.Clamp(orbPitch - lk.y, -24, 42); orbT = 0; } else orbT += ud;
             if (orbT > (av > 1.5f ? 1.3f : 6)) { float k = D(av > 1.5f ? 1.9f : .8f, dt); orbYaw -= orbYaw * k; orbPitch -= orbPitch * k; }
             // how far and how high
-            slow = Mathf.Lerp(slow, Mathf.Clamp01(deep * .8f + (1 - Mathf.Clamp01(av / 5)) * .45f), D(1.3f, dt)); float back = 9.5f + fast * 2.6f + wide * .95f - slow * 1.5f, up = 5.2f + fast * .9f + wide * .5f - slow * .9f; back += tallK * 1.2f; up += tallK * 3.4f; back += kick * 1.6f;
+            slow = Mathf.Lerp(slow, Mathf.Clamp01(deep * .8f + (1 - Mathf.Clamp01(av / 5)) * .45f), D(1.3f, dt)); if (tune == null) { tune = new float[] { 12.4f, 8.3f, 5.2f, -11, 52 }; var ta = Boot.Arg("eye"); if (ta != null) { var q = ta.Split(','); for (int i = 0; i < q.Length && i < 5; i++) tune[i] = float.Parse(q[i], System.Globalization.CultureInfo.InvariantCulture); } }
+            float back = tune[0] + fast * 2.2f + wide * .8f - slow * .9f, up = tune[1] + fast * .8f + wide * .55f - slow * .5f; back += tallK * .6f; up += tallK * 5.5f; back += kick * 1.6f;
             float wantD = Mathf.Sqrt(back * back + up * up), wantE = Mathf.Atan2(up, back) * Mathf.Rad2Deg; dist = Mathf.Lerp(dist, wantD, D(2.4f, dt)); elev = Mathf.Lerp(elev, wantE, D(2.4f, dt)); kick = Mathf.MoveTowards(kick, 0, dt * 1.5f);
-            float ye = yaw * Mathf.Rad2Deg + orbYaw, el = Mathf.Clamp(elev + orbPitch, 6, 76), di = dist, aheadM = 6 + fast * 2.5f - tallK * .6f;
+            // a little to the side the snow is not thrown to: the bank grows in the picture, and the clean strip runs out of the corner of it
+            var bl = G.R.T.Blade; float wantS = tune[3] * (bl.Cast == Cast.Left ? -1 : 1) * (1 - tallK * .45f); side = Mathf.Lerp(side, wantS, D(1.1f, dt));
+            float ye = yaw * Mathf.Rad2Deg + orbYaw, el = Mathf.Clamp(elev + orbPitch, 6, 76), di = dist, aheadM = tune[2] + fast * 2.5f - tallK * .8f; ye += side;
             // the title: round the front, low, drifting
             float sway = Mathf.Sin(driftT * .09f) * 13, tYaw = tr.Yaw * Mathf.Rad2Deg + TitlePose.x + sway; float dy = Mathf.DeltaAngle(ye, tYaw); if (dy < 0) dy += 360; ye += dy * tk; el = Mathf.Lerp(el, TitlePose.z + Mathf.Sin(driftT * .13f + 1) * 1.5f + tallK * 6, tk); di = Mathf.Lerp(di, TitlePose.y * (1 + tallK * .55f), tk); aheadM = Mathf.Lerp(aheadM, 1.2f, tk);
             Heading = (yaw + orbYaw * Mathf.Deg2Rad); if (tk > .02f) Heading = Mathf.LerpAngle(Heading * Mathf.Rad2Deg, tr.Yaw * Mathf.Rad2Deg, Mathf.Clamp01(tk * 4)) * Mathf.Deg2Rad;
@@ -85,7 +88,7 @@ namespace TenFoot
             var rot = Quaternion.LookRotation((look - at).sqrMagnitude > .01f ? look - at : Vector3.forward);
 
             // width of view
-            fovKick = Mathf.Lerp(fovKick, calm ? 0 : kick * 7, D(9, dt)); float wantF = Mathf.Lerp(52, 59, fast * fast) + tallK * 9; wantF = Mathf.Lerp(wantF, 40 + tallK * 12, tk); fov = Mathf.Lerp(fov, wantF, D(3, dt)); float fv = Mathf.Clamp(fov + fovKick, 20, 80);
+            fovKick = Mathf.Lerp(fovKick, calm ? 0 : kick * 7, D(9, dt)); float wantF = Mathf.Lerp(tune[4], tune[4] + 7, fast * fast) + tallK * 11; wantF = Mathf.Lerp(wantF, 40 + tallK * 12, tk); fov = Mathf.Lerp(fov, wantF, D(3, dt)); float fv = Mathf.Clamp(fov + fovKick, 20, 80);
             // set pieces
             if (holding || holdK > 0)
             {

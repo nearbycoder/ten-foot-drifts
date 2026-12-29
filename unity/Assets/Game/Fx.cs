@@ -122,9 +122,9 @@ namespace TenFoot
                         float H = b.Crest(k), e = air.R(); var p = b.World(k * (b.Half + e * cast * .75f), H * (.35f + .5f * air.R()) + e * (1 - e) * 1.4f, -b.Back(k) + .2f - e * speed * .25f) + air.Ball(.25f); var v = run * (.42f * (1 - e)) + b.Turn(k * cast * (1.3f - .8f * e), air.R(.3f, 1.7f), 0);
                         ref var m = ref air.Add(air.R() < .55f ? Puff.Snow : Puff.Powder, p, v, air.R(.22f, .5f) * (.6f + .5f * big), air.R(.8f, 1.9f)); m.Grow = air.R(.5f, 1.2f); m.Drag = 2.1f; m.Fall = .9f; m.Col = Tint(White, (int)(105 + 60 * air.R())); m.Air = .9f; m.Soft = .5f;
                     }
-                for (int n = Few(26 * push * big); n > 0; n--)
+                for (int n = Few(46 * push * big); n > 0; n--)
                 {
-                    float o = side == 0 ? (air.R() < .5f ? -1 : 1) : side, s = side == 0 ? o * Mathf.Sqrt(air.R()) : o * (Mathf.Sqrt(air.R()) * 2 - 1); var p = b.Lip(s, out float h); if (h < .15f) continue; clods.Add(p, run * air.R(.6f, 1.05f) + b.Turn(o * air.R(.8f, 1.2f + cast * .8f), air.R(1.2f, 3.4f), air.R(0, 2.5f)), Mathf.Pow(air.R(), 2.2f) * .20f + .045f + .03f * big, 3.4f);
+                    float o = side == 0 ? (air.R() < .5f ? -1 : 1) : side, s = side == 0 ? o * Mathf.Sqrt(air.R()) : o * (Mathf.Sqrt(air.R()) * 2 - 1); var p = b.Lip(s, out float h); if (h < .15f) continue; clods.Add(p, run * air.R(.6f, 1.05f) + b.Turn(o * air.R(.8f, 1.2f + cast * .8f), air.R(1.2f, 3.4f), air.R(0, 2.5f)), Mathf.Pow(air.R(), 2.6f) * (.05f + .05f * big) + .026f + .012f * big, 3.4f);
                 }
             }
         }

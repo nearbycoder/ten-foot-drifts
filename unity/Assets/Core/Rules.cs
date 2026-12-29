@@ -41,7 +41,7 @@ namespace TenFoot
             if (!(dt > 0)) return; if (dt > .25f) dt = .25f; if (float.IsNaN(truck.X) || float.IsNaN(truck.Z)) truck = Truck; if (float.IsNaN(speed)) speed = 0;
             float moved = (truck - Truck).Len; if (moved < 30) S.Distance += moved; Truck = truck; Speed = MathF.Abs(speed); S.Pos = truck; S.PlayTime += dt; Here = (int)C.RegionOf(truck.X, truck.Z);
             DrivePay = DrivePay + (payFrame / dt - DrivePay) * (1 - Math.Exp(-dt / 1.5)); payFrame = 0; Load01 = Mth.Damp(Load01, loadGoal, 7, dt); loadGoal = Mth.Damp(loadGoal, 0, 5, dt);
-            if (Here > S.Act && !S.Ended) { S.Act = Here; Say(Ev.ActStart, Here, at: truck); stale = true; }
+            if (Here > S.Act && !S.Ended) { for (int i = S.Act + 1; i <= Here; i++) Radio.Cue("act" + i); S.Act = Here; Say(Ev.ActStart, Here, at: truck); stale = true; }
             if (stale) Recount(); Earn(Income * dt); Drive(dt); Warmth(dt); Thawing(dt); Sweepstakes(dt); Near(dt); Record(dt); Radio.Tick(dt); HintTick(dt);
         }
 
@@ -68,7 +68,7 @@ namespace TenFoot
             }
             if (Flaming && T.Flame) { float m = Snow.Melt(b + fb * (1.2f + T.MeltRadius), T.MeltRadius, T.MeltRate, dt); w.Paid += m; w.Bared += m; S.Heat = MathF.Min(1, S.Heat + dt * .03f); }
             int r = (int)C.RegionOf(b.X, b.Z); double rate = PayRate(r), pay = w.Paid * rate * (1 + .45 * Math.Max(0, w.Depth - .6)); if (T.SnowPrice > 0) pay += w.Volume * T.SnowPrice * rate; if (w.Polished > 0) { pay += w.Polished * rate * T.IceRate; S.Polished += w.Polished; }
-            if (S.TotalPounds < 20) pay *= 2.2; /* the first minute of the first day */ if (pay > 0) { Earn(pay); payFrame += pay; } S.Bared += w.Bared; S.Volume += w.Volume;
+            if (S.TotalPounds < Balance.FirstPounds) pay *= 2.2; /* the first minute of the first day */ if (pay > 0) { Earn(pay); payFrame += pay; } S.Bared += w.Bared; S.Volume += w.Volume;
             loadGoal = MathF.Max(loadGoal, Mth.Clamp01(Resist(w.Depth, r) * .42f + (w.Volume / dt) * .012f / MathF.Max(1, T.Push * .5f)));
             float half = T.Blade.Width * .5f + (T.WingR || T.WingL ? T.WingWidth : 0); for (int i = -2; i <= 2; i++) { V2 p = b + fb.Right * (half * .5f * i); Look(C.OwnerAt(p.X, p.Z)); }
             if (T.Brine) { V2 p = b - fb * 8.2f; Look(C.OwnerAt(p.X, p.Z)); } return w;
@@ -128,7 +128,7 @@ namespace TenFoot
         public double SegTraffic(int i)
         {
             if (!S.SegOpen[i]) return 0; var g = C.Segments[i]; int r = (int)g.Region; int beside = 0; if (sitesBy[i] > 0) for (int k = 0; k < siteSeg.Length; k++) if (siteSeg[k] == i && S.SiteOpen[k]) beside++;
-            return Unit * Balance.Traffic * RegionPay(r) * (g.Main ? 2 : 1) * (1 + .25 * Math.Min(8, beside)) * (S.Thawed[r] ? 5 : 1) * (linked[i] ? 1 : .25) * trafficMul;
+            return Unit * Balance.Traffic * Balance.RegionTraffic[r] * (g.Main ? 2 : 1) * (1 + .25 * Math.Min(8, beside)) * (S.Thawed[r] ? 5 : 1) * (linked[i] ? 1 : .25) * trafficMul;
         }
         float LenOf(int i) { var g = C.Segments[i]; float l = g.S1 - g.S0; return l > 1 ? l : g.Radius * 1.6f; }
         /// <summary>The longest way through the joined-up roads, in metres: walk to the farthest place, then from there to the farthest again.</summary>
@@ -149,8 +149,10 @@ namespace TenFoot
     {
         /// <summary>Worth of a square metre by region, before springs and upgrades.</summary>
         public static readonly double[] RegionPay = { 1, 2.6, 7, 19, 50 };
+        /// <summary>The same for what drives past every second: the first roads have to be worth hearing about.</summary>
+        public static readonly double[] RegionTraffic = { 3, 5, 9, 19, 50 };
         public static readonly float[] Cold = { 1, 1.2f, 1.5f, 1.6f, 2.1f };
-        public static double SpringPay = 2.2, Inflation = 5, WhipRound = 40, OpenBonus = .6, SiteBonus = 1.1, Traffic = .2, BusPerMetre = .012, DriverPerMetre = .1, FundPay = 1.2; public static float FirstTank = 75, EnginePush = 1.27f; /// <summary>How heavy the snow lies by region: wind packs it.</summary>
-        public static double[] Heavy = { .62, 1.5, 2.8, 4.2, 6 };
+        public static double FirstPounds = 12, SpringPay = 2.2, /* she pulls this much harder after every thaw, so the next place is quicker straight away */ SpringPush = 3, Inflation = 7, WhipRound = 60, OpenBonus = .8, SiteBonus = 1.3, Traffic = .2, BusPerMetre = .012, DriverPerMetre = .1, FundPay = 1.2; public static float FirstTank = 75, EnginePush = 1.27f; /// <summary>How heavy the snow lies by region: wind packs it.</summary>
+        public static double[] Heavy = { .5, 3, 18, 90, 420 };
     }
 }

@@ -49,11 +49,13 @@ namespace TenFoot
         public (string a, string b) ThawChoices(int r) => r switch { 0 => ("sp_urns", "sp_spanners"), 1 => ("sp_skaters", "sp_anglers"), 2 => ("sp_guide", "sp_brass"), 3 => ("sp_trams", "sp_cinema"), _ => ("", "") };
         /// <summary>0 frozen .. 1 spring, while it rolls and after.</summary>
         public float ThawLevel(int r) => r < 0 || r > 4 ? 0 : S.ThawRegion == r ? Mth.Clamp01(S.Thawing) : S.Thawed[r] ? 1 : 0;
+        /// <summary>Levels of a tune-up that go with the snow: half of them, rounded down.</summary>
+        public int TuneLoss(string id) => Find(id) is { Tune: true } ? Level(id) / 2 : 0;
         const float ThawSeconds = 14;
-        /// <summary>Spring, for good. Costs the money and the tune-ups; the bolt-ons and the people stay.</summary>
+        /// <summary>Spring, for good. Costs the money and half of every tune-up; the bolt-ons and the people stay.</summary>
         public void Thaw(int r, string choice)
         {
-            if (!CanThaw(r)) return; var (a, b) = ThawChoices(r); if (choice != a && choice != b) choice = a; S.Pounds = 0; foreach (var u in all) if (u.Tune) { S.Levels.Remove(u.Id); S.Off.Remove(u.Id); }
+            if (!CanThaw(r)) return; var (a, b) = ThawChoices(r); if (choice != a && choice != b) choice = a; S.Pounds = 0; foreach (var u in all) if (u.Tune && Level(u.Id) > 0) S.Levels[u.Id] -= TuneLoss(u.Id);
             S.Levels[choice] = 1; S.Choice = S.Choice.Length == 0 ? choice : S.Choice + "," + choice; S.Thawed[r] = true; S.ThawRegion = r; S.Thawing = 0; S.Heat = 1; iced = 0; Refit(); Say(Ev.ThawStart, r, at: C.Regions[r].ThawFrom); Radio.Cue("thaw" + r);
         }
         void Thawing(float dt)

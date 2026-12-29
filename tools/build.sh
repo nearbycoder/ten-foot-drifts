@@ -25,9 +25,9 @@ heavy() { [ "${KIT_LOCK_HELD:-}" = heavy ] && return 1; "$T/lock.sh" "$0" "$1" "
 size() { du -sh --apparent-size "$1" 2>/dev/null | awk '{print "size " $1 "  " $2}'; }
 case "$W" in
   dev) go desktop Dev Linux64 && size "$KIT_OUT/dev";;
-  linux) go desktop Linux Linux64 && size "$KIT_OUT/linux";;
-  windows) go desktop Windows Win64 && size "$KIT_OUT/windows";;
-  mac) go desktop Mac OSXUniversal && { "$T/macsign.sh" "$KIT_OUT"/mac/*.app || echo "mac: not signed, run tools/macsign.sh"; size "$KIT_OUT/mac"; };;
+  linux) go release Linux Linux64 && size "$KIT_OUT/linux";;
+  windows) go release Windows Win64 && size "$KIT_OUT/windows";;
+  mac) go release Mac OSXUniversal && { "$T/macsign.sh" "$KIT_OUT"/mac/*.app || echo "mac: not signed, run tools/macsign.sh"; size "$KIT_OUT/mac"; };;
   desktop) "$0" linux "${ARGS[@]:1}" && "$0" windows "${ARGS[@]:1}" && "$0" mac "${ARGS[@]:1}";;
   web) heavy web; go web Web WebGL && size "$KIT_OUT/web";;
   android) heavy android; SLUG=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["slug"])' "$PROJ/kit.json"); eval "$("$T/android.sh" key "$SLUG")" || exit 1; go android Android Android && "$T/android.sh" check "$KIT_OUT/android/$SLUG.apk";;

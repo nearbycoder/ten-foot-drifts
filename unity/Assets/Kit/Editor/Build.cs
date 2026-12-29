@@ -44,8 +44,9 @@ namespace Kit.EditorTools
             var c = KitConfig.Load(); string key = Environment.GetEnvironmentVariable("KIT_KEYSTORE"), pass = Environment.GetEnvironmentVariable("KIT_KEYPASS"); bool own = !string.IsNullOrEmpty(key) && File.Exists(key);
             PlayerSettings.Android.useCustomKeystore = own; if (own) { PlayerSettings.Android.keystoreName = key; PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = pass; PlayerSettings.Android.keyaliasName = "release"; } else Debug.Log("BUILD android: no key given, signed with the debug key of this machine");
             PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.Android, Quick ? Il2CppCompilerConfiguration.Debug : Il2CppCompilerConfiguration.Release); EditorUserBuildSettings.buildAppBundle = false; EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC; Fresh("android");
+            string args = PlayerSettings.GetAdditionalIl2CppArgs(); PlayerSettings.SetAdditionalIl2CppArgs($"--compiler-flags=-ffile-prefix-map={Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)}=/build");      // the engine's messages carry the folder it was compiled in
             bool ok = false; try { ok = Go(c, BuildTarget.Android, $"android/{c.slug}.apk", BuildOptions.CompressWithLz4); }
-            finally { PlayerSettings.Android.useCustomKeystore = false; PlayerSettings.Android.keystoreName = ""; PlayerSettings.Android.keyaliasName = ""; AssetDatabase.SaveAssets(); }      // no folder names of this computer in ProjectSettings
+            finally { PlayerSettings.SetAdditionalIl2CppArgs(args); PlayerSettings.Android.useCustomKeystore = false; PlayerSettings.Android.keystoreName = ""; PlayerSettings.Android.keyaliasName = ""; AssetDatabase.SaveAssets(); }      // no folder names of this computer in ProjectSettings
         }
 
         /// <summary>

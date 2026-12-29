@@ -20,7 +20,7 @@ Shader "TenFoot/LifeSprites"
                 V o; o.p = TransformWorldToHClip(i.p); o.u = i.u; half4 c = i.c; float3 w = i.p-_WorldSpaceCameraPos; float d = max(length(w), .01); o.fog = 1-FogAmount(_WorldSpaceCameraPos, w/d, d)*(half)TF_ON(10); if (i.u.z > 2.5) c.rgb = ToLinear(c.rgb);
                 if (i.u.z < .5 || i.u.z > 2.5) // things that are lit
                 {
-                    half3 l = _TF_SkyMid.rgb*.55+_TF_SunCol.rgb*.42+_TF_GroundBounce.rgb*.2; for (int k = 0; k < min(_TF_LampN, 6); k++) { float3 q = _TF_Lamp[k].xyz-i.p; float r = max(.5, _TF_Lamp[k].w); l += _TF_LampCol[k].rgb*saturate(1-dot(q, q)/(r*r))*.6; } c.rgb *= max(l, .06);
+                    half3 l = _TF_SkyMid.rgb*.55+_TF_SunCol.rgb*(.10+.30*saturate(_TF_SunDir.y))+_TF_GroundBounce.rgb*.2; for (int k = 0; k < min(_TF_LampN, 6); k++) { float3 q = _TF_Lamp[k].xyz-i.p; float r = max(.5, _TF_Lamp[k].w); l += _TF_LampCol[k].rgb*saturate(1-dot(q, q)/(r*r))*.6; } c.rgb *= max(l, .06);
                 }
                 o.c = c; return o;
             }

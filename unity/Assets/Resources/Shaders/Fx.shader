@@ -14,7 +14,7 @@ Shader "TenFoot/Fx"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #include "FxAir.hlsl"
             struct A { float4 p : POSITION; float4 a : TEXCOORD0; float4 b : TEXCOORD1; float4 d : TEXCOORD2; half4 c : COLOR; }; // p.w size; a corner xy, turn, stretch; b velocity, age; d kind, seed, glow, softness against the ground
-            struct V { float4 cs : SV_POSITION; float4 q : TEXCOORD0; half4 c : TEXCOORD1; half4 sun : TEXCOORD2; half4 lamp : TEXCOORD3; half3 sunC : TEXCOORD4; half3 lampC : TEXCOORD5; half4 fog : TEXCOORD6; float4 g : TEXCOORD7; }; // q uv, age, kind; sun.w up.x; lamp.w up.y; g height over ground, softness, seed, up.z
+            struct V { float4 cs : SV_POSITION; float4 q : TEXCOORD0; half4 c : TEXCOORD1; half4 sun : TEXCOORD2; half4 lamp : TEXCOORD3; half3 sunC : TEXCOORD4; half3 lampC : TEXCOORD5; half4 fog : TEXCOORD6; float4 g : TEXCOORD7; half white : TEXCOORD8; }; // q uv, age, kind; sun.w up.x; lamp.w up.y; g height over ground, softness, seed, up.z
             V vert(A v)
             {
                 V o; float3 p = v.p.xyz, F = _WorldSpaceCameraPos-p; float dist = max(length(F), .01); F /= dist; float kind = v.d.x, size = v.p.w, len = size; float3 R = normalize(UNITY_MATRIX_V[0].xyz), U = normalize(UNITY_MATRIX_V[1].xyz); R = normalize(R-F*dot(R, F)); U = cross(F, R);
@@ -25,7 +25,7 @@ Shader "TenFoot/Fx"
                 float3 ws = p+R*v.a.x*size+U*v.a.y*len; o.cs = TransformWorldToHClip(ws);
                 float g = GroundH(p.xz)+SnowAt(p.xz).x*.8; o.g = float4(ws.y-g, max(v.d.w, .02), v.d.y, F.y); o.q = float4(v.a.xy, v.b.w, kind);
                 o.sun = half4(dot(R, _TF_SunDir.xyz), dot(U, _TF_SunDir.xyz), dot(F, _TF_SunDir.xyz), R.y); half sh = FxShadow(p); o.sunC = FxSunCol()*sh;
-                half3 lc = 0; float3 from = 0; FxLamps(p, lc, from); FxBeams(p, lc, from); from = normalize(from+float3(0, .001, 0)); o.lampC = lc; o.lamp = half4(dot(R, from), dot(U, from), dot(F, from), U.y);
+                half3 lc = 0; float3 from = 0; FxLamps(p, lc, from); FxBeams(p, lc, from); from = normalize(from+float3(0, .001, 0)); o.lampC = lc; o.white = FxWhite(lc); o.lamp = half4(dot(R, from), dot(U, from), dot(F, from), U.y);
                 o.fog = half4(FxFogCol(p), FxFogAmount(p)); o.c = v.c; o.c.rgb *= 1+v.d.z; if (kind < 4.5 || kind > 6.5) o.c.a *= saturate((dist-.6-size*.3)/(1+size*1.2)); return o;
             }
             half4 frag(V i) : SV_Target
@@ -49,7 +49,7 @@ Shader "TenFoot/Fx"
                 }
                 a *= k == 5 ? 1 : ground; clip(a-.004);
                 half nl = dot(N, L), w = saturate(nl*.68+.32); w *= w*1.2; half back = saturate(-L.z*.6+.4); back = back*back*thin*(.35+.65*_TF_On[6]); half ny = dot(N, up);
-                half3 lit = i.sunC*(w+back*.85)+FxSky(half3(0, ny, 0))*(.90+.30*ny)+i.lampC*(saturate(dot(N, M)*.55+.45)+thin*.25); c *= lit; c = lerp(c, i.fog.rgb, i.fog.a); return half4(min(c, 40)*a, a);
+                half3 lit = i.sunC*(w*.72+back*.5)+FxSky(half3(0, ny, 0))*(.90+.30*ny)+i.lampC*(saturate(dot(N, M)*.55+.45)+thin*.25); c *= FxTame(lit, i.white); c = lerp(c, i.fog.rgb, i.fog.a); return half4(min(c, 40)*a, a);
             }
             ENDHLSL
         }
