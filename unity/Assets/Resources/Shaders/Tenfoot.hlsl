@@ -158,7 +158,7 @@ half3 Transmit(half3 n, half3 v, half3 sun, half3 tint, half thick)
 /// Edge light: the sky and the sun creep round the outline of things.
 half3 Rim(half3 n, half3 v, half3 sun, half occ)
 {
-    if (TF_ON(9) < .5) return 0; half e = 1-saturate(dot(n, v)); e = e*e*e; half s = saturate(dot(n, (half3)_TF_SunDir.xyz)*.6+.45), b = saturate(.35-dot(v, (half3)_TF_SunDir.xyz)*.65); return e*occ*(sun*(s*(.14+.80*b))+lerp(_TF_SkyMid.rgb, _TF_SkyLow.rgb, .4)*(.50*saturate(n.y*.5+.6)));
+    if (TF_ON(9) < .5) return 0; half e = 1-saturate(dot(n, v)); e = e*e*e; half s = saturate(dot(n, (half3)_TF_SunDir.xyz)*.6+.45), b = saturate(.35-dot(v, (half3)_TF_SunDir.xyz)*.65); return e*occ*(sun*(s*(.18+1.20*b))+lerp(_TF_SkyMid.rgb, _TF_SkyLow.rgb, .4)*(.66*saturate(n.y*.5+.6)));
 }
 /// 0 in shadow .. 1 in the sun, with the shadows of the clouds. Needs the _MAIN_LIGHT_SHADOWS keywords in the pass.
 half SunShadow(float3 ws)
