@@ -83,6 +83,7 @@ Shader "TenFoot/Bow"
                 half nv = saturate(dot(normalize(i.n), V0)*(dot(i.n, V0) < 0 ? -1 : 1)); alpha *= lerp(1, smoothstep(.02, .40, nv), saturate(blown > .5 ? .85+air : air*1.6)); // no hard outline on something that is mostly air
                 if (_Shell > 0) { half crumb = smoothstep(.50, .72, n2.r*.55+n2.g*.45+.14*lip+.10*n1.r); alpha = crumb*i.f.w*edge*(.30+.45*lip+.30*air)*smoothstep(.10, .60, nv)*_BowC.x*saturate(1.2-_Shell*.30)*saturate(i.i.w*3)*smoothstep(.15, .45, v); thick *= .5; }
                 else alpha = smoothstep(.06, lerp(.66, 1, saturate(air*2.5)), alpha);
+                if (blown > .5) alpha *= lerp(.85, .30, saturate(air*2.6)); // the jet is mostly loose powder: the puffs carry it
                 clip(alpha-.02);
                 half3 L = _TF_SunDir.xyz; half sh = i.from.w, nl = dot(Nb, L), w = saturate(nl*.70+.30); w *= lerp(1, w, .6); half3 sun = FxSunCol()*sh; half deep = blown > .5 ? 0 : smoothstep(.10, .32, v)*smoothstep(.64, .48, v)*_BowC.w; half3 cave = lerp(half3(1, 1, 1), half3(.50, .64, .84), deep); // the inside of the curl is blue
                 half3 alb = half3(.92, .95, .985); half3 sky = FxSky(Nb)*cave*lerp(.85, 1.12, n1.r); half back = saturate(dot(-V0, normalize(L+N*.35))); back = back*back*back*.8+.22*saturate(-dot(N, L)); half through = (1-thick)*_TF_On[6];
