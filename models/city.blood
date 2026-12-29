@@ -1,0 +1,248 @@
+/// Great Mither: the buried city. Fronts face +Z. Each building is written once; the _far version comes from the same code with `far` on.
+namespace bloodshot.tfd
+
+/// A pile of meshes sorted by node and material. `far` leaves out everything a distant viewer cannot see.
+pub struct Lot { pub parts: Vec<Part> = [], pub far: bool = false }
+pub fn Lot.at(mut l: Lot, node: str, mat: str) -> u64 { for i in 0..l.parts.len() { if l.parts[i].node == node && l.parts[i].mat == mat { return i } }; l.parts.push(Part { node: node.clone(), mat: mat.clone(), mesh: mesh() }); l.parts.len() - 1 }
+pub fn dyefill(mut p: Part) { while p.dye.len() < p.mesh.positions.len() { p.dye.push(0u32) } }
+pub fn Lot.put(mut l: Lot, node: str, mat: str, o: bloodshot.Mesh3D, x: bloodshot.Transform3D) { let i = l.at(node, mat); l.parts[i].mesh.push_mesh(o, x) }
+pub fn Lot.add(mut l: Lot, mat: str, o: bloodshot.Mesh3D) { l.put("root", mat, o, at(0.0, 0.0, 0.0)) }
+pub fn Lot.dyed(mut l: Lot, node: str, mat: str, o: bloodshot.Mesh3D, x: bloodshot.Transform3D, d: u32) { let i = l.at(node, mat); while l.parts[i].dye.len() < l.parts[i].mesh.positions.len() { l.parts[i].dye.push(0u32) }; l.parts[i].mesh.push_mesh(o, x); while l.parts[i].dye.len() < l.parts[i].mesh.positions.len() { l.parts[i].dye.push(d) } }
+pub fn Lot.bar(mut l: Lot, mat: str, lo: bloodshot.V3, hi: bloodshot.V3, r: f32) { let i = l.at("root", mat); bar(mut l.parts[i].mesh, lo, hi, if l.far { 0.0 } else { r }) }
+pub fn Lot.join(mut l: Lot, o: Lot, x: bloodshot.Transform3D) {
+    for p in o.parts { let i = l.at(p.node, p.mat); while l.parts[i].dye.len() < l.parts[i].mesh.positions.len() { l.parts[i].dye.push(0u32) }; l.parts[i].mesh.push_mesh(p.mesh, x); for k in 0..p.mesh.positions.len() { l.parts[i].dye.push(if k < p.dye.len() { p.dye[k] } else { 0u32 }) } }
+}
+pub fn mix(a: u32, b: u32, t: f32) -> u32 { // paint b over a
+    let aa = (a >> 24u32).to_f32() / 255.0; let r = aa + (1.0 - aa) * t; if r < 0.004 { return 0u32 }; let k = t / r; let c = 0u32
+    for s in [0u32, 8u32, 16u32] { let x = ((a >> s) & 255u32).to_f32(); let y = ((b >> s) & 255u32).to_f32(); c = c | ((x + (y - x) * k).to_u32() << s) }; c | ((r * 255.0).to_u32() << 24u32)
+}
+pub fn is_stone(m: str) -> bool { m == "ashlar" || m == "ashlar_dark" || m == "brick" || m == "brick_dark" || m == "plaster" || m == "trim" || m == "plaster_yellow" || m == "slate" || m == "tile_red" }
+/// Ninety years of coal smoke: darker under ledges, streaked below sills, damp at the foot, pale where rain runs.
+pub fn Lot.done(move l: Lot, name: str, soot: f32) -> Model {
+    for i in 0..l.parts.len() {
+        let st = is_stone(l.parts[i].mat) && l.parts[i].node != "snow"; let cu = l.parts[i].mat == "copper"; let metal = l.parts[i].mat == "iron"
+        if !(st || cu || metal) { if l.parts[i].dye.len() > 0 { while l.parts[i].dye.len() < l.parts[i].mesh.positions.len() { l.parts[i].dye.push(0u32) } }; continue }
+        while l.parts[i].dye.len() < l.parts[i].mesh.positions.len() { l.parts[i].dye.push(0u32) }
+        for k in 0..l.parts[i].mesh.positions.len() {
+            let q = l.parts[i].mesh.positions[k]; let n = l.parts[i].mesh.normals[k]; let d = l.parts[i].dye[k]
+            if st { let s = soot * (0.55 + 0.45 * fuzz(v(q.x, q.y * 0.35, q.z), 1.1) + 0.25 * fuzz(q, 4.3)) + 0.30 * ramp(-0.2, -0.9, n.y) * soot - 0.25 * ramp(0.3, 0.9, n.y) * soot + 0.25 * ramp(1.2, 0.0, q.y); d = mix(d, 0x26221Fu32, mx(0.0, mn(0.85, s))); let g = 0.22 * ramp(0.35, 0.95, fuzz(q, 2.7)) * ramp(0.2, 0.8, n.y); if g > 0.02 { d = mix(d, 0x7C8A55u32, g) } }
+            if cu { d = mix(d, 0x6FAE97u32, 0.62 + 0.30 * fuzz(v(q.x, q.y * 0.4, q.z), 2.1)); d = mix(d, 0x2E4038u32, 0.30 * ramp(0.1, 0.9, fuzz(q, 3.7)) + 0.25 * ramp(0.0, -0.8, n.y)) }
+            if metal { d = mix(d, 0x7A4326u32, 0.35 * ramp(0.25, 0.9, fuzz(q, 5.1))) }
+            l.parts[i].dye[k] = d
+        }
+    }
+    let m = Model { name: name.clone() }; m.parts = move l.parts; m
+}
+
+// ------------------------------------------------------------------ masonry (drawn on a wall that faces +Z at z = 0)
+pub fn q4(mut m: bloodshot.Mesh3D, a: bloodshot.V3, b: bloodshot.V3, c: bloodshot.V3, d: bloodshot.V3) { flat3(mut m, a, b, c); flat3(mut m, a, c, d) }
+pub fn rect(mut m: bloodshot.Mesh3D, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) { if x1 - x0 < 0.001 || y1 - y0 < 0.001 { return }; q4(mut m, v(x0, y0, z), v(x1, y0, z), v(x1, y1, z), v(x0, y1, z)) }
+/// A box stuck on a wall: no back.
+pub fn fb(mut m: bloodshot.Mesh3D, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32) {
+    rect(mut m, x0, y0, x1, y1, z1); q4(mut m, v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0)); q4(mut m, v(x1, y0, z1), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1)); q4(mut m, v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0), v(x0, y1, z0)); q4(mut m, v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1))
+}
+/// The same with its front edges knocked off.
+pub fn pad(mut m: bloodshot.Mesh3D, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32, b: f32) {
+    let w = z1 - b; rect(mut m, x0 + b, y0 + b, x1 - b, y1 - b, z1)
+    q4(mut m, v(x0, y0, w), v(x1, y0, w), v(x1 - b, y0 + b, z1), v(x0 + b, y0 + b, z1)); q4(mut m, v(x1, y0, w), v(x1, y1, w), v(x1 - b, y1 - b, z1), v(x1 - b, y0 + b, z1)); q4(mut m, v(x1, y1, w), v(x0, y1, w), v(x0 + b, y1 - b, z1), v(x1 - b, y1 - b, z1)); q4(mut m, v(x0, y1, w), v(x0, y0, w), v(x0 + b, y0 + b, z1), v(x0 + b, y1 - b, z1))
+    q4(mut m, v(x0, y0, z0), v(x0, y0, w), v(x0, y1, w), v(x0, y1, z0)); q4(mut m, v(x1, y0, w), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, w)); q4(mut m, v(x0, y1, w), v(x1, y1, w), v(x1, y1, z0), v(x0, y1, z0)); q4(mut m, v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, w), v(x0, y0, w))
+}
+/// A glazing bar: its face, and its top.
+pub fn bar2(mut m: bloodshot.Mesh3D, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32, side: bool) { rect(mut m, x0, y0, x1, y1, z1); if side { q4(mut m, v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0), v(x0, y1, z0)) } }
+pub fn Lot.fb(mut l: Lot, mat: str, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32) { let i = l.at("root", mat); fb(mut l.parts[i].mesh, x0, y0, z0, x1, y1, z1) }
+pub fn Lot.pad(mut l: Lot, mat: str, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32, b: f32) { if l.far { return }; let i = l.at("root", mat); pad(mut l.parts[i].mesh, x0, y0, z0, x1, y1, z1, b) }
+pub fn Lot.rect(mut l: Lot, mat: str, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) { let i = l.at("root", mat); rect(mut l.parts[i].mesh, x0, y0, x1, y1, z) }
+/// Plain wall, cut into pieces no bigger than `most` so soot has somewhere to sit.
+pub fn Lot.wall(mut l: Lot, mat: str, x0: f32, y0: f32, x1: f32, y1: f32, most: f32) {
+    let k = if l.far { 99.0f32 } else { most }; let nx = ((x1 - x0) / k).to_u64() + 1; let ny = ((y1 - y0) / k).to_u64() + 1; let i = l.at("root", mat)
+    for a in 0..nx { for b in 0..ny { rect(mut l.parts[i].mesh, x0 + (x1 - x0) * a.to_f32() / nx.to_f32(), y0 + (y1 - y0) * b.to_f32() / ny.to_f32(), x0 + (x1 - x0) * (a + 1).to_f32() / nx.to_f32(), y0 + (y1 - y0) * (b + 1).to_f32() / ny.to_f32(), 0.0) } }
+}
+pub fn miter(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32), t: f32, o: f32, y: f32) -> bloodshot.V3 { v(a.0 + a.2 * o + (b.0 + b.2 * o - a.0 - a.2 * o) * t, y, a.1 + a.3 * o + (b.1 + b.3 * o - a.1 - a.3 * o) * t) }
+/// A string course or cornice all the way round a block, mitred. The outline runs from the bottom up: (how far out, how high).
+pub fn Lot.band(mut l: Lot, mat: str, hx: f32, z0: f32, z1: f32, y: f32, pr: [(f32, f32)]) {
+    let i = l.at("root", mat); let cs_: [(f32, f32, f32, f32); 4] = [(-hx, z1, -1.0, 1.0), (hx, z1, 1.0, 1.0), (hx, z0, 1.0, -1.0), (-hx, z0, -1.0, -1.0)]
+    let use_: Vec<(f32, f32)> = []; if l.far && pr.len > 3 { let b = 0u64; for k in 0..pr.len { if pr[k].0 > pr[b].0 { b = k } }; use_.push(pr[0]); use_.push(pr[b]); use_.push(pr[pr.len - 1]) } else { for q in pr { use_.push(q) } }
+    for s in 0..4 { let a = cs_[s]; let b = cs_[(s + 1) % 4]; let len = std.f32.abs(a.0 - b.0) + std.f32.abs(a.1 - b.1); let n = if l.far { 1u64 } else { (len / 2.6).to_u64() + 1 }
+        for k in 1..use_.len() { let (o0, h0) = use_[k - 1]; let (o1, h1) = use_[k]
+            for j in 0..n { let t0 = j.to_f32() / n.to_f32(); let t1 = (j + 1).to_f32() / n.to_f32()
+                q4(mut l.parts[i].mesh, miter(a, b, t0, o0, y + h0), miter(a, b, t1, o0, y + h0), miter(a, b, t1, o1, y + h1), miter(a, b, t0, o1, y + h1)) } } }
+}
+@derive(Copy)
+pub struct Hole { pub x0: f32, pub y0: f32, pub x1: f32, pub y1: f32, pub rise: f32 = 0.0 }
+pub fn arc_n(h: Hole) -> u64 { if h.rise <= 0.0 { 0u64 } else if h.rise > (h.x1 - h.x0) * 0.35 { 10u64 } else { 5u64 } }
+pub fn arc_p(h: Hole, g: f32, t: f32, z: f32) -> bloodshot.V3 { let a = 3.14159265 * (1.0 - t); let c = (h.x0 + h.x1) * 0.5; v(c + ((h.x1 - h.x0) * 0.5 + g) * cs(a), h.y1 + (h.rise + g) * sn(a), z) }
+/// A piece of wall with a hole in it, and the sides of the hole.
+pub fn Lot.cell(mut l: Lot, mat: str, x0: f32, y0: f32, x1: f32, y1: f32, h: Hole, deep: f32) {
+    let i = l.at("root", mat); if l.far { rect(mut l.parts[i].mesh, x0, y0, x1, y1, 0.0); return }
+    let ym = (y0 + y1) * 0.5; rect(mut l.parts[i].mesh, x0, y0, h.x0, ym, 0.0); rect(mut l.parts[i].mesh, x0, ym, h.x0, y1, 0.0); rect(mut l.parts[i].mesh, h.x1, y0, x1, ym, 0.0); rect(mut l.parts[i].mesh, h.x1, ym, x1, y1, 0.0); rect(mut l.parts[i].mesh, h.x0, y0, h.x1, h.y0, 0.0)
+    q4(mut l.parts[i].mesh, v(h.x0, h.y0, 0.0), v(h.x0, h.y0, -deep), v(h.x0, h.y1, -deep), v(h.x0, h.y1, 0.0)); q4(mut l.parts[i].mesh, v(h.x1, h.y0, -deep), v(h.x1, h.y0, 0.0), v(h.x1, h.y1, 0.0), v(h.x1, h.y1, -deep)); q4(mut l.parts[i].mesh, v(h.x0, h.y0, 0.0), v(h.x1, h.y0, 0.0), v(h.x1, h.y0, -deep), v(h.x0, h.y0, -deep))
+    let n = arc_n(h); if n == 0 { rect(mut l.parts[i].mesh, h.x0, h.y1, h.x1, y1, 0.0); q4(mut l.parts[i].mesh, v(h.x0, h.y1, -deep), v(h.x1, h.y1, -deep), v(h.x1, h.y1, 0.0), v(h.x0, h.y1, 0.0)); return }
+    for k in 0..n { let t0 = k.to_f32() / n.to_f32(); let t1 = (k + 1).to_f32() / n.to_f32(); let a = arc_p(h, 0.0, t0, 0.0); let b = arc_p(h, 0.0, t1, 0.0); q4(mut l.parts[i].mesh, a, b, v(b.x, y1, 0.0), v(a.x, y1, 0.0)); q4(mut l.parts[i].mesh, v(a.x, a.y, -deep), v(b.x, b.y, -deep), b, a) }
+}
+@derive(Copy)
+pub enum Head { Bare, Lintel, Key, Gable, Hood, Arch }
+/// How a window is dressed. cols, rows: panes.
+pub struct Win { pub deep: f32 = 0.26, pub sash: str = "paint_white", pub stone: str = "ashlar", pub cols: u64 = 2, pub rows: u64 = 2, pub head: Head = .Lintel, pub sill: bool = true, pub jamb: f32 = 0.0, pub plain: bool = false, pub still: bool = false }
+pub fn glow_dye(i: u64, y: f32) -> u32 { let r = rnd(i * 7 + 3); if r < 0.40 { ink(0xE88A3A, 0.38 * y) } else if r < 0.60 { ink(0xFFE2A8, 0.50 - 0.2 * y) } else if r < 0.68 { ink(0x9CC4E0, 0.62) } else if r < 0.80 { ink(0xC86A34, 0.45) } else { ink(0x4A4038, 0.80) } }
+pub fn Lot.window(mut l: Lot, h: Hole, w: Win, seed: u64) {
+    let g = mesh(); let n = arc_n(h); let z = if l.far { 0.03f32 } else { -w.deep }; let cx = (h.x0 + h.x1) * 0.5
+    rect(mut g, h.x0, h.y0, h.x1, h.y1, z); if n > 0 { let nn = if l.far { n / 2 } else { n }; for k in 0..nn { flat3(mut g, v(cx, h.y1, z), arc_p(h, 0.0, (k + 1).to_f32() / nn.to_f32(), z), arc_p(h, 0.0, k.to_f32() / nn.to_f32(), z)) } }
+    let i = l.at("root", "window"); while l.parts[i].dye.len() < l.parts[i].mesh.positions.len() { l.parts[i].dye.push(0u32) }
+    let top = h.y1 + h.rise; for k in 0..g.positions.len() { l.parts[i].dye.push(glow_dye(seed, ramp(top, h.y0, g.positions[k].y))) }; l.parts[i].mesh.push_mesh(g, at(0.0, 0.0, 0.0)); if l.far { return }
+    // curtains and blinds, lit from behind
+    let r = rnd(seed * 13 + 5); let zc = z + 0.012; let ww = h.x1 - h.x0
+    if !w.plain || r < 0.4 {
+        if r < 0.36 { let c = [0xB04A34u32, 0xC98A48, 0x6E7A4A, 0x8A4A5C, 0xD8B888][(rnd(seed + 77) * 5.0).to_u64()]; let cm = mesh(); let a = ww * (0.16 + 0.12 * rnd(seed + 5)); let bt = ww * 0.30; for s in [-1.0f32, 1.0] { let e = if s < 0.0 { h.x0 } else { h.x1 }; let p0 = v(e, h.y0, zc); let p1 = v(e - s * a, h.y0, zc); let p2 = v(e - s * a * 0.8, h.y0 + (h.y1 - h.y0) * 0.45, zc); let p3 = v(e - s * bt * 1.1, h.y1, zc); let p4 = v(e, h.y1, zc); if s < 0.0 { flat3(mut cm, p0, p1, p2); flat3(mut cm, p0, p2, p3); flat3(mut cm, p0, p3, p4) } else { flat3(mut cm, p0, p2, p1); flat3(mut cm, p0, p3, p2); flat3(mut cm, p0, p4, p3) } }; l.dyed("root", "window", cm, at(0.0, 0.0, 0.0), ink(c, 0.86)) }
+        else if r < 0.72 { let bm = mesh(); let y = h.y1 - (h.y1 - h.y0) * (0.18 + 0.5 * rnd(seed + 9)); rect(mut bm, h.x0, y, h.x1, h.y1, zc); l.dyed("root", "window", bm, at(0.0, 0.0, 0.0), ink(if rnd(seed + 2) < 0.6 { 0xE6CFA0 } else { 0x9E8A60 }, 0.80)); let bb = mesh(); rect(mut bb, h.x0, y - 0.035, h.x1, y, zc + 0.004); l.dyed("root", "window", bb, at(0.0, 0.0, 0.0), ink(0x5A4024, 0.95)) }
+    }
+    // the sash
+    let f = 0.065f32; let zf = z + 0.07; let s = l.at("root", w.sash); let m = mesh()
+    rect(mut m, h.x0, h.y0, h.x0 + f, h.y1, zf); rect(mut m, h.x1 - f, h.y0, h.x1, h.y1, zf); q4(mut m, v(h.x0 + f, h.y0, zf), v(h.x0 + f, h.y0, z), v(h.x0 + f, h.y1, z), v(h.x0 + f, h.y1, zf)); q4(mut m, v(h.x1 - f, h.y0, z), v(h.x1 - f, h.y0, zf), v(h.x1 - f, h.y1, zf), v(h.x1 - f, h.y1, z)); bar2(mut m, h.x0 + f, h.y0, z, h.x1 - f, h.y0 + f * 1.3, zf, true)
+    if n == 0 { bar2(mut m, h.x0 + f, h.y1 - f, z, h.x1 - f, h.y1, zf, false) } else { bar2(mut m, h.x0 + f, h.y1 - f * 0.5, z, h.x1 - f, h.y1 + f * 0.5, zf, true); for k in 0..n { let t0 = k.to_f32() / n.to_f32(); let t1 = (k + 1).to_f32() / n.to_f32(); q4(mut m, arc_p(h, -f, t0, zf), arc_p(h, -f, t1, zf), arc_p(h, 0.0, t1, zf), arc_p(h, 0.0, t0, zf)); q4(mut m, arc_p(h, -f, t0, z), arc_p(h, -f, t1, z), arc_p(h, -f, t1, zf), arc_p(h, -f, t0, zf)) } }
+    let b = 0.018f32; for c in 1..w.cols { let x = h.x0 + ww * c.to_f32() / w.cols.to_f32(); let y1 = if n > 0 { h.y1 + h.rise * std.f32.sqrt(mx(0.0, 1.0 - ((x - cx) / (ww * 0.5)) * ((x - cx) / (ww * 0.5)))) - f } else { h.y1 - f }; bar2(mut m, x - b, h.y0 + f, z, x + b, y1, zf - 0.02, false) }
+    for c in 1..w.rows { let y = h.y0 + (h.y1 - h.y0) * c.to_f32() / w.rows.to_f32(); let k = if w.rows == 2 { 0.030f32 } else { b }; bar2(mut m, h.x0 + f, y - k, z, h.x1 - f, y + k, zf - if w.rows == 2 { 0.0f32 } else { 0.02 }, w.rows == 2) }
+    l.parts[s].mesh.push_mesh(m, at(0.0, 0.0, 0.0))
+    // the stone round it
+    if w.sill { l.pad(w.stone, h.x0 - 0.12, h.y0 - 0.16, 0.0, h.x1 + 0.12, h.y0 + 0.02, 0.14, 0.025); if !w.plain { l.fb(w.stone, h.x0 - 0.04, h.y0 - 0.34, 0.0, h.x0 + 0.12, h.y0 - 0.16, 0.10); l.fb(w.stone, h.x1 - 0.12, h.y0 - 0.34, 0.0, h.x1 + 0.04, h.y0 - 0.16, 0.10) }; if !w.still { l.heap(h.x0 - 0.10, h.x1 + 0.10, h.y0 + 0.02, -w.deep + 0.08, 0.15, 0.10 + 0.12 * rnd(seed + 31), if w.plain { 2u64 } else { 4u64 }, seed) } }
+    if w.jamb > 0.0 { l.pad(w.stone, h.x0 - w.jamb, h.y0 + 0.02, 0.0, h.x0, h.y1, 0.055, 0.02); l.pad(w.stone, h.x1, h.y0 + 0.02, 0.0, h.x1 + w.jamb, h.y1, 0.055, 0.02) }
+    let j = w.jamb + 0.10
+    match w.head {
+        .Bare => {},
+        .Lintel => l.pad(w.stone, h.x0 - j, top, 0.0, h.x1 + j, top + 0.30, 0.05, 0.02),
+        .Key => { l.pad(w.stone, h.x0 - j, top, 0.0, h.x1 + j, top + 0.30, 0.05, 0.02); l.pad(w.stone, cx - 0.14, top - 0.04, 0.0, cx + 0.14, top + 0.38, 0.12, 0.03) },
+        .Hood => { l.pad(w.stone, h.x0 - j, top, 0.0, h.x1 + j, top + 0.22, 0.05, 0.02); l.pad(w.stone, h.x0 - j - 0.10, top + 0.22, 0.0, h.x1 + j + 0.10, top + 0.36, 0.22, 0.04); l.heap(h.x0 - j - 0.08, h.x1 + j + 0.08, top + 0.36, 0.0, 0.23, 0.16, 4u64, seed + 3); if rnd(seed + 41) < 0.5 { l.icicles(h.x0 - j, h.x1 + j, top + 0.23, 0.19, 5u64, 0.34, seed) } },
+        .Gable => {
+            l.pad(w.stone, h.x0 - j, top, 0.0, h.x1 + j, top + 0.20, 0.05, 0.02); let e0 = h.x0 - j - 0.12; let e1 = h.x1 + j + 0.12; let y = top + 0.20; let k = 0.52f32; l.pad(w.stone, e0, y, 0.0, e1, y + 0.11, 0.22, 0.03); let pm = mesh(); flat3(mut pm, v(e0 + 0.1, y + 0.11, 0.07), v(e1 - 0.1, y + 0.11, 0.07), v(cx, y + k, 0.07))
+            for sd in [-1.0f32, 1.0] { let e = if sd < 0.0 { e0 } else { e1 }; let a = v(e, y + 0.11, 0.0); let c = v(cx, y + k + 0.06, 0.0); let a2 = v(e, y + 0.23, 0.0); let c2 = v(cx, y + k + 0.18, 0.0); let o = v(0.0, 0.0, 0.22); if sd < 0.0 { q4(mut pm, a.add(o), c.add(o), c2.add(o), a2.add(o)); q4(mut pm, a2.add(o), c2.add(o), c2, a2); q4(mut pm, a, c, c.add(o), a.add(o)); q4(mut pm, a, a.add(o), a2.add(o), a2) } else { q4(mut pm, c.add(o), a.add(o), a2.add(o), c2.add(o)); q4(mut pm, c2.add(o), a2.add(o), a2, c2); q4(mut pm, c, a, a.add(o), c.add(o)); q4(mut pm, a.add(o), a, a2, a2.add(o)) } }
+            l.put("root", w.stone, pm, at(0.0, 0.0, 0.0)); l.heap_on(e0, e1, 0.0, 0.22, 0.14, 6u64, seed, |x| y + 0.22 + (k - 0.05) * (1.0 - std.f32.abs(x - cx) / ((e1 - e0) * 0.5)))
+        },
+        .Arch => {
+            let o = mesh(); let g2 = 0.20f32; let z1 = 0.06f32; for k in 0..n { let t0 = k.to_f32() / n.to_f32(); let t1 = (k + 1).to_f32() / n.to_f32(); let out = if k % 2 == 0 { g2 } else { g2 + 0.05 }; q4(mut o, arc_p(h, 0.0, t0, z1), arc_p(h, 0.0, t1, z1), arc_p(h, out, t1, z1), arc_p(h, out, t0, z1)); q4(mut o, arc_p(h, out, t0, z1), arc_p(h, out, t1, z1), arc_p(h, out, t1, 0.0), arc_p(h, out, t0, 0.0)); q4(mut o, arc_p(h, 0.0, t0, 0.0), arc_p(h, 0.0, t1, 0.0), arc_p(h, 0.0, t1, z1), arc_p(h, 0.0, t0, z1)) }
+            l.put("root", w.stone, o, at(0.0, 0.0, 0.0)); l.pad(w.stone, cx - 0.13, top - 0.05, 0.0, cx + 0.13, top + g2 + 0.14, 0.14, 0.03); l.pad(w.stone, h.x0 - 0.30, h.y1 - 0.10, 0.0, h.x0 + 0.02, h.y1 + 0.06, 0.10, 0.02); l.pad(w.stone, h.x1 - 0.02, h.y1 - 0.10, 0.0, h.x1 + 0.30, h.y1 + 0.06, 0.10, 0.02)
+        },
+    }
+}
+/// A row of the same window. sill and head are heights above y0.
+pub struct Row { pub mat: str = "ashlar", pub x0: f32, pub x1: f32, pub y0: f32, pub y1: f32, pub n: u64, pub w: f32 = 1.1, pub sill: f32 = 0.85, pub head: f32 = 2.75, pub rise: f32 = 0.0, pub seed: u64 = 1, pub skip: u64 = 99 }
+pub fn Lot.row(mut l: Lot, r: Row, w: Win) {
+    let b = (r.x1 - r.x0) / r.n.to_f32(); if l.far { l.rect(r.mat, r.x0, r.y0, r.x1, r.y1, 0.0) }
+    for i in 0..r.n { let a = r.x0 + b * i.to_f32(); let c = a + b * 0.5; if i == r.skip { continue }; let h = Hole { x0: c - r.w * 0.5, x1: c + r.w * 0.5, y0: r.y0 + r.sill, y1: r.y0 + r.head - r.rise, rise: r.rise }; if !l.far { l.cell(r.mat, a, r.y0, a + b, r.y1, h, w.deep) }; l.window(h, w, r.seed * 31 + i * 3) }
+}
+pub fn front(z: f32) -> bloodshot.Transform3D { at(0.0, 0.0, z) }
+pub fn right(x: f32, z: f32) -> bloodshot.Transform3D { turn(v(0.0, 1.0, 0.0), 90.0, v(x, 0.0, z)) }
+pub fn left(x: f32, z: f32) -> bloodshot.Transform3D { turn(v(0.0, 1.0, 0.0), -90.0, v(x, 0.0, z)) }
+pub fn back(z: f32) -> bloodshot.Transform3D { turn(v(0.0, 1.0, 0.0), 180.0, v(0.0, 0.0, z)) }
+
+// ------------------------------------------------------------------ snow
+/// Snow lying along a ledge: thick, uneven, rounded over the lip.
+pub fn Lot.heap(mut l: Lot, x0: f32, x1: f32, y: f32, z0: f32, z1: f32, h: f32, n: u64, seed: u64) { l.heap_on(x0, x1, z0, z1, h, n, seed, |x| y) }
+/// Skin over a table of points, na rows of nb.
+pub fn quilt(ps: Vec<bloodshot.V3>, na: u64, nb: u64, crease: f32) -> bloodshot.Mesh3D { let m = mesh(); for a in 0..(na - 1) { for b in 0..(nb - 1) { let s = ps[a * nb + b]; let t = ps[a * nb + b + 1]; let u = ps[(a + 1) * nb + b + 1]; let o = ps[(a + 1) * nb + b]; flat3(mut m, s, t, u); flat3(mut m, s, u, o) } }; m.creased_normals(crease) }
+pub fn Lot.heap_on(mut l: Lot, x0: f32, x1: f32, z0: f32, z1: f32, h: f32, n: u64, seed: u64, f: (f32) -> f32) {
+    if l.far { return }; let i = l.at("snow", "snow"); let k: [(f32, f32); 5] = [(0.0, 1.0), (0.52, 1.02), (0.90, 0.78), (1.06, 0.32), (1.0, -0.10)]; let m = mesh(); let w = z1 - z0
+    let ps: Vec<bloodshot.V3> = []; for a in 0..(n + 1) { let t = a.to_f32() / n.to_f32(); let e = mn(1.0, mn(t, 1.0 - t) * n.to_f32() * 0.9 + 0.12); let hh = h * (0.72 + 0.5 * rnd(seed * 17 + a)) * e; let x = x0 + (x1 - x0) * t; let y = f(x); for b in 0..5 { let q = k[b]; ps.push(v(x, y + q.1 * hh, z0 + w * q.0 + (if b >= 2 { 0.05 * (rnd(seed * 5 + a) - 0.4) } else { 0.0 }) * mn(1.0, w * 3.0))) } }
+    l.parts[i].mesh.push_mesh(quilt(ps, n + 1, 5, 75.0), at(0.0, 0.0, 0.0))
+}
+pub fn edge_line(k: u64, n: u64, a: f32, b: f32, h: f32, far: bool) -> (f32, f32) {
+    let r = mn(h * 0.9, (b - a) * 0.22); if far { return ([a, a + r, b - r, b][k], [0.0f32, 1.0, 1.0, 0.0][k]) }
+    if k == 0 { (a - 0.03 * mn(1.0, h * 4.0), -0.10) } else if k == 1 { (a - 0.16 * h, 0.40) } else if k == 2 { (a + 0.28 * r, 0.84) } else if k == n { (b + 0.03 * mn(1.0, h * 4.0), -0.10) } else if k == n - 1 { (b + 0.16 * h, 0.40) } else if k == n - 2 { (b - 0.28 * r, 0.84) } else { let t = (k - 3).to_f32() / mx(1.0, (n - 6).to_f32()); (a + r + (b - a - 2.0 * r) * t, 1.0) }
+}
+/// A blanket over a roof or a table: rounded edges that hang over a little. f gives the height of what it lies on.
+pub fn Lot.blanket(mut l: Lot, x0: f32, z0: f32, x1: f32, z1: f32, h: f32, step: f32, seed: u64, f: (f32, f32) -> f32) {
+    let i = l.at("snow", "snow"); let nx = mx(1.0, (x1 - x0) / step).to_u64() + 5; let nz = mx(1.0, (z1 - z0) / step).to_u64() + 5; if l.far { nx = 3u64; nz = 3u64 }; let far = l.far
+    let ps: Vec<bloodshot.V3> = []; for a in 0..(nx + 1) { for b in 0..(nz + 1) {
+        let (x, ex) = edge_line(a, nx, x0, x1, h, far); let (z, ez) = edge_line(b, nz, z0, z1, h, far); let e = mn(ex, ez) * (if ex < 1.0 && ez < 1.0 { 0.86f32 } else { 1.0 }); let pull = if ex < 0.9 && ez < 0.9 { 0.10f32 * mn(1.0, h * 3.0) } else { 0.0 }; let hh = h * (0.92 + 0.34 * fuzz(v(x + seed.to_f32() * 3.7, 0.0, z), 0.9) + 0.12 * fuzz(v(x, 0.0, z), 2.9))
+        let sx = if x > (x0 + x1) * 0.5 { -1.0f32 } else { 1.0 }; let sz = if z > (z0 + z1) * 0.5 { -1.0f32 } else { 1.0 }; ps.push(v(x + pull * sx, f(mx(x0, mn(x1, x)), mx(z0, mn(z1, z))) + e * hh, z + pull * sz)) } }
+    l.parts[i].mesh.push_mesh(quilt(ps, nx + 1, nz + 1, 80.0), at(0.0, 0.0, 0.0))
+}
+pub fn Lot.icicles(mut l: Lot, x0: f32, x1: f32, y: f32, z: f32, n: u64, most: f32, seed: u64) {
+    if l.far { return }; let i = l.at("snow", "ice"); for k in 0..n { let t = (k.to_f32() + 0.2 + 0.6 * rnd(seed * 3 + k)) / n.to_f32(); let x = x0 + (x1 - x0) * t; let r = rnd(seed * 11 + k * 7); let len = most * (0.25 + 0.75 * r * r); l.parts[i].mesh.push_tube(v(x, y - len, z), v(x, y + 0.03, z), bloodshot.TubeOptions { r0: 0.002, r1: 0.012 + 0.030 * r, segments: 5, cap: false }) }
+}
+
+// ------------------------------------------------------------------ things buildings wear
+pub fn Lot.tube(mut l: Lot, mat: str, a: bloodshot.V3, b: bloodshot.V3, r0: f32, r1: f32, n: u64) { let i = l.at("root", mat); l.parts[i].mesh.push_tube(a, b, bloodshot.TubeOptions { r0, r1, segments: n, cap: true }) }
+pub fn Lot.strut(mut l: Lot, mat: str, a: bloodshot.V3, b: bloodshot.V3, w: f32, h: f32) { let i = l.at("root", mat); l.parts[i].mesh.push_strut(a, b, w * 0.5, h * 0.5) }
+pub fn Lot.pipe_(mut l: Lot, mat: str, a: bloodshot.V3, b: bloodshot.V3, r: f32, n: u64) { let i = l.at("root", mat); l.parts[i].mesh.push_tube(a, b, bloodshot.TubeOptions { r0: r, r1: r, segments: n, cap: false }) }
+/// A rainwater pipe with a hopper, collars and a shoe.
+pub fn Lot.downpipe(mut l: Lot, x: f32, y0: f32, y1: f32, mat: str) {
+    if l.far { return }; let z = 0.11f32; l.pipe_(mat, v(x, y0 + 0.2, z), v(x, y1 - 0.25, z), 0.055, 7u64); l.pipe_(mat, v(x, y0 + 0.25, z), v(x, y0 + 0.06, z + 0.12), 0.057, 7u64); l.fb(mat, x - 0.17, y1 - 0.30, 0.0, x + 0.17, y1, 0.26); l.fb(mat, x - 0.11, y1 - 0.42, 0.0, x + 0.11, y1 - 0.30, 0.20)
+    let y = y0 + 1.4; while y < y1 - 0.6 { l.fb(mat, x - 0.10, y, 0.0, x + 0.10, y + 0.07, z + 0.075); y += 2.2 }
+}
+/// A chimney stack with pots; pots along x.
+pub fn Lot.stack(mut l: Lot, mat: str, x: f32, z: f32, y0: f32, y1: f32, w: f32, d: f32, pots: u64, seed: u64) {
+    if l.far { l.bar(mat, v(x - w * 0.5, y0, z - d * 0.5), v(x + w * 0.5, y1, z + d * 0.5), 0.0); l.bar("tile_red", v(x - w * 0.42, y1, z - 0.14), v(x + w * 0.42, y1 + 0.55, z + 0.14), 0.0); return }
+    let i = l.at("root", mat); let q = Lot {}; q.band(mat, w * 0.5, -d * 0.5, d * 0.5, 0.0, [(0.0, y0), (0.0, y0 + (y1 - y0) * 0.5), (0.0, y1 - 0.62), (0.05, y1 - 0.56), (0.05, y1 - 0.44), (0.11, y1 - 0.38), (0.11, y1 - 0.18), (0.06, y1 - 0.12), (0.06, y1 - 0.02), (0.0, y1)]); l.join(q, at(x, 0.0, z)); let c = mesh(); q4(mut c, v(x - w * 0.5, y1, z + d * 0.5), v(x + w * 0.5, y1, z + d * 0.5), v(x + w * 0.5, y1, z - d * 0.5), v(x - w * 0.5, y1, z - d * 0.5)); l.put("root", "slate", c, at(0.0, 0.0, 0.0))
+    l.blanket(x - w * 0.5 - 0.05, z - d * 0.5 - 0.05, x + w * 0.5 + 0.05, z + d * 0.5 + 0.05, 0.20, 0.45, seed, |a, b| y1)
+    for k in 0..pots { let px = x + (k.to_f32() + 0.5 - pots.to_f32() * 0.5) * (w - 0.1) / pots.to_f32(); let hh = 0.62 + 0.26 * rnd(seed * 5 + k); let r = 0.125f32; l.put("root", if rnd(seed + k) < 0.3 { "plaster_yellow" } else { "tile_red" }, lathe([p(r * 1.12, 0.0), p(r * 0.88, hh - 0.14), p(r * 1.08, hh - 0.11), p(r * 1.08, hh), p(r * 0.78, hh), p(r * 0.70, hh - 0.20)], 8u32), at(px, y1, z)); let bk = mesh(); put(mut bk, bloodshot.Mesh3D.disc(r * 0.75, 10), at(px, y1 + hh - 0.20, z)); l.put("root", "plain_black", bk, at(0.0, 0.0, 0.0)) }
+}
+/// Iron balcony or landing: a grating on brackets with a rail round it.
+pub fn Lot.railing(mut l: Lot, a: bloodshot.V3, b: bloodshot.V3, h: f32, gap: f32, mat: str) {
+    if l.far { return }; let u = v(0.0, h, 0.0); l.strut(mat, a.add(u), b.add(u), 0.05, 0.04); l.strut(mat, a.add(v(0.0, 0.10, 0.0)), b.add(v(0.0, 0.10, 0.0)), 0.03, 0.03); let n = (b.sub(a).length() / gap).to_u64() + 1; for k in 0..(n + 1) { let q = a.add(b.sub(a).mul(k.to_f32() / n.to_f32())); if k % 6 == 0 { l.strut(mat, q, q.add(u), 0.045, 0.045) } else { l.pipe_(mat, q, q.add(u), 0.013, 3u64) } }
+}
+pub fn Lot.escape(mut l: Lot, x0: f32, x1: f32, y0: f32, floors: u64, fh: f32) {
+    if l.far { for k in 0..floors { l.fb("iron", x0, y0 + fh * k.to_f32() - 0.08, 0.0, x1, y0 + fh * k.to_f32(), 1.1) }; return }
+    for k in 0..floors { let y = y0 + fh * k.to_f32(); let w = 1.10f32; for s in 0..5 { let z = 0.12 + 0.22 * s.to_f32(); l.fb("iron", x0, y - 0.04, z - 0.08, x1, y, z + 0.08) }; for x in [x0, (x0 + x1) * 0.5, x1] { l.strut("iron", v(x, y - 0.07, 0.0), v(x, y - 0.07, w), 0.05, 0.07); l.strut("iron", v(x, y - 0.9, 0.02), v(x, y - 0.10, w - 0.1), 0.04, 0.04) }
+        l.railing(v(x0, y, w), v(x1, y, w), 1.0, 0.30, "iron"); l.railing(v(x0, y, 0.0), v(x0, y, w), 1.0, 0.30, "iron"); l.railing(v(x1, y, 0.0), v(x1, y, w), 1.0, 0.30, "iron"); l.blanket(x0 + 0.02, 0.05, x1 - 0.75, w - 0.03, 0.16, 0.5, 3 + k, |a, b| y)
+        if k + 1 < floors { let up = y + fh; let flip = k % 2 == 1; let a = if flip { x1 - 0.35 } else { x0 + 0.35 }; let b = if flip { x0 + 0.95 } else { x1 - 0.95 }; for z in [0.34f32, 0.86] { l.strut("iron", v(a, y, z), v(b, up, z), 0.03, 0.14); l.strut("iron", v(a, y + 0.85, z), v(b, up + 0.85, z), 0.03, 0.03) }; for s in 1..13 { let t = s.to_f32() / 13.0; let x = a + (b - a) * t; l.bar("iron", v(x - 0.11, y + fh * t - 0.02, 0.34), v(x + 0.11, y + fh * t, 0.86), 0.0) } } }
+}
+/// Corner stones up both sides of an edge at x = +-hx on the front (z1) and the sides.
+pub fn Lot.quoins(mut l: Lot, mat: str, hx: f32, z1: f32, y0: f32, y1: f32, sides: bool) {
+    if l.far { return }; let n = ((y1 - y0) / 0.46).to_u64(); let h = (y1 - y0) / n.to_f32(); for k in 0..n { let y = y0 + h * k.to_f32(); let a = if k % 2 == 0 { 0.62f32 } else { 0.38 }; let c = 1.0 - a; for s in [-1.0f32, 1.0] { let e = s * (hx + 0.04); let i = s * (hx - a); l.pad(mat, mn(e, i), y + 0.012, 0.0, mx(e, i), y + h - 0.012, 0.045, 0.02)}; let o = Lot {}; o.pad(mat, -c, y + 0.012, 0.0, 0.0, y + h - 0.012, 0.045, 0.02); if sides { l.join(o, turn(v(0.0, 1.0, 0.0), -90.0, v(-hx, 0.0, 0.0))); let o2 = Lot {}; o2.pad(mat, 0.0, y + 0.012, 0.0, c, y + h - 0.012, 0.045, 0.02); l.join(o2, turn(v(0.0, 1.0, 0.0), 90.0, v(hx, 0.0, 0.0))) } }
+}
+/// Little blocks under a cornice.
+pub fn Lot.dentils(mut l: Lot, mat: str, x0: f32, x1: f32, y0: f32, y1: f32, out: f32, gap: f32) { if l.far { return }; let n = ((x1 - x0) / gap).to_u64(); for k in 0..n { let x = x0 + (x1 - x0) * (k.to_f32() + 0.5) / n.to_f32(); l.fb(mat, x - gap * 0.27, y0, 0.0, x + gap * 0.27, y1, out) } }
+pub fn Lot.letters_(mut l: Lot, mat: str, s: str, h: f32, depth: f32, x: bloodshot.Transform3D) { if l.far { let w = text_width(s) * h; let m = mesh(); bar(mut m, v(-w * 0.5, h * 0.12, -depth * 0.5), v(w * 0.5, h * 0.88, depth * 0.5), 0.0); return }; l.put("root", mat, text(s, h, depth, 0.0), x) }
+pub fn roof(mut l: Lot, mat: str, hx: f32, z0: f32, z1: f32, y: f32) { let m = mesh(); q4(mut m, v(-hx, y, z1), v(hx, y, z1), v(hx, y, z0), v(-hx, y, z0)); l.put("root", mat, m, at(0.0, 0.0, 0.0)) }
+/// A parapet: outer face comes with the walls; this is the coping, the inside and the snow behind it.
+pub fn Lot.parapet(mut l: Lot, mat: str, hx: f32, z0: f32, z1: f32, y: f32, top: f32, deep: f32) {
+    l.band(mat, hx, z0, z1, 0.0, [(0.0, y), (0.0, top - 0.02), (0.07, top), (0.07, top + 0.10), (-0.10, top + 0.16), (-0.42, top + 0.12), (-0.42, top), (-0.35, top - 0.02), (-0.35, y)]); roof(mut l, "slate", hx - 0.3, z0 + 0.3, z1 - 0.3, y)
+    l.blanket(-hx + 0.34, z0 + 0.34, hx - 0.34, z1 - 0.34, deep, 1.6, 5, |a, b| y + 0.55 * ramp(2.2, 0.0, b - z0) * 0.8 + 0.30 * ramp(1.2, 0.0, hx - std.f32.abs(a)))
+    if !l.far { for (o, len, w) in [(front(z1), hx, 1u64), (back(z0), hx, 2u64), (right(hx, (z0 + z1) * 0.5), (z1 - z0) * 0.5, 3u64), (left(-hx, (z0 + z1) * 0.5), (z1 - z0) * 0.5, 4u64)] { let q = Lot {}; let n = (len * 1.1).to_u64() + 2; q.heap(-len - 0.02, len + 0.02, top + 0.13, -0.42, 0.09, 0.26, n, w * 9); l.join(q, o) } }
+}
+/// The three sides nobody poses for.
+pub fn Lot.others(mut l: Lot, mat: str, stone: str, hx: f32, z0: f32, z1: f32, lv: [f32], w: f32, nside: u64, nback: u64) {
+    let hz = (z1 - z0) * 0.5; let cz = (z0 + z1) * 0.5
+    for k in 1..lv.len { let y0 = lv[k - 1]; let y1 = lv[k]; let hd = mn(2.75, y1 - y0 - 0.45)
+        for (o, len, n, s) in [(right(hx, cz), hz, nside, 40u64), (left(-hx, cz), hz, nside, 60u64), (back(z0), hx, nback, 80u64)] { let f = Lot { far: l.far }; f.row(Row { mat: mat.clone(), x0: -len, x1: len, y0, y1, n, w, head: hd, seed: s + k }, Win { plain: true, stone: stone.clone(), head: if k % 2 == 0 { .Lintel } else { .Bare } }); l.join(f, o) } }
+    let b = Lot { far: l.far }; b.downpipe(-hx + hx / nback.to_f32() * 2.0, 0.0, lv[lv.len - 1] - 0.2, "iron"); b.downpipe(hx - hx / nback.to_f32() * 2.0, 0.0, lv[lv.len - 1] - 0.2, "iron"); l.join(b, back(z0)); let c = Lot { far: l.far }; c.downpipe(-hz + 0.5, 0.0, lv[lv.len - 1] - 0.2, "iron"); l.join(c, right(hx, cz)); let d = Lot { far: l.far }; d.downpipe(hz - 0.5, 0.0, lv[lv.len - 1] - 0.2, "iron"); l.join(d, left(-hx, cz))
+}
+/// A panelled door in a hole, with a fanlight.
+pub fn Lot.door(mut l: Lot, h: Hole, mat: str, double: bool, deep: f32) {
+    let z = if l.far { 0.02f32 } else { -deep }; l.rect(mat, h.x0, h.y0, h.x1, h.y1, z); if l.far { return }; let n = if double { 2u64 } else { 1u64 }; let w = (h.x1 - h.x0) / n.to_f32()
+    for k in 0..n { let a = h.x0 + w * k.to_f32(); let hh = h.y1 - h.y0; for (u0, v0, u1, v1) in [(0.10f32, 0.05f32, 0.46f32, 0.36f32), (0.54, 0.05, 0.90, 0.36), (0.10, 0.42, 0.46, 0.93), (0.54, 0.42, 0.90, 0.93)] { l.pad(mat, a + w * u0, h.y0 + hh * v0, z, a + w * u1, h.y0 + hh * v1, z + 0.035, 0.025) }; let kx = if double && k == 0 { a + w * 0.93 } else { a + w * 0.07 }; l.put("root", "brass", bloodshot.Mesh3D.icosphere(0.045, 1u32), at(kx, h.y0 + 1.05, z + 0.08)) }
+    for (a, b) in [(h.x0, h.x0 + 0.07), (h.x1 - 0.07, h.x1)] { l.fb(mat, a, h.y0, z, b, h.y1, z + 0.09) }; l.fb(mat, h.x0, h.y1 - 0.08, z, h.x1, h.y1 + 0.06, z + 0.09)
+}
+
+// ------------------------------------------------------------------ block A: the offices of people who are still at their desks
+pub fn pilaster(mut l: Lot, mat: str, x: f32, y0: f32, y1: f32, w: f32, out: f32) {
+    if l.far { l.fb(mat, x - w * 0.5, y0, 0.0, x + w * 0.5, y1, out); return }
+    l.pad(mat, x - w * 0.5 - 0.07, y0, 0.0, x + w * 0.5 + 0.07, y0 + 0.34, out + 0.07, 0.03); l.pad(mat, x - w * 0.5 - 0.03, y0 + 0.34, 0.0, x + w * 0.5 + 0.03, y0 + 0.46, out + 0.03, 0.03); let n = ((y1 - y0 - 1.1) / 1.6).to_u64() + 1; let h = (y1 - y0 - 1.06) / n.to_f32(); for k in 0..n { l.pad(mat, x - w * 0.5, y0 + 0.46 + h * k.to_f32(), 0.0, x + w * 0.5, y0 + 0.46 + h * (k + 1).to_f32(), out, 0.018) }
+    l.pad(mat, x - w * 0.5 - 0.03, y1 - 0.60, 0.0, x + w * 0.5 + 0.03, y1 - 0.50, out + 0.03, 0.02); l.pad(mat, x - w * 0.5 - 0.02, y1 - 0.50, 0.0, x + w * 0.5 + 0.02, y1 - 0.16, out + 0.05, 0.05); l.pad(mat, x - w * 0.5 - 0.10, y1 - 0.16, 0.0, x + w * 0.5 + 0.10, y1, out + 0.12, 0.03)
+}
+pub const CORNICE: [(f32, f32); 11] = [(0.0, 0.0), (0.05, 0.02), (0.05, 0.22), (0.10, 0.26), (0.12, 0.50), (0.42, 0.56), (0.46, 0.62), (0.46, 0.74), (0.56, 0.84), (0.56, 0.90), (0.0, 1.0)]
+pub const STRING: [(f32, f32); 6] = [(0.0, 0.0), (0.05, 0.03), (0.06, 0.16), (0.16, 0.22), (0.16, 0.30), (0.0, 0.36)]
+pub fn block_a(far: bool) -> Model {
+    let l = Lot { far }; let hx = 9.0f32; let lv = [0.0f32, 4.3, 7.7, 11.1, 14.5, 17.9, 21.3]; let f = Lot { far }; let st = "ashlar"
+    // ground: arches between banded piers
+    let bw = 18.0f32 / 5.0; for i in 0..5 { let c = -9.0 + bw * (i.to_f32() + 0.5); let hw = 1.05f32; let door = i == 2; let h = Hole { x0: c - hw, x1: c + hw, y0: if door { 0.45 } else { 1.0 }, y1: 2.55, rise: 1.05 }; f.cell(st, c - bw * 0.5, 0.0, c + bw * 0.5, 4.3, h, 0.55)
+        if door { let d = Hole { x0: h.x0, x1: h.x1, y0: 0.45, y1: 2.55 }; f.door(d, "paint_green", true, 0.5); f.window(Hole { x0: h.x0, x1: h.x1, y0: 2.60, y1: 2.62, rise: 0.98 }, Win { deep: 0.5, sill: false, head: .Arch, cols: 4, rows: 1, stone: st.clone() }, 6) } else { f.window(h, Win { deep: 0.5, head: .Arch, cols: 3, rows: 3, stone: st.clone(), sash: "paint_black" }, 20 + i) }
+        for k in 0..6 { let y = 0.55 + 0.52 * k.to_f32(); if k < 4 { for s in [-1.0f32, 1.0] { let a = c + s * (hw + 0.06); let b = c + s * (bw * 0.5 - 0.02); f.pad(st, mn(a, b), y, 0.0, mx(a, b), y + 0.47, 0.09, 0.03) } } } }
+    for (y, w, o) in [(0.0f32, 1.9f32, 0.9f32), (0.15, 1.7, 0.6), (0.30, 1.5, 0.3)] { f.bar("ashlar_dark", v(-w, y, 0.0), v(w, y + 0.15, o), 0.02) }; f.pad(st, -9.0, 0.0, 0.0, -1.9, 0.5, 0.14, 0.04); f.pad(st, 1.9, 0.0, 0.0, 9.0, 0.5, 0.14, 0.04)
+    let x0 = -8.75f32; let x1 = 8.75f32
+    f.row(Row { mat: st.clone(), x0: -9.0, x1: 9.0, y0: 4.3, y1: 7.7, n: 7, w: 1.15, sill: 0.95, head: 2.80, seed: 3 }, Win { head: .Hood, jamb: 0.14, cols: 2 })
+    f.row(Row { mat: st.clone(), x0: -9.0, x1: 9.0, y0: 7.7, y1: 11.1, n: 7, w: 1.15, sill: 0.80, head: 2.50, seed: 5 }, Win { head: .Gable, jamb: 0.14, cols: 2, rows: 4 })
+    f.row(Row { mat: st.clone(), x0: -9.0, x1: 9.0, y0: 11.1, y1: 14.5, n: 7, w: 1.25, sill: 0.75, head: 2.95, rise: 0.625, seed: 7 }, Win { head: .Arch, cols: 2, rows: 3 })
+    f.row(Row { mat: st.clone(), x0: -9.0, x1: 9.0, y0: 14.5, y1: 17.9, n: 7, w: 1.15, sill: 0.80, head: 2.60, seed: 9 }, Win { head: .Key, jamb: 0.10 })
+    f.row(Row { mat: st.clone(), x0: -9.0, x1: 9.0, y0: 17.9, y1: 21.3, n: 7, w: 1.05, sill: 0.95, head: 2.35, seed: 11 }, Win { head: .Lintel, rows: 1, cols: 3 })
+    let b7 = 18.0f32 / 7.0; for i in 0..8 { let x = -9.0 + b7 * i.to_f32(); let xx = mx(-8.72, mn(8.72, x)); pilaster(mut f, st, xx, 8.06, 17.9, 0.50, 0.16) }
+    f.dentils(st, x0, x1, 21.62, 21.84, 0.34, 0.50); f.letters_("brass", "MITHER ASSURANCE", 0.58, 0.08, at(0.0, 20.78, 0.06)); l.join(f, front(6.0))
+    l.others("ashlar_dark", "ashlar", hx, -6.0, 6.0, lv, 1.1, 3, 5)
+    for y in [4.0f32, 7.4] { l.band(st, hx, -6.0, 6.0, y, STRING) }; l.band(st, hx, -6.0, 6.0, 17.9, STRING); l.band(st, hx, -6.0, 6.0, 21.3, CORNICE); l.parapet(st, hx, -6.0, 6.0, 22.2, 23.1, 0.55)
+    // the shaped gable in the middle with the year on it
+    let g = slab([pt(-3.0, 0.0), pt(3.0, 0.0), pt(3.0, 0.9), pt(2.3, 1.05), pt(2.1, 1.9), pt(1.4, 2.15), pt(0.9, 2.95), pt(0.0, 3.25), pt(-0.9, 2.95), pt(-1.4, 2.15), pt(-2.1, 1.9), pt(-2.3, 1.05), pt(-3.0, 0.9)], 0.5, if far { 0.0 } else { 0.06 }); l.put("root", st, g, at(0.0, 22.2, 5.85)); l.letters_("ashlar_dark", "1887", 0.8, 0.10, at(0.0, 23.35, 6.12))
+    let q = Lot { far }; q.heap_on(-3.0, 3.0, -0.27, 0.27, 0.24, 14, 4, |x| { let a = std.f32.abs(x); 22.2 + (if a < 0.9 { 3.25 - 0.33 * a } else if a < 1.4 { 2.95 - 1.6 * (a - 0.9) } else if a < 2.1 { 2.15 - 0.357 * (a - 1.4) } else if a < 2.3 { 1.9 - 4.2 * (a - 2.1) } else { 1.05 - 0.21 * (a - 2.3) }) }); l.join(q, at(0.0, 0.0, 5.85))
+    for (x, z, s) in [(-7.4f32, -2.0f32, 1u64), (7.4, -2.0, 2), (-2.6, -4.6, 3), (2.6, -4.6, 4)] { l.stack("brick_dark", x, z, 22.2, 25.6 + 0.3 * s.to_f32() * 0.5, 1.7, 0.8, 4, s) }
+    let e = Lot { far }; e.escape(-3.0, 1.6, 4.4, 5, 3.4); l.join(e, back(-6.0)); l.icicles(-9.4, 9.4, 21.88, 6.46, 34, 0.8, 5)
+    l.done(if far { "block_a_far" } else { "block_a" }, 0.85)
+}
+

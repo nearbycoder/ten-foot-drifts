@@ -1,0 +1,200 @@
+/// Maureen coming through a ten foot drift: the icon and the key art of Ten Foot Drifts, path-traced from the game's own models and its own surfaces.
+/// TFD_SHOT=icon or keyart. TFD_ROOT is the repository. TFD_PASS=haze works out the mist from the depth of the picture instead.
+namespace bloodshot.tfd_art
+
+pub struct Bit { mesh: bloodshot.MeshId, m: Mat, at: bloodshot.Transform3D, kind: u32 }
+pub struct Rig { bits: Vec<Bit>, s: Shot, k: Knobs, card: bloodshot.MeshId, sky: bloodshot.Map3D, col: [bloodshot.Map3D; 16], nor: [bloodshot.Map3D; 16], rou: [bloodshot.Map3D; 16] }
+/// Metres each surface tile covers here.
+priv const TILE: [f32; 16] = [2.6, 2.4, 5.0, 1.2, 3.0, 2.0, 1.6, 2.4, 2.0, 2.0, 1.7, 1.2, 0.30, 1.2, 1.8, 2.4]
+priv const NAMES: [str; 16] = ["snow", "asphalt", "ice", "grass", "rock", "brick", "wood", "paint", "plaster", "slate", "cobble", "iron", "fabric", "bark", "gravel", "ashlar"]
+/// The brightest a tile gets, so that a pale wall keeps its colour: tint is multiplied by it, the picture divided.
+priv const PEAK: [f32; 16] = [1.10, 1.9, 1.6, 1.8, 1.7, 1.6, 1.6, 1.12, 1.25, 1.7, 1.8, 1.6, 1.5, 1.8, 1.8, 1.4]
+
+// ------------------------------------------------------------------ reading what the models wrote
+priv struct Tape { b: Vec<u8>, i: u64 }
+priv fn Tape.word(mut t: Tape) -> u32 { let w = if t.i + 4 <= t.b.len() { std.bytes.load_u32_le(t.b, t.i) } else { 0u32 }; t.i += 4; w }
+priv fn Tape.num(mut t: Tape) -> f32 { std.f32.from_bits(t.word()) }
+priv fn Tape.v3(mut t: Tape) -> bloodshot.V3 { let x = t.num(); let y = t.num(); let z = t.num(); v(x, y, z) }
+priv fn Tape.text(mut t: Tape) -> str { let n = t.word().to_u64(); let s = std.text.from_utf8_slice(t.b[t.i..t.i + n]) ?? "?"; t.i += n; s }
+priv fn lin(rgb: u32) -> bloodshot.V3 { bloodshot.V3.srgb((rgb >> 16u32 & 255u32).to_u8(), (rgb >> 8u32 & 255u32).to_u8(), (rgb & 255u32).to_u8()) }
+
+/// Every triangle on its own, with the surface laid on from whichever side it faces.
+priv fn lay(mut g: bloodshot.Geometry3D, p: [bloodshot.V3], n: [bloodshot.V3], tint: [bloodshot.V3], idx: [u32], tile: f32) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let m = bloodshot.Mesh3D {}; let paint: Vec<bloodshot.Paint3D> = []; let i = 0u64
+    while i + 2 < idx.len {
+        let a = idx[i].to_u64(); let b = idx[i + 1].to_u64(); let c = idx[i + 2].to_u64(); i += 3
+        let f = p[b].sub(p[a]).cross(p[c].sub(p[a])); if f.length() < 1.0e-12 { continue }; let ax = ab(f.x); let ay = ab(f.y); let az = ab(f.z)
+        for k in [a, b, c] { let q = p[k]; let (u, w) = if ax > ay && ax > az { (q.z, q.y) } else if ay > az { (q.x, q.z) } else { (q.x, q.y) }; m.indices.push(m.positions.len().to_u32()); m.positions.push(q); m.normals.push(n[k]); m.uvs.push(bloodshot.UV3D { u: u / tile, v: w / tile }); paint.push(bloodshot.Paint3D { tint: tint[k], source: q }) }
+    }
+    g.painted_mesh(move m, paint.view_of())?
+}
+priv fn peak(l: u32) -> f32 { if l < 16u32 { PEAK[l.to_u64()] } else { 1.0 } }
+priv fn tileof(l: u32) -> f32 { if l < 16u32 { TILE[l.to_u64()] } else { 1.0 } }
+
+/// Puts a model in the picture. `skip` is a node to leave out.
+priv fn bring(mut r: Vec<Bit>, mut g: bloodshot.Geometry3D, root: str, name: str, skip: str, places: [bloodshot.Transform3D]) needs { std.sys.Fs, std.sys.Stdio } fails { bloodshot.Error } {
+    let raw = try { std.sys.Fs.read("$root/build/models/$name.bsm")? } catch { std.sys.IoError { .. } => { std.sys.Stdio.eprintln("no $name yet"); return } }
+    let t = Tape { b: move raw, i: 8 }; let n = t.word()
+    for q in 0..n {
+        let node = t.text(); let mt = t.text(); let m = mat(mt); let c = t.word().to_u64(); let p: Vec<bloodshot.V3> = []; let nn: Vec<bloodshot.V3> = []; let ti: Vec<bloodshot.V3> = []; let base = lin(m.rgb); let k = peak(m.layer)
+        for i in 0..c { p.push(t.v3()); nn.push(t.v3()); let d = t.word(); let a = (d >> 24u32).to_f32() / 255.0; let col = mixv(base, lin(d), a).mul(k); ti.push(v(mn(1.0, col.x), mn(1.0, col.y), mn(1.0, col.z))) }
+        let e = t.word(); let ix: Vec<u32> = []; for i in 0..e { ix.push(t.word()) }
+        if node == skip || node == "leaf" || ix.len() == 0 { continue }
+        let id = lay(mut g, p.view_of(), nn.view_of(), ti.view_of(), ix.view_of(), tileof(m.layer))?
+        for a in places { r.push(Bit { mesh: id, m, at: a, kind: 0u32 }) }
+    }
+}
+
+// ------------------------------------------------------------------ snow
+/// How deep the snow lies: the great drift across the lane with the hole she has just made in it, the lane behind her, the gardens.
+priv fn deep(s: Shot, x: f32, z: f32) -> f32 {
+    let p = v(x, 0.0, z); let big = lump(1u32, p, 0.16, 3u32); let mid = lump(2u32, p, 0.7, 4u32); let fine = lump(3u32, p, 3.1, 4u32); let ax = ab(x)
+    if s.icon {
+        let lie = 0.74 + 0.10 * big + 0.05 * mid + 0.012 * fine + 0.03 * sn(z * 3.1 + x * 0.9 + mid * 2.4) * ramp(0.1, -0.5, big - 0.2)
+        let lane = ramp(2.05 + 0.10 * mid, 1.62 + 0.10 * mid, ax) * ramp(4.7, 4.0, z + 0.25 * x); let bank = 0.55 * ex(-(x - 2.55) * (x - 2.55) * 2.6) * ramp(4.2, 1.0, z) * (1.0 + 0.5 * mid) + 0.20 * ex(-(x + 2.3) * (x + 2.3) * 5.0) * ramp(4.0, 2.0, z)
+        let wave = 0.42 * ex(-((z - 4.75 + 0.2 * x) * (z - 4.75 + 0.2 * x) * 2.2)) * ramp(2.3, 1.3, ax)
+        return mix(lie + bank + wave + 0.05 * fine * (bank + wave), 0.035 + 0.012 * fine, lane)
+    }
+    let lie = 0.62 + 0.16 * big + 0.06 * mid + 0.012 * fine + 0.022 * sn(z * 3.4 + x * 1.1 + mid * 2.6); let yard = ramp(2.6, 5.0, ax) * (0.42 + 0.3 * big) * ramp(9.0, 3.0, z)
+    // The drift: a long wind-built slope behind, a crest, a steep broken face in front.
+    let crest = 0.9 + 0.8 * big + 0.05 * x + 0.5 * mid * 0.4; let dz = z - crest; let tall = 3.02 + 0.25 * big + 0.16 * mid + 0.24 * ramp(3.0, 7.0, x) - 0.5 * ramp(7.0, 14.0, ax); let wall = if dz < 0.0 { ex(-dz * dz * 0.055) } else { let face = ramp(3.3, 0.35, dz); face * (0.90 + 0.10 * face) }
+    let drift = lie + yard + (tall - lie) * wall * ramp(-9.0, -4.0, z)
+    // Behind her the lane is open, with banks.
+    let bank = ramp(3.6, -2.5, z) * 0.7 * ex(-(ax - 3.0) * (ax - 3.0) * 1.6) * ramp(-3.0, -7.0, z)
+    let edge = 1.72 + 0.16 * lump(4u32, p, 1.6, 4u32) + 0.25 * ramp(1.0, 3.6, z); let hole = ramp(edge + 0.30, edge, ax) * ramp(4.9, 4.2, z + 0.10 * ax)
+    let crumb = 0.10 * lump(5u32, p, 2.4, 5u32) * ramp(edge + 1.0, edge, ax) * ramp(-3.0, 1.0, z)
+    let wave = 0.85 * ex(-(z - 5.15 + 0.12 * ax) * (z - 5.15 + 0.12 * ax) * 1.5) * ramp(2.7, 1.2, ax) * (1.0 + 0.55 * mid)
+    mix(drift + bank + crumb + wave + 0.07 * fine * wave, 0.04 + 0.014 * fine, hole)
+}
+/// A sheet of snow, finer where she is.
+priv fn ground(mut g: bloodshot.Geometry3D, s: Shot, nx: u64, nz: u64) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let xs: Vec<f32> = []; let zs: Vec<f32> = []; let (x0, x1, z0, z1) = if s.icon { (-60.0f32, 60.0f32, -110.0f32, 11.0f32) } else { (-52.0f32, 52.0f32, -95.0f32, 15.0f32) }
+    for i in 0..(nx + 1) { let t = i.to_f32() / nx.to_f32() * 2.0 - 1.0; let a = ab(t); let q = 0.16 * a + 0.84 * a * a * a * a; xs.push(0.5 * (x0 + x1) + (if t < 0.0 { -q } else { q }) * 0.5 * (x1 - x0)) }
+    for i in 0..(nz + 1) { let t = i.to_f32() / nz.to_f32(); let q = if t < 0.72 { t / 0.72 * 14.0 } else { let k = (t - 0.72) / 0.28; 14.0 + (z1 - z0 - 14.0) * (0.10 * k + 0.90 * k * k * k) }; zs.push(z1 - q) }
+    let p: Vec<bloodshot.V3> = []; for z in zs { for x in xs { p.push(v(x, deep(s, x, z), z)) } }
+    let w = nx + 1; let n: Vec<bloodshot.V3> = []; let uv: Vec<bloodshot.UV3D> = []
+    for j in 0..(nz + 1) { for i in 0..w { let l = p[j * w + (if i > 0 { i - 1 } else { i })]; let r = p[j * w + (if i < nx { i + 1 } else { i })]; let a = p[(if j > 0 { j - 1 } else { j }) * w + i]; let b = p[(if j < nz { j + 1 } else { j }) * w + i]; n.push(a.sub(b).cross(r.sub(l)).unit()); let q = p[j * w + i]; uv.push(bloodshot.UV3D { u: q.x / TILE[0] + 0.3 * q.y / TILE[0], v: (q.z - q.y) / TILE[0] }) } }
+    let ix: Vec<u32> = []; for j in 0..nz { for i in 0..nx { let a = (j * w + i).to_u32(); let b = a + 1u32; let c = a + w.to_u32(); let d = c + 1u32; for k in [a, c, b, b, c, d] { ix.push(k) } } }
+    let paint: Vec<bloodshot.Paint3D> = []; for q in p { paint.push(bloodshot.Paint3D { tint: v(1.0, 1.0, 1.0), source: q }) }
+    g.painted_mesh(bloodshot.Mesh3D { positions: move p, normals: move n, uvs: move uv, indices: move ix }, paint.view_of())?
+}
+/// Lumps of snow as they come off a drift: broken flat on some sides, crumbling on the others.
+priv fn clod(k: u32, detail: u32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D.icosphere(1.0, detail); let d = Dice { i: k * 97u32, s: 5u32 }; let cuts: Vec<(bloodshot.V3, f32)> = []; for i in 0..6 { cuts.push((v(d.span(-1.0, 1.0), d.span(-1.0, 1.0), d.span(-1.0, 1.0)).unit(), d.span(0.52, 0.85))) }; let sx = d.span(0.75, 1.15); let sy = d.span(0.6, 0.95)
+    for i in 0..m.positions.len() { let p = m.positions[i]; for (n, h) in cuts { let o = p.dot(n) - h; if o > 0.0 { p = p.sub(n.mul(o * 0.92)) } }; p = p.mul(1.0 + 0.16 * lump(40u32 + k, p, 2.2, 4u32)); m.positions[i] = v(p.x * sx, p.y * sy, p.z) }
+    m.creased_normals(50.0)
+}
+priv fn spun(mut d: Dice, at: bloodshot.V3, r: f32) -> bloodshot.Transform3D { let ax = v(d.span(-1.0, 1.0), d.span(-1.0, 1.0), d.span(-1.0, 1.0)).unit(); let t = bloodshot.transform_axis_angle(ax, d.span(0.0, 6.28)); bloodshot.Transform3D { x: t.x.mul(r), y: t.y.mul(r), z: t.z.mul(r), origin: at } }
+
+priv fn debris(mut g: bloodshot.Geometry3D, s: Shot, big: u64, small: u64) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let shapes: Vec<bloodshot.Mesh3D> = []; for k in 0u32..8u32 { shapes.push(clod(k, 3u32)) }; let pebbles: Vec<bloodshot.Mesh3D> = []; for k in 0u32..6u32 { pebbles.push(clod(k + 20u32, 1u32)) }
+    let m = bloodshot.Mesh3D {}; let d = Dice { i: 7u32, s: 77u32 }; let made = 0u64
+    while made < big { let p = flight(mut d, s); let r = 0.022 / std.f32.pow(0.02 + 0.98 * d.roll(), 0.62); if r > 0.24 { r = 0.24 * d.span(0.5, 1.0) }; let to = s.eye.sub(p); if to.length() < 3.4 + r * 14.0 || p.y < deep(s, p.x, p.z) - r * 0.4 { continue }; made += 1; let which = (d.roll() * 7.99).to_u64(); m.push_mesh(shapes[which], spun(mut d, p, r)) }
+    made = 0
+    while made < small { let p = flight(mut d, s); let r = 0.0035 / std.f32.pow(0.03 + 0.97 * d.roll(), 0.45); let to = s.eye.sub(p); if to.length() < 1.6 || p.y < deep(s, p.x, p.z) { continue }; made += 1; let which = (d.roll() * 5.99).to_u64(); m.push_mesh(pebbles[which], spun(mut d, p, r)) }
+    // Rubble that has already come down.
+    let n = 0u64; while n < 900 { let x = d.span(-4.6, 4.6); let z = d.span(3.2, 8.2); let r = 0.02 / std.f32.pow(0.02 + 0.98 * d.roll(), 0.6); let fall = ex(-(z - 5.0) * 0.55) * ex(-ab(ab(x) - 1.9) * 0.6); if d.roll() > fall || (ab(x) < 1.8 && z < 4.6) { continue }; n += 1; r = mn(r, 0.26); let which = (d.roll() * 7.99).to_u64(); m.push_mesh(shapes[which], spun(mut d, v(x, deep(s, x, z) + r * 0.25, z), r)) }
+    for i in 0..m.uvs.len() { let q = m.positions[i]; m.uvs[i] = bloodshot.UV3D { u: (q.x + q.y * 0.6) / 1.2, v: (q.z + q.y * 0.7) / 1.2 } }
+    g.add(move m)
+}
+/// It is still snowing.
+priv fn falling(mut g: bloodshot.Geometry3D, s: Shot, n: u64) -> bloodshot.MeshId {
+    let f = bloodshot.Mesh3D.icosphere(1.0, 1u32); let m = bloodshot.Mesh3D {}; let d = Dice { i: 3u32, s: 191u32 }; let fw = s.aim.sub(s.eye).unit(); let rt = fw.cross(v(0.0, 1.0, 0.0)).unit(); let up = rt.cross(fw); let t = std.f32.tan(s.fov * 0.5 * 0.01745)
+    for i in 0..n { let z = 1.3 + 40.0 * std.f32.pow(d.roll(), 1.5); let x = d.span(-1.0, 1.0) * t * 1.9 * z; let y = d.span(-1.0, 1.0) * t * 1.1 * z; let p = s.eye.add(fw.mul(z)).add(rt.mul(x)).add(up.mul(y)); if ab(p.x) < 1.6 && p.z < 4.6 && p.z > -4.0 && p.y < 3.3 { continue }; let r = d.span(0.004, 0.010) * (1.0 + z * 0.045); m.push_mesh(f, spun(mut d, p, r)) }
+    g.add(move m)
+}
+
+// ------------------------------------------------------------------ sky
+priv struct Sky { icon: bool }
+impl bloodshot.PixelKernel<bloodshot.Rgba2D> for Sky {
+    fn eval(k: Sky, x: u32, y: u32) -> bloodshot.Rgba2D {
+        let u = (x.to_f32() + 0.5) / 1024.0; let w = (y.to_f32() + 0.5) / 512.0; let th = w * 3.14159265; let ph = (u - 0.5) * 6.2831853; let d = v(sn(th) * cs(ph), cs(th), sn(th) * sn(ph)); let c = heaven(k.icon, d); bloodshot.Rgba2D { r: c.x, g: c.y, b: c.z }
+    }
+}
+/// The light the sky sends from that way. Behind her is where the day is ending, or beginning.
+pub fn heaven(icon: bool, d: bloodshot.V3) -> bloodshot.V3 {
+    let h = mx(0.0, d.y); let toward = v(d.x, 0.0, d.z).unit(); let glow = if icon { v(0.45, 0.0, -0.89) } else { v(0.62, 0.0, -0.78) }; let a = 0.5 + 0.5 * toward.dot(glow); let near = a * a * a; let warm = near * near
+    let cl = lump(60u32, v(d.x / (h + 0.13), 0.0, d.z / (h + 0.13)), 0.55, 5u32); let bank = ramp(0.02, 0.45, cl) * ramp(0.0, 0.10, h) * ramp(0.95, 0.35, h)
+    if icon {
+        let top = v(0.10, 0.21, 0.46); let midc = v(0.42, 0.40, 0.56); let low = mixv(v(0.62, 0.46, 0.55), v(1.9, 0.86, 0.42), warm); let c = mixv(mixv(low, midc, ramp(0.0, 0.26, h)), top, ramp(0.16, 0.75, h)); let lit = mixv(v(0.55, 0.42, 0.55), v(1.9, 0.92, 0.58), near); return mixv(c, lit, bank * 0.6)
+    }
+    let top = v(0.018, 0.045, 0.135); let midc = v(0.055, 0.12, 0.29); let low = mixv(v(0.10, 0.17, 0.34), v(0.62, 0.30, 0.24), warm); let c = mixv(mixv(low, midc, ramp(0.0, 0.22, h)), top, ramp(0.12, 0.70, h)); let lit = mixv(v(0.07, 0.11, 0.24), v(0.42, 0.22, 0.24), near); mixv(c, lit, bank * 0.7)
+}
+
+// ------------------------------------------------------------------ the picture
+priv fn at(x: f32, y: f32, z: f32) -> bloodshot.Transform3D { bloodshot.Transform3D.at(v(x, y, z)) }
+priv fn faced(x: f32, y: f32, z: f32, deg: f32) -> bloodshot.Transform3D { let a = deg * 0.017453292; bloodshot.Transform3D { x: v(cs(a), 0.0, -sn(a)), y: v(0.0, 1.0, 0.0), z: v(sn(a), 0.0, cs(a)), origin: v(x, y, z) } }
+priv fn big(t: bloodshot.Transform3D, k: f32) -> bloodshot.Transform3D { bloodshot.Transform3D { x: t.x.mul(k), y: t.y.mul(k), z: t.z.mul(k), origin: t.origin } }
+
+priv fn scene(root: str, s: Shot, move kn: Knobs, fine: f32) -> bloodshot.Scene<Rig> needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}; let b: Vec<Bit> = []; let none = bloodshot.Map3D {}; let col = [none; 16]; let nor = [none; 16]; let rou = [none; 16]
+    for k in 0..16 {
+        let nm = NAMES[k]; let a = try { std.sys.Fs.read("$root/build/surf/raw/$nm.surface.rgba")? } catch { std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "bake the surfaces first") }; let c = try { std.sys.Fs.read("$root/build/surf/raw/$nm.bump.rgba")? } catch { std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "bake the surfaces first") }
+        let t = bloodshot.Color2D.from_linear_rgba8(1024u32, 1024u32, a.view_of())?; let q = bloodshot.Color2D.from_linear_rgba8(1024u32, 1024u32, c.view_of())?; let r = t.channel(3u32); rou[k] = r.upload_linear(mut g)?
+        for i in 0..t.r.len() { let ao = (0.45 + 0.55 * q.b[i]) * 2.0 / PEAK[k]; t.r[i] = mn(1.0, t.r[i] * ao); t.g[i] = mn(1.0, t.g[i] * ao); t.b[i] = mn(1.0, t.b[i] * ao); t.a[i] = 1.0; let x = q.r[i] * 2.0 - 1.0; let y = q.g[i] * 2.0 - 1.0; q.r[i] = x; q.g[i] = y; q.b[i] = sq(1.0 - x * x - y * y); q.a[i] = 1.0 }
+        col[k] = t.upload_srgb(mut g)?; nor[k] = q.upload_normal16(mut g)?
+    }
+    let turn = faced(0.0, 0.0, BLADE_Z, kn.n("blade_yaw", if s.icon { 20.0f32 } else { 0.0f32 }))
+    bring(mut b, mut g, root, "truck", "", [at(0.0, 0.0, 0.0)])?; bring(mut b, mut g, root, "mount", "", [at(0.0, 0.0, 0.0)])?; bring(mut b, mut g, root, "wheel", "", [faced(1.02, 0.55, 2.15, 0.0), faced(-1.02, 0.55, 2.15, 180.0)])?; bring(mut b, mut g, root, "wheel_rear", "", [faced(0.93, 0.55, -1.75, 0.0), faced(-0.93, 0.55, -1.75, 180.0)])?
+    bring(mut b, mut g, root, if kn.n("blade_v", if s.icon { 0.0f32 } else { 1.0f32 }) > 0.5 { "blade_v" } else { "blade_1" }, "", [turn])?
+    if s.icon {
+        bring(mut b, mut g, root, "pine_a", "", [faced(-17.0, 0.4, -26.0, 20.0), faced(16.0, 0.5, -34.0, 160.0), faced(-26.0, 0.4, -40.0, 80.0)])?; bring(mut b, mut g, root, "pine_b", "", [faced(-13.0, 0.4, -33.0, 0.0), faced(23.0, 0.5, -30.0, 70.0)])?
+    } else {
+        bring(mut b, mut g, root, "cottage_a", "", [faced(9.6, 0.0, -11.5, -90.0), faced(-10.2, 0.0, -31.0, 90.0)])?; bring(mut b, mut g, root, "cottage_b", "", [faced(-9.4, 0.0, -13.0, 90.0), faced(10.2, 0.0, -46.0, -90.0)])?; bring(mut b, mut g, root, "terrace", "", [faced(10.0, 0.0, -29.0, -90.0)])?; bring(mut b, mut g, root, "cottage_c", "", [faced(-3.0, 0.0, -62.0, 10.0), faced(-10.8, 0.0, -48.0, 90.0)])?; bring(mut b, mut g, root, "church", "", [faced(9.0, 0.0, -78.0, -20.0)])?
+        bring(mut b, mut g, root, "lamp_post", "", [faced(3.5, 0.6, -5.5, 180.0), faced(-3.6, 0.5, -21.0, 0.0), faced(3.6, 0.5, -36.0, 180.0)])?; bring(mut b, mut g, root, "pine_a", "", [faced(-17.0, 0.5, -20.0, 20.0), faced(17.5, 0.5, -18.0, 160.0)])?; bring(mut b, mut g, root, "oak", "", [faced(-13.8, 0.5, -3.5, 60.0), faced(15.0, 0.5, -2.0, 200.0)])?
+    }
+    let few = kn.n("few", if s.icon { 1500.0f32 } else { 2600.0f32 }); let many = kn.n("many", if s.icon { 26000.0f32 } else { 42000.0f32 }); let flakes = kn.n("flakes", if s.icon { 900.0f32 } else { 5200.0f32 }).to_u64(); let sn0 = mat("snow"); let hi = (1100.0 * fine).to_u64(); b.push(Bit { mesh: ground(mut g, s, hi, hi)?, m: sn0, at: at(0.0, 0.0, 0.0), kind: 1u32 }); b.push(Bit { mesh: debris(mut g, s, (few * fine).to_u64(), (many * fine).to_u64())?, m: sn0, at: at(0.0, 0.0, 0.0), kind: 2u32 }); b.push(Bit { mesh: falling(mut g, s, flakes), m: sn0, at: at(0.0, 0.0, 0.0), kind: 3u32 })
+    let sky = bloodshot.Color2D.bake_par(1024u32, 512u32, Sky { icon: s.icon }).upload_env_hdr(mut g)?; let card = g.add(bloodshot.Mesh3D.panel()); let seq = bloodshot.Seq.new(); let _ = seq.beat("still"); seq.seek(bloodshot.ms(100))
+    let spec = if s.icon { bloodshot.CanvasSpec { width_px: bloodshot.EvenPx(1024u32), height_px: bloodshot.EvenPx(1024u32), fps: bloodshot.Fps(10u32), ..bloodshot.CanvasSpec.hd1080p60() } } else { bloodshot.CanvasSpec { width_px: bloodshot.EvenPx(2560u32), height_px: bloodshot.EvenPx(1440u32), fps: bloodshot.Fps(10u32), ..bloodshot.CanvasSpec.hd1080p60() } }
+    bloodshot.Scene<Rig> { title: "Ten Foot Drifts", duration_ns: bloodshot.ms(100), rig: Rig { bits: move b, s, k: move kn, card, sky, col, nor, rou }, geometry: move g, spec, tl: seq.compile_timeline()?, audio: [] }
+}
+
+priv fn bright(icon: bool, rgb: u32) -> f32 { if rgb == 0xFFF1D0u32 { if icon { 26.0f32 } else { 34.0f32 } } else if rgb == 0xFF9A1Au32 { 9.0f32 } else { 3.0f32 } }
+priv fn pick(c: bool, a: f32, b: f32) -> f32 { if c { a } else { b } }
+priv fn stuff(r: Rig, b: Bit) -> bloodshot.Material3D {
+    let m = b.m; let l = m.layer; let white = v(1.0, 1.0, 1.0); let rough = mx(0.05, 1.0 - m.smooth); let c = lin(m.rgb)
+    if b.kind == 1u32 { return bloodshot.Material3D { albedo: v(0.86, 0.90, 0.97), albedo_map: r.col[0], normal_map: r.nor[0], roughness_map: r.rou[0], roughness: 0.95, specular_weight: 0.6, normal_strength: 0.9 } }
+    if b.kind == 2u32 { return bloodshot.Material3D { albedo: v(0.90, 0.93, 0.98), roughness: 0.8, specular_weight: 0.35, normal_map: r.nor[0], normal_strength: 0.8 } }
+    if b.kind == 3u32 { return bloodshot.Material3D { albedo: v(0.95, 0.96, 1.0), roughness: 0.9, specular_weight: 0.2, emission: (if r.s.icon { v(0.10, 0.09, 0.09) } else { v(0.0, 0.0, 0.0) }) } }
+    if l == 22 { return bloodshot.Material3D { albedo: v(0.0, 0.0, 0.0), emission: c.mul(bright(r.s.icon, m.rgb) * r.k.n("glow", 1.0)) } }
+    if l == 20u32 { return bloodshot.Material3D { albedo: v(0.0, 0.0, 0.0), emission: c.mul(r.k.n("lamp_glow", pick(r.s.icon, 4.0, 9.0))) } }
+    if l == 19 { return bloodshot.Material3D { albedo: v(0.0, 0.0, 0.0), emission: v(1.0, 0.50, 0.17).mul(r.k.n("window", 2.6)) } }
+    if l == 18 { return bloodshot.Material3D { albedo: c.mul(0.25), roughness: 0.04, clearcoat: 1.0, coat_roughness: 0.03 } }
+    if l >= 16 { return bloodshot.Material3D { albedo: white, roughness: rough, metallic: m.metal } }
+    let k = l.to_u64(); let q = bloodshot.Material3D { albedo: white, albedo_map: r.col[k], normal_map: r.nor[k], roughness: rough, metallic: m.metal }
+    if l == 7 { q.roughness = 0.5; q.clearcoat = 0.85; q.coat_roughness = mx(0.10, rough * 0.55); q.normal_strength = 0.5; return q }
+    if l == 0 { q.albedo = v(0.92, 0.95, 1.0); q.specular_weight = 0.5; q.roughness = 0.85; return q }
+    q.normal_strength = pick(l == 12u32, 0.7, 1.0); q
+}
+
+impl bloodshot.Painter for Rig {
+    fn draw(r: Rig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("picture", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let s = r.s; let cam = bloodshot.Camera3D { eye: s.eye, target: s.aim, fov_y_deg: s.fov, focus_distance: s.focus, lens_radius: s.lens, roll_deg: s.roll }
+            stage.scene3d.begin(cam, bloodshot.Trace3D { spp: 128u32, bounces: 5u32, sample_key: .Some(11u64), denoise_passes: 2u32, coverage_filter: 0.6, hdri: bloodshot.Environment3D { image: r.sky, strength: r.k.n("sky", 1.0), rotation: r.k.n("sky_turn", 0.0), probability: 0.4 }, exposure: r.k.n("exposure", pick(s.icon, 1.0, 1.75)), firefly_limit: 5.0 })
+            for b in r.bits { stage.scene3d.instance(b.mesh, b.at, stuff(r, b)) }
+            for i in 0..2 { let p = lamp(i); stage.scene3d.spot(r.card, bloodshot.Spot3D { center: p, aim: p.add(beam(i).mul(8.0)), width: 0.18, height: 0.18, inner_deg: 9.0, outer_deg: 26.0, radiance: v(1.0, 0.78, 0.50).mul(r.k.n("beam", pick(s.icon, 900.0, 1500.0))) }) }
+            if s.icon {
+                // The sun just over the hill behind her left shoulder, and the pale sky in front.
+                stage.scene3d.directional(r.card, v(-0.62, -0.30, 0.66).unit(), 1.2, v(6.4, 3.5, 1.75).mul(r.k.n("sun", 1.0))); stage.scene3d.area_light(r.card, v(-9.0, 6.0, 12.0), v(0.0, 1.4, 2.0), v(0.0, 1.0, 0.0), 7.0, 5.0, v(230.0, 250.0, 330.0).mul(r.k.n("key", 1.0)))
+            } else {
+                stage.scene3d.area_light(r.card, v(-14.0, 11.0, 13.0), v(0.0, 1.4, 2.0), v(0.0, 1.0, 0.0), 9.0, 7.0, v(110.0, 165.0, 300.0).mul(r.k.n("key", 1.0)))
+                stage.scene3d.point_light(r.card, bloodshot.PointLight3D { position: v(0.0, 3.35, 1.7), intensity: v(9.0, 4.2, 0.7).mul(r.k.n("beacon", 1.0)), softening2: 0.05, radius: 0.08 })
+                for (x, z) in [(3.3f32, -5.4f32), (-3.4, -20.9), (3.4, -35.9)] { stage.scene3d.point_light(r.card, bloodshot.PointLight3D { position: v(x, 4.0, z), intensity: v(26.0, 13.5, 5.0).mul(r.k.n("street", 1.0)), softening2: 0.1, radius: 0.12 }) }
+                for (x, z) in [(5.6f32, -11.5f32), (-5.4, -13.0), (5.6, -26.0), (5.6, -33.0), (-6.0, -31.0)] { stage.scene3d.point_light(r.card, bloodshot.PointLight3D { position: v(x, 2.2, z), intensity: v(9.0, 4.4, 1.5).mul(r.k.n("homes", 1.0)), softening2: 0.6, radius: 0.5 }) }
+            }
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade { log_contrast: 1.0, vignette: 0.0 })
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } { provide { std.tasks.PoolTasks } { start() } }
+}
+priv fn knobs(path: str) -> Knobs needs { std.sys.Fs } { try { Knobs { b: std.sys.Fs.read(path)? } } catch { std.sys.IoError { .. } => Knobs { b: [] } } }
+priv fn env(n: str, d: str) -> str needs { std.sys.Env } { match std.sys.Env.var(n) { .Some(p) => p, .None => d.clone() } }
+priv fn start() -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock, ui.WindowHost, bloodshot.Host, bloodshot.TextHost, std.tasks.Tasks } {
+    let root = env("TFD_ROOT", "."); let kn = knobs(env("TFD_KNOBS", "")); let s = shot(env("TFD_SHOT", "keyart") == "icon", kn); let fine = if env("TFD_FINE", "1") == "0" { 0.35f32 } else { 1.0 }
+    let made: Result<bloodshot.Scene<Rig>, bloodshot.Error> = try { .Ok(scene(root, s, move kn, fine)?) } catch { e => .Err(e) }
+    match made { .Ok(q) => bloodshot.run_cli(q), .Err(e) => { std.sys.Stdio.eprintln("${e.detail}"); 1u8 } }
+}

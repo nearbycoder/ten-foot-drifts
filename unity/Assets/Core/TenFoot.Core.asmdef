@@ -1,0 +1,1 @@
+{ "name": "TenFoot.Core", "rootNamespace": "TenFoot", "references": [], "noEngineReferences": true, "allowUnsafeCode": true, "autoReferenced": true }

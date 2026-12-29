@@ -1,0 +1,1 @@
+{ "name": "Kit.Runtime", "references": ["Unity.InputSystem"], "allowUnsafeCode": true, "autoReferenced": true }

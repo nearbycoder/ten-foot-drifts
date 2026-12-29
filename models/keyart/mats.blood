@@ -1,0 +1,76 @@
+/// The materials of models/MATERIALS.md, for the painter. Written by the table itself.
+namespace bloodshot.tfd_art
+@derive(Copy)
+pub struct Mat { pub layer: u32, pub rgb: u32, pub smooth: f32, pub metal: f32, pub glow: f32 }
+pub fn mat(n: str) -> Mat {
+    if n == "amber" { return Mat { layer: 7u32, rgb: 0xE8871Eu32, smooth: 0.720, metal: 0.000, glow: 0.000 } }
+    if n == "cream" { return Mat { layer: 7u32, rgb: 0xEFE3C2u32, smooth: 0.650, metal: 0.000, glow: 0.000 } }
+    if n == "paint_red" { return Mat { layer: 7u32, rgb: 0xB8281Cu32, smooth: 0.700, metal: 0.000, glow: 0.000 } }
+    if n == "paint_blue" { return Mat { layer: 7u32, rgb: 0x2F5C86u32, smooth: 0.650, metal: 0.000, glow: 0.000 } }
+    if n == "paint_green" { return Mat { layer: 7u32, rgb: 0x2E5B46u32, smooth: 0.600, metal: 0.000, glow: 0.000 } }
+    if n == "paint_white" { return Mat { layer: 7u32, rgb: 0xE9E6DCu32, smooth: 0.550, metal: 0.000, glow: 0.000 } }
+    if n == "paint_black" { return Mat { layer: 7u32, rgb: 0x1C1D20u32, smooth: 0.600, metal: 0.000, glow: 0.000 } }
+    if n == "paint_yellow" { return Mat { layer: 7u32, rgb: 0xE9B824u32, smooth: 0.650, metal: 0.000, glow: 0.000 } }
+    if n == "paint" { return Mat { layer: 7u32, rgb: 0xC8C8C8u32, smooth: 0.700, metal: 0.000, glow: 0.000 } }
+    if n == "blade" { return Mat { layer: 11u32, rgb: 0xA9B0B4u32, smooth: 0.620, metal: 0.900, glow: 0.000 } }
+    if n == "steel" { return Mat { layer: 11u32, rgb: 0x8D949Au32, smooth: 0.550, metal: 0.850, glow: 0.000 } }
+    if n == "iron" { return Mat { layer: 11u32, rgb: 0x2F3438u32, smooth: 0.420, metal: 0.500, glow: 0.000 } }
+    if n == "rust" { return Mat { layer: 11u32, rgb: 0x7A4326u32, smooth: 0.200, metal: 0.200, glow: 0.000 } }
+    if n == "chrome" { return Mat { layer: 16u32, rgb: 0xE4E8EAu32, smooth: 0.920, metal: 1.000, glow: 0.000 } }
+    if n == "brass" { return Mat { layer: 16u32, rgb: 0xD0A64Cu32, smooth: 0.800, metal: 1.000, glow: 0.000 } }
+    if n == "copper" { return Mat { layer: 11u32, rgb: 0xB06A3Cu32, smooth: 0.600, metal: 0.900, glow: 0.000 } }
+    if n == "rubber" { return Mat { layer: 24u32, rgb: 0x1B1C1Eu32, smooth: 0.200, metal: 0.000, glow: 0.000 } }
+    if n == "glass" { return Mat { layer: 18u32, rgb: 0x2A3640u32, smooth: 0.960, metal: 0.000, glow: 0.000 } }
+    if n == "window" { return Mat { layer: 19u32, rgb: 0xFFC273u32, smooth: 0.900, metal: 0.000, glow: 0.000 } }
+    if n == "lamp" { return Mat { layer: 20u32, rgb: 0xFFD08Au32, smooth: 0.500, metal: 0.000, glow: 0.000 } }
+    if n == "beacon" { return Mat { layer: 22u32, rgb: 0xFF9A1Au32, smooth: 0.600, metal: 0.000, glow: 0.700 } }
+    if n == "neon_red" { return Mat { layer: 20u32, rgb: 0xFF4A3Au32, smooth: 0.500, metal: 0.000, glow: 0.000 } }
+    if n == "neon_blue" { return Mat { layer: 20u32, rgb: 0x4AA8FFu32, smooth: 0.500, metal: 0.000, glow: 0.000 } }
+    if n == "neon_green" { return Mat { layer: 20u32, rgb: 0x5BE38Au32, smooth: 0.500, metal: 0.000, glow: 0.000 } }
+    if n == "headlight" { return Mat { layer: 22u32, rgb: 0xFFF1D0u32, smooth: 0.900, metal: 0.000, glow: 0.500 } }
+    if n == "taillight" { return Mat { layer: 22u32, rgb: 0xE01810u32, smooth: 0.800, metal: 0.000, glow: 0.300 } }
+    if n == "ember" { return Mat { layer: 22u32, rgb: 0xFF6A1Cu32, smooth: 0.200, metal: 0.000, glow: 0.800 } }
+    if n == "snow" { return Mat { layer: 0u32, rgb: 0xEEF3FAu32, smooth: 0.350, metal: 0.000, glow: 0.000 } }
+    if n == "ice" { return Mat { layer: 23u32, rgb: 0xBFE2F2u32, smooth: 0.920, metal: 0.000, glow: 0.000 } }
+    if n == "rock" { return Mat { layer: 4u32, rgb: 0x7C7A78u32, smooth: 0.150, metal: 0.000, glow: 0.000 } }
+    if n == "ashlar" { return Mat { layer: 15u32, rgb: 0xB7AA92u32, smooth: 0.180, metal: 0.000, glow: 0.000 } }
+    if n == "ashlar_dark" { return Mat { layer: 15u32, rgb: 0x8A8178u32, smooth: 0.180, metal: 0.000, glow: 0.000 } }
+    if n == "brick" { return Mat { layer: 5u32, rgb: 0x9A5238u32, smooth: 0.150, metal: 0.000, glow: 0.000 } }
+    if n == "brick_dark" { return Mat { layer: 5u32, rgb: 0x6B4436u32, smooth: 0.150, metal: 0.000, glow: 0.000 } }
+    if n == "plaster" { return Mat { layer: 8u32, rgb: 0xE3D8C2u32, smooth: 0.150, metal: 0.000, glow: 0.000 } }
+    if n == "plaster_pink" { return Mat { layer: 8u32, rgb: 0xD9A79Au32, smooth: 0.150, metal: 0.000, glow: 0.000 } }
+    if n == "plaster_blue" { return Mat { layer: 8u32, rgb: 0x9FB6C4u32, smooth: 0.150, metal: 0.000, glow: 0.000 } }
+    if n == "plaster_yellow" { return Mat { layer: 8u32, rgb: 0xE2C584u32, smooth: 0.150, metal: 0.000, glow: 0.000 } }
+    if n == "slate" { return Mat { layer: 9u32, rgb: 0x4E565Fu32, smooth: 0.350, metal: 0.000, glow: 0.000 } }
+    if n == "tile_red" { return Mat { layer: 9u32, rgb: 0x9C4E36u32, smooth: 0.250, metal: 0.000, glow: 0.000 } }
+    if n == "wood" { return Mat { layer: 6u32, rgb: 0x7A5636u32, smooth: 0.250, metal: 0.000, glow: 0.000 } }
+    if n == "wood_dark" { return Mat { layer: 6u32, rgb: 0x4A3424u32, smooth: 0.300, metal: 0.000, glow: 0.000 } }
+    if n == "wood_pale" { return Mat { layer: 6u32, rgb: 0xB58E5Eu32, smooth: 0.250, metal: 0.000, glow: 0.000 } }
+    if n == "trim" { return Mat { layer: 6u32, rgb: 0xEDE8DAu32, smooth: 0.400, metal: 0.000, glow: 0.000 } }
+    if n == "bark" { return Mat { layer: 13u32, rgb: 0x5A4636u32, smooth: 0.100, metal: 0.000, glow: 0.000 } }
+    if n == "needles" { return Mat { layer: 17u32, rgb: 0x2C4F3Au32, smooth: 0.200, metal: 0.000, glow: 0.000 } }
+    if n == "leaves" { return Mat { layer: 17u32, rgb: 0x7DA83Au32, smooth: 0.250, metal: 0.000, glow: 0.000 } }
+    if n == "blossom" { return Mat { layer: 17u32, rgb: 0xF4C6D2u32, smooth: 0.250, metal: 0.000, glow: 0.000 } }
+    if n == "grass" { return Mat { layer: 17u32, rgb: 0x6F9438u32, smooth: 0.200, metal: 0.000, glow: 0.000 } }
+    if n == "wool_red" { return Mat { layer: 12u32, rgb: 0xB23A30u32, smooth: 0.080, metal: 0.000, glow: 0.000 } }
+    if n == "wool_blue" { return Mat { layer: 12u32, rgb: 0x34597Eu32, smooth: 0.080, metal: 0.000, glow: 0.000 } }
+    if n == "wool_green" { return Mat { layer: 12u32, rgb: 0x4B6B46u32, smooth: 0.080, metal: 0.000, glow: 0.000 } }
+    if n == "wool_mustard" { return Mat { layer: 12u32, rgb: 0xCF9A32u32, smooth: 0.080, metal: 0.000, glow: 0.000 } }
+    if n == "wool_grey" { return Mat { layer: 12u32, rgb: 0x77787Au32, smooth: 0.080, metal: 0.000, glow: 0.000 } }
+    if n == "wool_plum" { return Mat { layer: 12u32, rgb: 0x6A3F5Cu32, smooth: 0.080, metal: 0.000, glow: 0.000 } }
+    if n == "canvas" { return Mat { layer: 12u32, rgb: 0x9A8E70u32, smooth: 0.100, metal: 0.000, glow: 0.000 } }
+    if n == "denim" { return Mat { layer: 12u32, rgb: 0x3C4F6Bu32, smooth: 0.100, metal: 0.000, glow: 0.000 } }
+    if n == "hivis" { return Mat { layer: 12u32, rgb: 0xF08A1Cu32, smooth: 0.200, metal: 0.000, glow: 0.120 } }
+    if n == "skin" { return Mat { layer: 21u32, rgb: 0xE0AC8Cu32, smooth: 0.350, metal: 0.000, glow: 0.000 } }
+    if n == "skin2" { return Mat { layer: 21u32, rgb: 0xB87C58u32, smooth: 0.350, metal: 0.000, glow: 0.000 } }
+    if n == "skin3" { return Mat { layer: 21u32, rgb: 0x80543Au32, smooth: 0.350, metal: 0.000, glow: 0.000 } }
+    if n == "hair" { return Mat { layer: 12u32, rgb: 0x4A3324u32, smooth: 0.300, metal: 0.000, glow: 0.000 } }
+    if n == "hair_grey" { return Mat { layer: 12u32, rgb: 0xB9B6AEu32, smooth: 0.300, metal: 0.000, glow: 0.000 } }
+    if n == "leather" { return Mat { layer: 16u32, rgb: 0x5B3A22u32, smooth: 0.450, metal: 0.000, glow: 0.000 } }
+    if n == "paper" { return Mat { layer: 16u32, rgb: 0xF2EBD8u32, smooth: 0.200, metal: 0.000, glow: 0.000 } }
+    if n == "plain_black" { return Mat { layer: 16u32, rgb: 0x17181Au32, smooth: 0.450, metal: 0.000, glow: 0.000 } }
+    if n == "plain_white" { return Mat { layer: 16u32, rgb: 0xF0EFEAu32, smooth: 0.450, metal: 0.000, glow: 0.000 } }
+    if n == "wicker" { return Mat { layer: 6u32, rgb: 0xB48A50u32, smooth: 0.200, metal: 0.000, glow: 0.000 } }
+    if n == "wax" { return Mat { layer: 23u32, rgb: 0xF3E3B8u32, smooth: 0.400, metal: 0.000, glow: 0.000 } }
+    Mat { layer: 16u32, rgb: 0xC0C0C0u32, smooth: 0.4, metal: 0.0, glow: 0.0 }
+}

@@ -1,0 +1,68 @@
+/// The mist: powder in the air, lit by her headlights, worked out from the depth of the path-traced picture.
+/// It fills a box of air with snow dust, finds how much of each lamp and of the sky reaches every part of it, then looks through it along every line of sight.
+/// tfd_haze <icon|keyart> <depth.f32> <width> <height> <out.f32> <knobs>    out is RGB light added and the share of the picture that gets through, half size
+namespace bloodshot.tfd_art
+
+priv const CELL: f32 = 0.10
+priv const NX: u64 = 170
+priv const NY: u64 = 66
+priv const NZ: u64 = 190
+priv const LOW: [f32; 3] = [-8.5, -0.1, -5.5]
+priv fn where_(i: u64) -> bloodshot.V3 { let x = i % NX; let y = i / NX % NY; let z = i / (NX * NY); v(LOW[0] + (x.to_f32() + 0.5) * CELL, LOW[1] + (y.to_f32() + 0.5) * CELL, LOW[2] + (z.to_f32() + 0.5) * CELL) }
+/// A box of numbers, read between the cells.
+priv fn look(g: [f32], p: bloodshot.V3) -> f32 {
+    let x = (p.x - LOW[0]) / CELL - 0.5; let y = (p.y - LOW[1]) / CELL - 0.5; let z = (p.z - LOW[2]) / CELL - 0.5; if x < 0.0 || y < 0.0 || z < 0.0 || x >= (NX - 1).to_f32() || y >= (NY - 1).to_f32() || z >= (NZ - 1).to_f32() { return 0.0 }
+    let ix = x.to_u64(); let iy = y.to_u64(); let iz = z.to_u64(); let fx = x - ix.to_f32(); let fy = y - iy.to_f32(); let fz = z - iz.to_f32(); let k = (iz * NY + iy) * NX + ix; let s = NX * NY
+    mix(mix(mix(g[k], g[k + 1], fx), mix(g[k + NX], g[k + NX + 1], fx), fy), mix(mix(g[k + s], g[k + s + 1], fx), mix(g[k + s + NX], g[k + s + NX + 1], fx), fy), fz)
+}
+/// Eats into the clouds of dust with noise, and lays a little mist everywhere.
+priv struct Dust { icon: bool, puff: Vec<f32> }
+impl bloodshot.PixelKernel<f32> for Dust {
+    fn eval(k: Dust, x: u32, y: u32) -> f32 {
+        let i = y.to_u64() * 4096 + x.to_u64(); if i >= NX * NY * NZ { return 0.0 }; let p = where_(i); let a = k.puff[i]; let mist = (if k.icon { 0.004f32 } else { 0.011f32 }) * (1.0 + 0.7 * lump(71u32, p, 0.35, 3u32)) * ex(-p.y * 0.28)
+        if a < 0.004 { return mist }; let n = lump(72u32, v(p.x + 0.35 * lump(73u32, p, 0.8, 2u32), p.y, p.z), 0.95, 5u32); mist + mx(0.0, a * (1.0 + 1.5 * n) - 0.30 * (0.5 - 0.9 * n) * ex(-a * 0.7))
+    }
+}
+/// What is left of the light after the way through the dust from there to here.
+priv fn through(rho: [f32], a: bloodshot.V3, b: bloodshot.V3, n: u64) -> f32 { let d = b.sub(a); let l = d.length() / n.to_f32(); let s = 0.0f32; for i in 0..n { s += look(rho, a.add(d.mul((i.to_f32() + 0.5) / n.to_f32()))) }; ex(-s * l * 0.75) }
+priv struct Reach { icon: bool, what: u32, rho: Vec<f32> }
+impl bloodshot.PixelKernel<f32> for Reach {
+    fn eval(k: Reach, x: u32, y: u32) -> f32 {
+        let i = y.to_u64() * 4096 + x.to_u64(); if i >= NX * NY * NZ { return 0.0 }; let p = where_(i); let r = k.rho.view_of()
+        if k.what == 2u32 { return through(r, p, p.add(v(-0.6, 3.6, 1.2)), 9) }
+        let h = k.what.to_u64(); let c = lamp(h); let d = p.sub(c); let l = d.length(); if d.z < 0.05 { return 0.0 }; let co = d.dot(beam(h)) / l; let on = ramp(0.905, 0.985, co) + 0.9 * ramp(0.975, 0.999, co); if on < 0.001 { return 0.0 }
+        on / (0.35 + l * l * 0.55) * through(r, c, p, 22)
+    }
+}
+priv struct Gaze { icon: bool, w: u32, h: u32, s: Shot, rho: Vec<f32>, l0: Vec<f32>, l1: Vec<f32>, up: Vec<f32>, depth: Vec<u8> }
+/// How strongly dust throws light on when it turns by this much.
+priv fn phase(g: f32, c: f32) -> f32 { let d = 1.0 + g * g - 2.0 * g * c; 0.0796 * (1.0 - g * g) / (d * sq(d)) }
+impl bloodshot.PixelKernel<bloodshot.Rgba2D> for Gaze {
+    fn eval(k: Gaze, x: u32, y: u32) -> bloodshot.Rgba2D {
+        let s = k.s; let fw = s.aim.sub(s.eye).unit(); let r0 = fw.cross(v(0.0, 1.0, 0.0)).unit(); let u0 = r0.cross(fw); let ro = s.roll * 0.017453292; let rt = r0.mul(cs(ro)).sub(u0.mul(sn(ro))); let up = u0.mul(cs(ro)).add(r0.mul(sn(ro))); let t = std.f32.tan(s.fov * 0.5 * 0.017453292); let px = ((x.to_f32() + 0.5) / k.w.to_f32() * 2.0 - 1.0) * t * k.w.to_f32() / k.h.to_f32(); let py = (1.0 - (y.to_f32() + 0.5) / k.h.to_f32() * 2.0) * t
+        let q = fw.add(rt.mul(px)).add(up.mul(py)); let ql = q.length(); let dir = q.mul(1.0 / ql); let zz = std.f32.from_bits(std.bytes.load_u32_le(k.depth, (y.to_u64() * k.w.to_u64() + x.to_u64()) * 4)); let far = mn(21.0, if zz > 0.01 { zz * (if DEPTH_IS_Z { ql } else { 1.0f32 }) } else { 21.0f32 })
+        let near = 0.35f32; let n = 110u64; let dt = (far - near) / n.to_f32(); let jit = bloodshot.Noise { seed: 5u32 }.hash2(x.to_i32(), y.to_i32()); let tr = 1.0f32; let c = v(0.0, 0.0, 0.0); let warm = v(1.0, 0.70, 0.40); let sky = if k.icon { v(0.62, 0.62, 0.85) } else { v(0.055, 0.105, 0.23) }; let sun = v(-0.62, -0.30, 0.66).unit()
+        for i in 0..n {
+            let p = s.eye.add(dir.mul(near + (i.to_f32() + jit) * dt)); let d = look(k.rho.view_of(), p); if d <= 0.0001 { continue }; let step = 1.0 - ex(-d * dt)
+            let li = sky.mul(look(k.up.view_of(), p) * 0.9 + 0.1); let a = look(k.l0.view_of(), p); let b = look(k.l1.view_of(), p); let w0 = p.sub(lamp(0)).unit().dot(dir); let w1 = p.sub(lamp(1)).unit().dot(dir); let pw = if k.icon { 30.0f32 } else { 46.0f32 }
+            li = li.add(warm.mul(pw * (a * phase(0.45, w0) + b * phase(0.45, w1)))); if k.icon { li = li.add(v(1.9, 0.95, 0.50).mul(look(k.up.view_of(), p) * (0.35 + 3.0 * phase(0.6, sun.dot(dir))))) }
+            c = c.add(li.mul(tr * step)); tr *= 1.0 - step; if tr < 0.01 { break }
+        }
+        bloodshot.Rgba2D { r: c.x, g: c.y, b: c.z, a: tr }
+    }
+}
+priv const DEPTH_IS_Z: bool = true
+pub fn main() -> u8 { provide { bloodshot.FilmHost } { provide { std.tasks.PoolTasks } { mist(std.os.args()) } } }
+priv fn mist(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } {
+    let icon = args[0] == "icon"; let kn = try { Knobs { b: std.sys.Fs.read(args[5])? } } catch { std.sys.IoError { .. } => Knobs { b: [] } }; let s = shot(icon, kn); let w = to_n(args[2]); let h = to_n(args[3]); let depth = try { std.sys.Fs.read(args[1])? } catch { std.sys.IoError { .. } => { std.sys.Stdio.eprintln("no depth"); return 1u8 } }
+    let puff = Vec.filled<f32>(NX * NY * NZ, 0.0f32); let d = Dice { i: 31u32, s: 401u32 }; let many = if icon { 150u64 } else { 260u64 }
+    for q in 0..many {
+        let p = flight(mut d, s); let r = d.span(0.22, 0.75) * (if icon { 0.8f32 } else { 1.0f32 }); let k = d.span(0.25, 1.15) * (if icon { 0.75f32 } else { 0.95f32 }) * 0.32 / r; if p.y < -0.2 { continue }
+        let x0 = mx(0.0, (p.x - r * 2.2 - LOW[0]) / CELL).to_u64(); let y0 = mx(0.0, (p.y - r * 2.2 - LOW[1]) / CELL).to_u64(); let z0 = mx(0.0, (p.z - r * 2.2 - LOW[2]) / CELL).to_u64(); let c = (r * 4.4 / CELL).to_u64() + 2
+        for z in z0..(z0 + c) { if z >= NZ { break }; for y in y0..(y0 + c) { if y >= NY { break }; for x in x0..(x0 + c) { if x >= NX { break }; let i = (z * NY + y) * NX + x; let e = where_(i).sub(p); let l2 = e.dot(e) / (r * r); if l2 < 4.8 { puff[i] = puff[i] + k * ex(-l2 * 1.3) } } } }
+    }
+    let rows = ((NX * NY * NZ + 4095) / 4096).to_u32(); let rho = bloodshot.Field2D.bake_par(4096u32, rows, Dust { icon, puff: move puff }).data; let l0 = bloodshot.Field2D.bake_par(4096u32, rows, Reach { icon, what: 0u32, rho: rho.clone() }).data; let l1 = bloodshot.Field2D.bake_par(4096u32, rows, Reach { icon, what: 1u32, rho: rho.clone() }).data; let up = bloodshot.Field2D.bake_par(4096u32, rows, Reach { icon, what: 2u32, rho: rho.clone() }).data
+    let o = bloodshot.Color2D.bake_par(w, h, Gaze { icon, w, h, s, rho: move rho, l0: move l0, l1: move l1, up: move up, depth: move depth }); let b: Vec<u8> = []; for i in 0..o.r.len() { for f in [o.r[i], o.g[i], o.b[i], o.a[i]] { b.push_u32_le(f.to_bits()) } }
+    try { std.sys.Fs.write(args[4], b)? } catch { std.sys.IoError { .. } => std.sys.Stdio.eprintln("could not write") }; 0u8
+}
+priv fn to_n(s: str) -> u32 { let b = std.bytes.of_str(s); let n = 0u32; for i in 0..b.len() { n = n * 10u32 + (b[i] - 48u8).to_u32() }; n }

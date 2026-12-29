@@ -1,0 +1,12 @@
+{
+  "product": "Ten Foot Drifts",
+  "slug": "ten-foot-drifts",
+  "id": "com.nearbycoder.tenfootdrifts",
+  "version": "1.0.0",
+  "company": "Nearbycoder",
+  "description": "It snowed for ninety days, and you have the only working snowplough.",
+  "orientation": "any",
+  "scenes": ["Assets/Scenes/County.unity"],
+  "alwaysInclude": ["Assets/Resources/Shaders"],
+  "web": { "accent": "#e8871e", "background": "#1b2b40", "text": "#f3f6fb", "tagline": "It snowed for ninety days, and you have the only working snowplough.", "lines": ["Scraping the windscreen", "Asking Maureen nicely", "Finding third gear", "Digging out the door"], "memory": 512 }
+}

@@ -1,0 +1,58 @@
+/// Where the camera and the lamps stand, for the painter and for the mist that is worked out afterwards.
+namespace bloodshot.tfd_art
+
+pub fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+pub fn mn(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+pub fn mx(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+pub fn sat(a: f32) -> f32 { mx(0.0, mn(1.0, a)) }
+pub fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+pub fn mixv(a: bloodshot.V3, b: bloodshot.V3, t: f32) -> bloodshot.V3 { a.mul(1.0 - t).add(b.mul(t)) }
+pub fn ramp(a: f32, b: f32, x: f32) -> f32 { let t = sat((x - a) / (b - a)); t * t * (3.0 - 2.0 * t) }
+pub fn ab(a: f32) -> f32 { if a < 0.0 { -a } else { a } }
+pub fn sq(a: f32) -> f32 { std.f32.sqrt(mx(0.0, a)) }
+pub fn sn(a: f32) -> f32 { std.f32.sin(a) }
+pub fn cs(a: f32) -> f32 { std.f32.cos(a) }
+pub fn ex(a: f32) -> f32 { std.f32.exp(a) }
+/// Lumpy numbers in about -1..1 that go with a place.
+pub fn lump(s: u32, p: bloodshot.V3, k: f32, oct: u32) -> f32 { bloodshot.Noise { seed: s }.fbm3(p.x * k, p.y * k, p.z * k, oct) }
+/// A run of chances.
+pub struct Dice { pub i: u32, pub s: u32 }
+pub fn Dice.roll(mut d: Dice) -> f32 { d.i += 1u32; bloodshot.Noise { seed: d.s }.hash1(d.i) }
+pub fn Dice.span(mut d: Dice, a: f32, b: f32) -> f32 { a + (b - a) * d.roll() }
+
+@derive(Copy)
+pub struct Shot { pub icon: bool, pub eye: bloodshot.V3, pub aim: bloodshot.V3, pub fov: f32, pub focus: f32, pub lens: f32, pub roll: f32 }
+pub fn shot(icon: bool, k: Knobs) -> Shot {
+    if icon { Shot { icon, eye: v(k.n("ex", -4.7), k.n("ey", 0.95), k.n("ez", 9.6)), aim: v(k.n("ax", 0.12), k.n("ay", 1.55), k.n("az", 1.9)), fov: k.n("fov", 33.0), focus: k.n("focus", 7.2), lens: k.n("lens", 0.010), roll: k.n("roll", -3.0) } }
+    else { Shot { icon, eye: v(k.n("ex", -5.6), k.n("ey", 1.25), k.n("ez", 12.6)), aim: v(k.n("ax", 0.75), k.n("ay", 2.45), k.n("az", 0.6)), fov: k.n("fov", 34.0), focus: k.n("focus", 9.6), lens: k.n("lens", 0.014), roll: k.n("roll", -2.0) } }
+}
+/// Numbers from a text file (name value, name value...), so that a lamp can be moved without building anything again.
+pub struct Knobs { pub b: Vec<u8> }
+pub fn Knobs.n(k: Knobs, name: str, d: f32) -> f32 {
+    let w = std.bytes.of_str(name); let b = k.b.view_of(); let i = 0u64
+    while i < b.len {
+        while i < b.len && b[i] <= 32u8 { i += 1 }; let a = i; while i < b.len && b[i] > 32u8 { i += 1 }; let e = i; while i < b.len && b[i] <= 32u8 { i += 1 }; let c = i; while i < b.len && b[i] > 32u8 { i += 1 }
+        if e - a == w.len() && c < i { let same = true; for q in 0..w.len() { if b[a + q] != w[q] { same = false } }; if same { return number(b[c..i]) } }
+    }
+    d
+}
+priv fn number(b: [u8]) -> f32 { let m = 1.0f32; let x = 0.0f32; let f = 0.0f32; for i in 0..b.len { let c = b[i]; if c == 45u8 { m = -1.0 } else if c == 46u8 { f = 1.0 } else if c >= 48u8 && c <= 57u8 { x = x * 10.0 + (c - 48u8).to_f32(); f = f * 10.0 } }; m * x / (if f > 0.0 { f } else { 1.0f32 }) }
+/// The two headlights: where they are and where they look.
+pub const EYE_X: f32 = 0.80
+pub fn lamp(i: u64) -> bloodshot.V3 { v(if i == 0 { -0.80 } else { 0.80 }, 1.20, 3.42) }
+pub fn beam(i: u64) -> bloodshot.V3 { v(if i == 0 { -0.13 } else { 0.05 }, -0.035, 1.0).unit() }
+/// The blade: turned so that it throws to the lorry's left (+X).
+pub const BLADE_Z: f32 = 4.1
+/// Where a lump goes that is thrown at t = 0.
+pub fn thrown(a: bloodshot.V3, u: bloodshot.V3, t: f32) -> bloodshot.V3 { let k = (1.0 - ex(-0.55 * t)) / 0.55; v(a.x + u.x * k, a.y + u.y * k - 4.9 * t * t, a.z + u.z * k) }
+/// One lump's flight: start, speed, time.
+pub fn flight(mut d: Dice, s: Shot) -> bloodshot.V3 {
+    if s.icon {
+        // All of it off the leading edge, up the blade and over to the left.
+        let e = d.roll(); let x = mix(-1.4, 1.75, sq(e)); let a = v(x, d.span(0.15, 1.05), BLADE_Z + 0.35 - 0.30 * x + d.span(0.0, 0.35)); let f = d.roll(); let u = v(d.span(1.6, 5.6) * (0.35 + e), d.span(2.2, 6.4) * (0.55 + 0.45 * e), d.span(-1.6, 2.6)); return thrown(a, u, f * 0.62)
+    }
+    let side = if d.roll() < 0.5 { -1.0f32 } else { 1.0 }; let w = d.roll()
+    if w < 0.72 { let e = d.roll(); let x = side * mix(0.1, 1.75, sq(e)); let a = v(x, d.span(0.2, 1.2), 4.75 - 0.42 * ab(x) + d.span(0.0, 0.5)); let u = v(side * d.span(1.2, 6.0) * (0.25 + e), d.span(1.6, 6.8), d.span(0.2, 5.0)); return thrown(a, u, d.span(0.02, 0.78)) }
+    // What falls off the broken edge of the drift.
+    let y = d.span(0.8, 3.1); let a = v(side * d.span(1.55, 2.6), y, d.span(1.4, 3.4)); thrown(a, v(side * d.span(-0.7, 2.2), d.span(0.2, 3.2), d.span(0.5, 4.2)), d.span(0.0, 0.6))
+}

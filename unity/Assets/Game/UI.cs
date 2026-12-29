@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace TenFoot
+{
+    /// <summary>
+    /// Everything flat. This file: the panel, its size, its layers, what is chosen, and who gets the buttons. The rest: UIStyle (looks), UIHud (while driving), UIRadio (voices, toasts, money), UIScreens (title, stop, settings, away), UIMap, UICrew.
+    /// Layers from the back: frost, hud, touch, depot, screen, top. DepotView builds into UI.Layer("depot") with UI.Button and friends; choosing with keys and gamepad works there by itself.
+    /// </summary>
+    public partial class UI : MonoBehaviour
+    {
+        UIDocument doc; PanelSettings panel; readonly Dictionary<string, VisualElement> layers = new(); static readonly string[] order = { "frost", "hud", "touch", "depot", "screen", "top" }; bool up;
+        /// <summary>Size of the picture in panel units, and how many pixels one unit is.</summary>
+        public static float W = 1280, H = 720, Px = 1; /// <summary>Taller than wide; short and wide (a phone on its side); small either way.</summary>
+        public static bool Portrait, Low, Small; /// <summary>What to keep clear of at the edges (notches, home bars), in panel units: left, top, right, bottom.</summary>
+        public static Vector4 Safe; /// <summary>The picture or the text changed size: build your screen again.</summary>
+        public static event Action Restyled; float builtText; Vector2Int builtFor; bool builtTouch, builtHand;
+
+        /// <summary>A layer that covers the whole picture. Makes the panel if it is not there yet, so it can be called from any Init.</summary>
+        public static VisualElement Layer(string name) { if (!G.UI) return new VisualElement(); G.UI.Ensure(); return G.UI.layers.TryGetValue(name, out var e) ? e : G.UI.layers["screen"]; }
+        void Ensure()
+        {
+            if (up) return; up = true; var asset = Resources.Load<PanelSettings>("UI/Panel"); panel = asset ? Instantiate(asset) : ScriptableObject.CreateInstance<PanelSettings>(); if (!asset) { var t = Resources.Load<ThemeStyleSheet>("UI/Theme"); if (t) panel.themeStyleSheet = t; }
+            panel.scaleMode = PanelScaleMode.ConstantPixelSize; panel.sortingOrder = 10; doc = gameObject.AddComponent<UIDocument>(); doc.panelSettings = panel; var root = doc.rootVisualElement; root.Fill().Dead(); root.style.overflow = Overflow.Hidden;
+            foreach (var n in order) { var e = new VisualElement { name = n }.Fill().Dead(); layers[n] = e; root.Add(e); } ring = new Pic(DrawRing).At(0, 0, null, null, 10, 10); ring.See(false); root.Add(ring); Measure(); root.RegisterCallback<NavigationMoveEvent>(Eat, TrickleDown.TrickleDown); root.RegisterCallback<NavigationSubmitEvent>(Eat, TrickleDown.TrickleDown);
+        }
+        static void Eat(EventBase e) { if (!Typing) { e.StopImmediatePropagation(); G.UI?.doc.rootVisualElement.focusController?.IgnoreEvent(e); } }
+
+        // ------------------------------------------------------------------ size
+        Vector2Int Picture { get { var t = panel ? panel.targetTexture : null; return t ? new Vector2Int(t.width, t.height) : new Vector2Int(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height)); } }
+        bool Measure()
+        {
+            var s = Picture; float dpi = Screen.dpi; if (dpi < 40 || float.IsNaN(dpi)) dpi = 96; float unit = Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer ? dpi / 160 : Application.platform == RuntimePlatform.WebGLPlayer ? dpi / 96 : 1; if (panel.targetTexture) { unit = 1; if (Boot.Arg("dpr") is string d && float.TryParse(d, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float q)) unit = q; }
+            unit = Mathf.Clamp(unit, .5f, 5); float w = s.x / unit, h = s.y / unit; Portrait = h > w * 1.05f; float k = Portrait ? Mathf.Clamp(Mathf.Min(w / 390, h / 690), .8f, 2.6f) : Mathf.Clamp(Mathf.Min(h / 720, w / 1060), .92f, 4); if (!Portrait && h < 330) k = Mathf.Max(.6f, h / 360);
+            Px = k * unit; W = s.x / Px; H = s.y / Px; Low = !Portrait && H < 520; Small = Portrait || Low; if (Mathf.Abs(panel.scale - Px) > .001f) panel.scale = Px; var a = panel.targetTexture ? new Rect(0, 0, s.x, s.y) : Screen.safeArea; if (a.width < 10 || a.height < 10) a = new Rect(0, 0, s.x, s.y);
+            Safe = new Vector4(Mathf.Max(0, a.xMin), Mathf.Max(0, s.y - a.yMax), Mathf.Max(0, s.x - a.xMax), Mathf.Max(0, a.yMin)) / Px; bool fresh = s != builtFor || builtText != TextScale; builtFor = s; builtText = TextScale; return fresh;
+        }
+
+        // ------------------------------------------------------------------ start and frame
+        public void Init()
+        {
+            Ensure(); G.On -= Hear; G.On += Hear; G.Inp.UIHit = Hit; Page = ""; trail.Clear(); Sel = null; Typing = false; showRing = false; if (G.R.S.PlayTime < 1) log.Clear(); BuildAll(); if (G.Boot.Mode == Mode.Title) Open("title");
+        }
+        void OnDestroy() { G.On -= Hear; Restyled = null; Sel = null; Typing = false; }
+        void BuildAll() { Measure(); BuildFrost(); BuildHud(); BuildRadio(); BuildTouch(); }
+        bool Hit(Vector2 p) { var e = Under(p); return e != null; }
+        VisualElement Under(Vector2 p) { var pan = doc && doc.rootVisualElement != null ? doc.rootVisualElement.panel : null; if (pan == null) return null; var e = pan.Pick(new Vector2(p.x / Px, H - p.y / Px)); return e == doc.rootVisualElement || e == pan.visualTree ? null : e; }
+        Vector2 seenPoint;
+        /// <summary>From the world to the panel. False when it is behind the camera.</summary>
+        public static bool ToPanel(Vector3 at, out Vector2 p) { var c = G.Eye ? G.Eye.Cam : null; p = default; if (!c) return false; var v = c.WorldToViewportPoint(at); p = new Vector2(v.x * W, (1 - v.y) * H); return v.z > .1f; }
+
+        public void Step(float dt)
+        {
+            if (!up || G.R == null) return; bool fresh = Measure(); if (fresh || builtTouch != G.Inp.Touch || builtHand != G.Set.LeftHanded) { builtTouch = G.Inp.Touch; builtHand = G.Set.LeftHanded; BuildAll(); if (startLine != null) startLine.Say(HowToStart); if (fresh) { Restyled?.Invoke(); if (Page != "") Reopen(); } }
+            var m = G.Inp.Point; if (m != seenPoint) { seenPoint = m; G.Inp.OverUI = !G.Inp.Touch && Hit(m); } Modes(); Navigate(dt); StepHud(dt); StepRadio(dt); StepScreen(dt); StepRing(dt);
+        }
+
+        /// <summary>Who has the buttons: the title starts on anything, Esc stops and goes back, M opens the map.</summary>
+        void Modes()
+        {
+            var i = G.Inp; var b = G.Boot; if (Page == "" && b.Mode == Mode.Title) Open("title"); if (Page == "" && b.Mode == Mode.Menu) Open("pause"); if (Page == "" && b.Mode == Mode.Map) Open("map"); if (Page != "" && b.Mode is Mode.Play or Mode.Depot or Mode.Thaw or Mode.Ending or Mode.Credits || Page is "title" && b.Mode != Mode.Title) if (Page != "") Close();
+            switch (b.Mode)
+            {
+                case Mode.Title: if (Page == "title") { if (i.Pause && !i.TouchPause) { Open("pause", true); return; } if (i.Any && !i.Pause && Time.unscaledTime - pageAt > .35f) StartPlay(); } else if (Page != "" && (i.Back || i.Pause) && !Typing) Back(); break;
+                case Mode.Play: if (G.Acts && G.Acts.Cinematic) break; if (i.Pause) { b.Mode = Mode.Menu; Open("pause"); } else if (i.MapKey) { b.Mode = Mode.Map; Open("map"); } break;
+                case Mode.Map: if (i.MapKey || i.Back || i.Pause) { if (!CloseCard()) Back(); } break;
+                case Mode.Menu: if ((i.Back || i.Pause) && !Typing) Back(); break;
+            }
+        }
+        /// <summary>Another part answered the use button this frame.</summary>
+        public static bool busyUse; public static bool NearDepot => G.C != null && G.Truck && (G.Truck.Pos - G.C.Depot).Len < 17;
+
+        // ------------------------------------------------------------------ choosing without a pointer
+        /// <summary>What is chosen now.</summary>
+        public static Btn Sel { get; private set; } public static bool Typing; static bool showRing; Pic ring; Rect ringAt; float held, ringT; Vector2Int lastDir; readonly List<Btn> found = new();
+        public static void PointerUsed(Btn b) { Sel = b; showRing = false; b.OnSelect?.Invoke(); }
+        /// <summary>Chooses this one now (a screen's first choice).</summary>
+        public static void Choose(Btn b) { Sel = b; b?.OnSelect?.Invoke(); }
+        VisualElement Top => Page != "" ? card != null ? card : layers["screen"] : null;
+        static bool Alive(Btn b, VisualElement under) { if (b == null || b.panel == null) return false; for (VisualElement e = b; e != null; e = e.hierarchy.parent) { if (e.resolvedStyle.display == DisplayStyle.None || !e.visible) return false; if (e == under) return true; } return false; }
+        static void Gather(VisualElement e, List<Btn> to) { if (e.resolvedStyle.display == DisplayStyle.None || !e.visible) return; if (e is Btn b) { to.Add(b); return; } int n = e.hierarchy.childCount; for (int i = 0; i < n; i++) Gather(e.hierarchy[i], to); }
+        void Navigate(float dt)
+        {
+            var top = Top; if (top == null || Page == "title") { showRing = false; return; } if (Typing) return; var k = Keyboard.current; var p = Gamepad.current; int x = 0, y = 0; bool ok = false;
+            if (k != null) { if (k.leftArrowKey.isPressed || k.aKey.isPressed) x--; if (k.rightArrowKey.isPressed || k.dKey.isPressed) x++; if (k.upArrowKey.isPressed || k.wKey.isPressed) y--; if (k.downArrowKey.isPressed || k.sKey.isPressed) y++; ok = k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame; holdOk = k.enterKey.isPressed || k.spaceKey.isPressed; }
+            if (p != null) { var s = p.leftStick.ReadValue(); var d = p.dpad.ReadValue(); if (s.x < -.55f || d.x < -.5f) x--; if (s.x > .55f || d.x > .5f) x++; if (s.y > .55f || d.y > .5f) y--; if (s.y < -.55f || d.y < -.5f) y++; ok |= p.buttonSouth.wasPressedThisFrame; holdOk |= p.buttonSouth.isPressed; }
+            var dir = new Vector2Int(Math.Sign(x), Math.Sign(y)); bool go = false; if (dir != lastDir) { lastDir = dir; held = -.38f; go = dir != Vector2Int.zero; } else if (dir != Vector2Int.zero) { held += dt; if (held > .11f) { held = 0; go = true; } }
+            if (go) { showRing = true; if (!Alive(Sel, top)) First(top); else if (dir.x != 0 && dir.y == 0 && Sel.Nudge != null) { Sel.Nudge(dir.x); G.Snd.Play("ui_tick", .4f); } else if (Page == "map" && card == null && MapPan(dir)) { } else Shift(top, dir); }
+            if (ok && Time.unscaledTime - pageAt > .12f) { if (!showRing && G.Inp.Device == "pad") showRing = true; if (Alive(Sel, top)) { if (showRing || G.Inp.Device == "pad") Sel.Press(); else showRing = true; } else { First(top); showRing = true; } }
+        }
+        static bool holdOk; void First(VisualElement top) { found.Clear(); Gather(top, found); Btn b = null; foreach (var f in found) if (b == null || f.Tone == Tone.Go && b.Tone != Tone.Go && f.Able) b = f; Choose(b); }
+        void Shift(VisualElement top, Vector2Int d)
+        {
+            found.Clear(); Gather(top, found); var a = Sel.worldBound; Btn best = null; float score = 1e9f; foreach (var f in found)
+            {
+                if (f == Sel) continue; var b = f.worldBound; if (b.width < 1) continue; float along = d.x != 0 ? (d.x > 0 ? b.xMin - a.xMax : a.xMin - b.xMax) : d.y > 0 ? b.yMin - a.yMax : a.yMin - b.yMax; var c = b.center - a.center; float fwd = d.x != 0 ? c.x * d.x : c.y * d.y; if (fwd < 4) continue;
+                float side = d.x != 0 ? Mathf.Max(0, Mathf.Max(b.yMin - a.yMax, a.yMin - b.yMax)) : Mathf.Max(0, Mathf.Max(b.xMin - a.xMax, a.xMin - b.xMax)); float off = d.x != 0 ? Mathf.Abs(c.y) : Mathf.Abs(c.x); float s = Mathf.Max(0, along) + side * 3.2f + off * .22f + (along < -8 ? 200 : 0); if (s < score) { score = s; best = f; }
+            }
+            if (best == null) { G.Snd.Play("ui_no", .2f); return; } Choose(best); G.Snd.Play("ui_tick", .4f); for (var e = best.hierarchy.parent; e != null; e = e.hierarchy.parent) if (e is ScrollView v) { v.ScrollTo(best); break; }
+        }
+        void StepRing(float dt)
+        {
+            var top = Top; bool on = showRing && top != null && Alive(Sel, top) && Page != "title"; ring.See(on); if (!on) return; var g = doc.rootVisualElement.WorldToLocal(Sel.worldBound); g = new Rect(g.x - 6, g.y - 6, g.width + 12, g.height + 12); float k = G.Set.ReducedMotion ? 1 : 1 - Mathf.Exp(-26 * dt); if ((ringAt.center - g.center).sqrMagnitude > 640000) k = 1;
+            ringAt = new Rect(Vector2.Lerp(ringAt.position, g.position, k), Vector2.Lerp(ringAt.size, g.size, k)); ring.style.left = ringAt.x; ring.style.top = ringAt.y; if (Mathf.Abs(ring.layout.width - ringAt.width) > .3f || Mathf.Abs(ring.layout.height - ringAt.height) > .3f) { ring.style.width = ring.style.minWidth = ringAt.width; ring.style.height = ring.style.minHeight = ringAt.height; ring.Again(); }
+        }
+        static void DrawRing(Painter2D p, float w, float h) { Draw.Frame(p, new Color(.05f, .07f, .1f, .9f), 2.5f, 2.5f, w - 5, h - 5, 11, 5); Draw.Frame(p, Yellow, 2.5f, 2.5f, w - 5, h - 5, 11, 2.8f); }
+    }
+}

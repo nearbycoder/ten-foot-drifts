@@ -1,0 +1,119 @@
+/// Looks at one model of Ten Foot Drifts the way a photographer would: on snow, under a bright overcast sky, with a low warm key
+/// and a cool fill. It reads what tools/bake made of a .bsm (TFD_VIEW names the file), so it is compiled once for every group. Frames 0 to 3 are four sides.
+namespace bloodshot.tfd_view
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+priv struct Piece { mesh: bloodshot.MeshId, layer: u32, smooth: f32, metal: f32, glow: f32, rgb: bloodshot.V3 }
+pub struct Rig { pieces: Vec<Piece>, floor: bloodshot.MeshId, card: bloodshot.MeshId, turn: [f32; 4], eye: [bloodshot.V3; 4], aim: [bloodshot.V3; 4], low: f32, size: f32, lit: bool, maps: [bloodshot.Map3D; 25], tile: [f32; 25] }
+
+priv struct Tape { b: Vec<u8>, i: u64 }
+priv fn Tape.word(mut t: Tape) -> u32 { let w = if t.i + 4 <= t.b.len() { std.bytes.load_u32_le(t.b, t.i) } else { 0u32 }; t.i += 4; w }
+priv fn Tape.num(mut t: Tape) -> f32 { std.f32.from_bits(t.word()) }
+priv fn Tape.v3(mut t: Tape) -> bloodshot.V3 { let x = t.num(); let y = t.num(); let z = t.num(); v(x, y, z) }
+
+priv fn mx(a: f32, b: f32) -> f32 { std.f32.max(a, b) }
+priv fn mn(a: f32, b: f32) -> f32 { std.f32.min(a, b) }
+priv const FOV: f32 = 26.0
+
+/// Where to stand so that every corner is in the picture, and what to look at.
+priv fn stand(pts: [bloodshot.V3], yaw: f32, pitch: f32, dist: f32, mid: bloodshot.V3, aimed: bool) -> (bloodshot.V3, bloodshot.V3) {
+    let c = std.f32.cos(yaw); let s = std.f32.sin(yaw); let cp = std.f32.cos(pitch); let sp = std.f32.sin(pitch)
+    let back = v(0.0, sp, cp); let up = v(0.0, cp, -sp); let right = v(1.0, 0.0, 0.0); let th = std.f32.tan(FOV * 0.5 * 0.017453292); let tw = th * 4.0 / 3.0
+    let aim = v(mid.x * c + mid.z * s, mid.y, -mid.x * s + mid.z * c); let far = 0.1f32
+    for round in 0..4 {
+        far = 0.1; for p in pts { let q = v(p.x * c + p.z * s, p.y, -p.x * s + p.z * c).sub(aim); let z = q.dot(back); far = mx(far, z + mx(std.f32.abs(q.dot(right)) / tw, std.f32.abs(q.dot(up)) / th) / 0.88) }
+        if !aimed {
+            let x0 = 9.0f32; let x1 = -9.0f32; let y0 = 9.0f32; let y1 = -9.0f32
+            for p in pts { let q = v(p.x * c + p.z * s, p.y, -p.x * s + p.z * c).sub(aim); let d = far - q.dot(back); let x = q.dot(right) / d; let y = q.dot(up) / d; x0 = mn(x0, x); x1 = mx(x1, x); y0 = mn(y0, y); y1 = mx(y1, y) }
+            aim = aim.add(right.mul((x0 + x1) * 0.5 * far)).add(up.mul((y0 + y1) * 0.5 * far))
+        }
+    }
+    (aim.add(back.mul(far * dist)), aim)
+}
+
+/// Rows of blocks, each a little different.
+priv fn blocks(u: f32, w: f32, cols: f32, rows: f32, gap: f32) -> f32 { let r = std.f32.floor(w * rows); let x = u * cols + (if r.to_u64() % 2 == 1 { 0.5 } else { 0.0 }); let cx = std.f32.floor(x); let fx = x - cx; let fy = w * rows - r; let e = mn(mn(fx, 1.0 - fx) * rows / cols, mn(fy, 1.0 - fy)); let h = std.f32.sin((cx - (if cx >= cols { cols } else { 0.0 })) * 12.9 + r * 78.2) * 43758.5; let tone = 0.80 + 0.30 * (h - std.f32.floor(h)); if e < gap { 0.60 } else { tone } }
+
+/// What each pattern of the game looks like from here, near enough: grey tiles that the colour is multiplied with.
+priv fn pattern(mut g: bloodshot.Geometry3D, layer: u64) -> bloodshot.Map3D fails { bloodshot.Error } {
+    let n = 256u64; let noise = bloodshot.Noise { seed: 11u32 + layer.to_u32() }; let px: Vec<u8> = []
+    for j in 0..n { for i in 0..n {
+        let u = (i.to_f32() + 0.5) / n.to_f32(); let w = 1.0 - (j.to_f32() + 0.5) / n.to_f32()
+        let f = noise.fbm2_tile(u, w, bloodshot.TileNoiseOptions { period_x: 8u32, period_y: 8u32, octaves: 5u32, gain: 0.55 })
+        let k = 1.0f32
+        if layer == 5 { k = blocks(u, w, 4.0, 12.0, 0.075) * (0.88 + 0.24 * f) }
+        else if layer == 15 { k = blocks(u, w, 3.0, 6.0, 0.03) * (0.86 + 0.28 * f) }
+        else if layer == 9 { let r = std.f32.floor(w * 8.0); let fy = w * 8.0 - r; k = blocks(u, w, 6.0, 8.0, 0.03) * (0.72 + 0.34 * fy) * (0.88 + 0.24 * f) }
+        else if layer == 10 { k = blocks(u, w, 6.0, 6.0, 0.1) * (0.8 + 0.4 * f) }
+        else if layer == 6 { let g2 = noise.fbm2_tile(u, w, bloodshot.TileNoiseOptions { period_x: 32u32, period_y: 2u32, octaves: 4u32, gain: 0.6 }); k = 0.62 + 0.62 * g2 }
+        else if layer == 13 { let g2 = noise.fbm2_tile(u, w, bloodshot.TileNoiseOptions { period_x: 24u32, period_y: 5u32, octaves: 4u32, gain: 0.6 }); k = 0.35 + 1.05 * g2 }
+        else if layer == 7 { k = 0.93 + 0.12 * f }
+        else if layer == 11 { k = 0.80 + 0.36 * f }
+        else if layer == 12 { let t = std.f32.sin(u * 6.2831853 * 48.0) * std.f32.sin(w * 6.2831853 * 48.0); k = 0.92 + 0.08 * t + 0.12 * (f - 0.5) }
+        else if layer == 8 { k = 0.84 + 0.30 * f }
+        else { k = 0.72 + 0.52 * f }
+        let b = (std.f32.pow(mx(0.0, mn(1.0, k)), 0.4545) * 255.0).to_u32().to_u8(); px.push(b); px.push(b); px.push(b); px.push(255u8)
+    } }
+    g.image(n.to_u32(), n.to_u32(), px.view_of())?
+}
+priv fn metres(layer: u64) -> f32 { if layer == 5 { 0.9 } else if layer == 15 { 2.2 } else if layer == 9 { 1.8 } else if layer == 10 { 1.2 } else if layer == 6 { 0.8 } else if layer == 13 { 0.8 } else if layer == 12 { 0.25 } else if layer == 7 { 1.6 } else if layer == 11 { 0.7 } else { 1.6 } }
+
+priv fn stuff(r: Rig, p: Piece) -> bloodshot.Material3D {
+    let l = p.layer; let rough = mx(0.04, 1.0 - p.smooth); let white = v(1.0, 1.0, 1.0)
+    if l == 22 { return bloodshot.Material3D { albedo: v(0.0, 0.0, 0.0), emission: p.rgb.mul(0.9 + 3.0 * p.glow) } }
+    if (l == 19 || l == 20) && r.lit { return bloodshot.Material3D { albedo: v(0.0, 0.0, 0.0), emission: p.rgb.mul(if l == 19 { 1.5 } else { 3.0 }) } }
+    if l == 18 || l == 19 { return bloodshot.Material3D { albedo: (if l == 19 { p.rgb.mul(0.10) } else { p.rgb.mul(0.6) }), roughness: 0.05, clearcoat: 1.0, coat_roughness: 0.03 } }
+    if l == 17 { return bloodshot.Material3D { albedo: white, roughness: rough, diffuse_transmission: 0.35, specular_weight: 0.5 } }
+    if l == 23 { return bloodshot.Material3D { albedo: white, roughness: mx(0.08, rough), clearcoat: 0.8, coat_roughness: 0.08 } }
+    if l == 21 { return bloodshot.Material3D { albedo: white, roughness: 0.55, fuzz_weight: 0.08, subsurface: 0.0 } }
+    let k = l.to_u64(); let tri = if k < 16 { 1.0 / r.tile[k] } else { 0.0 }; let m = if k < 16 { r.maps[k] } else { bloodshot.Map3D {} }
+    if l == 7 { return bloodshot.Material3D { albedo: white, albedo_map: m, triplanar_scale: tri, roughness: 0.5, clearcoat: 0.9, coat_roughness: rough * 0.55 } }
+    if l == 12 { return bloodshot.Material3D { albedo: white, albedo_map: m, triplanar_scale: tri, roughness: 0.9, fuzz_weight: 0.25, fuzz_color: p.rgb.add(v(0.15, 0.15, 0.15)).mul(0.8), fuzz_roughness: 0.6 } }
+    bloodshot.Material3D { albedo: white, albedo_map: m, triplanar_scale: tri, roughness: rough, metallic: p.metal }
+}
+
+impl bloodshot.Painter for Rig {
+    fn draw(r: Rig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("model", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let f = mn(3.0, bloodshot.secs(sample.t_ns) * 10.0 + 0.01).to_u64(); let k = r.size
+            let cam = bloodshot.Camera3D { eye: r.eye[f], target: r.aim[f], fov_y_deg: FOV, focus_distance: r.eye[f].sub(r.aim[f]).length() }
+            stage.scene3d.begin(cam, bloodshot.Trace3D { spp: 48u32, bounces: 4u32, sample_key: .Some(7u64), denoise_passes: 2u32, coverage_filter: 0.6, adaptive_error: 0.03, min_spp: 16u32, environment: v(0.40, 0.47, 0.58), zenith: v(0.42, 0.46, 0.52), exposure: 1.12, firefly_limit: 6.0 })
+            let turned = bloodshot.Transform3D {}.yaw(r.turn[f])
+            for p in r.pieces { stage.scene3d.instance(p.mesh, turned, stuff(r, p)) }
+            stage.scene3d.instance(r.floor, bloodshot.Transform3D.at(v(0.0, r.low - k * 0.0004, 0.0)), bloodshot.Material3D { albedo: v(0.80, 0.84, 0.90), roughness: 0.85, specular_weight: 0.3 })
+            stage.scene3d.directional(r.card, v(0.80, -0.52, -0.62).unit(), 3.0, v(2.35, 1.72, 1.10))
+            stage.scene3d.area_light(r.card, v(k * 2.6, r.low + k * 1.5, k * 1.2), v(0.0, r.low + k * 0.3, 0.0), v(0.0, 1.0, 0.0), k * 1.2, k * 2.0, v(1.5, 2.0, 2.9).mul(k * k))
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade { log_contrast: 1.06, bloom_threshold: 1.6, bloom_intensity: 0.05, bloom_radius_px: 12.0, vignette: 0.10 })
+        }
+    }
+}
+
+priv fn film(path: str) -> bloodshot.Scene<Rig> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let raw = try { std.sys.Fs.read(path)? } catch { std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "cannot read $path") }
+    let t = Tape { b: move raw, i: 4 }; let g = bloodshot.Geometry3D {}
+    let yaw = t.num() * 0.017453292; let pitch = t.num() * 0.017453292; let dist = t.num(); let at = t.v3(); let aimed = t.num() > 0.5; let lit = t.num() > 0.5
+    let n = t.word(); let pieces: Vec<Piece> = []; let pts: Vec<bloodshot.V3> = []; let lo = v(1.0e9, 1.0e9, 1.0e9); let hi = v(-1.0e9, -1.0e9, -1.0e9)
+    for q in 0..n {
+        let layer = t.word(); let smooth = t.num(); let metal = t.num(); let glow = t.num(); let rgb = t.v3(); let m = bloodshot.Mesh3D {}; let paint: Vec<bloodshot.Paint3D> = []; let c = t.word()
+        for i in 0..c { let p = t.v3(); let nn = t.v3(); let k = t.v3(); m.positions.push(p); m.normals.push(nn); m.uvs.push(bloodshot.UV3D { u: 0.0, v: 0.0 }); paint.push(bloodshot.Paint3D { tint: k, source: p }); lo = v(mn(lo.x, p.x), mn(lo.y, p.y), mn(lo.z, p.z)); hi = v(mx(hi.x, p.x), mx(hi.y, p.y), mx(hi.z, p.z)); if i % 7u32 == 0u32 || c < 400u32 { pts.push(p) } }
+        let e = t.word(); for i in 0..e { m.indices.push(t.word()) }
+        pieces.push(Piece { mesh: g.painted_mesh(move m, paint.view_of())?, layer, smooth, metal, glow, rgb })
+    }
+    let s = hi.sub(lo); let size = mx(s.x, mx(s.y, s.z)); let mid = if aimed { at } else { lo.add(hi).mul(0.5) }
+    let turn = [0.0f32; 4]; let eye = [v(0.0, 0.0, 0.0); 4]; let aim = [v(0.0, 0.0, 0.0); 4]
+    for i in 0..4 { let y = -(yaw + i.to_f32() * 1.5707963); let (e, a) = stand(pts.view_of(), y, pitch, dist, mid, aimed); turn[i] = y; eye[i] = e; aim[i] = a }
+    let maps = [bloodshot.Map3D {}; 25]; let tile = [1.0f32; 25]; for i in 0..16 { maps[i] = pattern(mut g, i)?; tile[i] = metres(i) }
+    let floor = g.add(bloodshot.Mesh3D.cyclorama(size * 40.0, size * 14.0, -size * 5.0, size * 3.0, size * 14.0)); let card = g.add(bloodshot.Mesh3D.panel())
+    let seq = bloodshot.Seq.new(); let _ = seq.beat("sides"); seq.seek(bloodshot.ms(400))
+    let spec = bloodshot.CanvasSpec { width_px: bloodshot.EvenPx(960u32), height_px: bloodshot.EvenPx(720u32), fps: bloodshot.Fps(10u32), ..bloodshot.CanvasSpec.hd1080p60() }
+    bloodshot.Scene<Rig> { title: "Model", duration_ns: bloodshot.ms(400), rig: Rig { pieces: move pieces, floor, card, turn, eye, aim, low: (if lo.y < 0.0 && lo.y > -size * 0.12 - 0.05 { 0.0 } else { lo.y }), size, lit, maps, tile }, geometry: move g, spec, tl: seq.compile_timeline()?, audio: [] }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let path = match std.sys.Env.var("TFD_VIEW") { .Some(p) => p, .None => "view.tfv" }
+        let made: Result<bloodshot.Scene<Rig>, bloodshot.Error> = try { .Ok(film(path)?) } catch { e => .Err(e) }
+        match made { .Ok(s) => bloodshot.run_cli(s), .Err(e) => { std.sys.Stdio.eprintln("${e.detail}"); 1u8 } }
+    }
+}

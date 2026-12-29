@@ -1,0 +1,1 @@
+{ "name": "TenFoot.Editor", "rootNamespace": "TenFoot", "references": ["TenFoot.Core", "TenFoot.Game", "Kit.Runtime", "Kit.Editor", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Editor", "Unity.RenderPipelines.Universal.Editor"], "includePlatforms": ["Editor"], "autoReferenced": true }

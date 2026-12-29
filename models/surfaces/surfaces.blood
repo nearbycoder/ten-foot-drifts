@@ -1,0 +1,354 @@
+/// Every surface in the County of Mithering, painted a texel at a time: snow, asphalt, ice, turf, rock, brick, boards, enamel, render, slate, setts, iron, cloth, bark, mud and ashlar.
+/// Sixteen seamless tiles. Heights are metres on a tile of TILE_M metres, so the slopes are the real ones. Run: tfd_surfaces <out dir> [size]
+namespace bloodshot.tfd_surfaces
+
+pub const NAMES: [str; 16] = ["snow", "asphalt", "ice", "grass", "rock", "brick", "wood", "paint", "plaster", "slate", "cobble", "iron", "fabric", "bark", "gravel", "ashlar"]
+/// How many metres one tile covers.
+pub const TILE_M: [f32; 16] = [2.5, 2.0, 5.0, 0.8, 3.0, 2.0, 1.6, 1.2, 2.0, 2.0, 1.5, 1.0, 0.24, 1.2, 1.8, 2.4]
+/// How much steeper than life the bumps are, so they read from a chase camera.
+priv const PUSH: [f32; 16] = [1.5, 1.5, 1.0, 0.9, 1.3, 1.5, 1.6, 1.0, 1.5, 1.5, 1.15, 1.2, 1.1, 1.0, 1.2, 1.7]
+
+/// One texel: height in metres, colour round 1.0, how rough.
+@derive(Copy)
+priv struct Tx { h: f32 = 0.0, r: f32 = 1.0, g: f32 = 1.0, b: f32 = 1.0, ro: f32 = 0.7 }
+@derive(Copy)
+priv struct Cell { f1: f32, f2: f32, id: f32, id2: f32, dx: f32, dy: f32 }
+
+// ------------------------------------------------------------------ numbers
+priv fn mn(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+priv fn mx(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+priv fn sat(a: f32) -> f32 { mx(0.0, mn(1.0, a)) }
+priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+priv fn ramp(a: f32, b: f32, x: f32) -> f32 { let t = sat((x - a) / (b - a)); t * t * (3.0 - 2.0 * t) }
+priv fn ab(a: f32) -> f32 { if a < 0.0 { -a } else { a } }
+priv fn fl(a: f32) -> f32 { std.f32.floor(a) }
+priv fn fr(a: f32) -> f32 { a - std.f32.floor(a) }
+priv fn sq(a: f32) -> f32 { std.f32.sqrt(mx(0.0, a)) }
+priv fn sn(a: f32) -> f32 { std.f32.sin(a) }
+priv fn cs(a: f32) -> f32 { std.f32.cos(a) }
+priv const TAU: f32 = 6.2831853
+priv fn wr(i: i32, p: i32) -> i32 { let r = i % p; if r < 0i32 { r + p } else { r } }
+priv fn hs(s: u32, x: i32, y: i32) -> f32 { bloodshot.Noise { seed: s }.hash2(x, y) }
+
+/// Gradient noise that wraps, about -0.7..0.7.
+priv fn pn(s: u32, u: f32, v: f32, px: i32, py: i32) -> f32 {
+    let x = u * px.to_f32(); let y = v * py.to_f32(); let xf = fl(x); let yf = fl(y); let fx = x - xf; let fy = y - yf
+    let x0 = wr(xf.to_i32(), px); let y0 = wr(yf.to_i32(), py); let x1 = wr(x0 + 1i32, px); let y1 = wr(y0 + 1i32, py)
+    let ux = fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0); let uy = fy * fy * fy * (fy * (fy * 6.0 - 15.0) + 10.0)
+    let a = grad(s, x0, y0, fx, fy); let b = grad(s, x1, y0, fx - 1.0, fy); let c = grad(s, x0, y1, fx, fy - 1.0); let d = grad(s, x1, y1, fx - 1.0, fy - 1.0)
+    mix(mix(a, b, ux), mix(c, d, ux), uy) * 1.5
+}
+priv fn grad(s: u32, x: i32, y: i32, fx: f32, fy: f32) -> f32 { let a = hs(s, x, y) * TAU; cs(a) * fx + sn(a) * fy }
+/// Several scales of it, about -1..1.
+priv fn fb(s: u32, u: f32, v: f32, px: i32, py: i32, oct: u32, gain: f32) -> f32 {
+    let t = 0.0f32; let a = 1.0f32; let w = 0.0f32; let x = px; let y = py
+    for o in 0u32..oct { t += a * pn(s + o * 131u32, u, v, x, y); w += a * a; a *= gain; x *= 2i32; y *= 2i32 }
+    t / sq(w) * 1.35
+}
+/// Sharp crests, 0..1.
+priv fn rg(s: u32, u: f32, v: f32, px: i32, py: i32, oct: u32) -> f32 {
+    let t = 0.0f32; let a = 1.0f32; let w = 0.0f32; let x = px; let y = py; let k = 1.0f32
+    for o in 0u32..oct { let q = 1.0 - ab(pn(s + o * 77u32, u, v, x, y)) * 1.6; q = mx(0.0, q); q = q * q; t += a * q * k; k = sat(q * 1.6); w += a; a *= 0.5; x *= 2i32; y *= 2i32 }
+    t / w
+}
+/// Nearest two of a crowd of points, and who the nearest is.
+priv fn wo(s: u32, u: f32, v: f32, px: i32, py: i32, jit: f32) -> Cell {
+    let x = u * px.to_f32(); let y = v * py.to_f32(); let xf = fl(x); let yf = fl(y); let fx = x - xf; let fy = y - yf; let ix = xf.to_i32(); let iy = yf.to_i32()
+    let d1 = 99.0f32; let d2 = 99.0f32; let bx = 0i32; let by = 0i32; let ox = 0.0f32; let oy = 0.0f32
+    for jj in 0..5 { for ii in 0..5 {
+        let i = ii.to_i32() - 2i32; let j = jj.to_i32() - 2i32; let cx = wr(ix + i, px); let cy = wr(iy + j, py)
+        let qx = i.to_f32() + 0.5 + (hs(s, cx, cy) - 0.5) * jit - fx; let qy = j.to_f32() + 0.5 + (hs(s + 9u32, cx, cy) - 0.5) * jit - fy
+        let d = qx * qx + qy * qy
+        if d < d1 { d2 = d1; d1 = d; bx = cx; by = cy; ox = qx; oy = qy } else if d < d2 { d2 = d }
+    } }
+    Cell { f1: sq(d1), f2: sq(d2), id: hs(s + 21u32, bx, by), id2: hs(s + 33u32, bx, by), dx: -ox, dy: -oy }
+}
+/// Hairline cracks: the borders of big bent cells, with stretches of them healed.
+priv fn cracks(s: u32, u: f32, v: f32, n: i32, wide: f32, bend: f32, keep: f32) -> f32 {
+    let a = u + fb(s + 1u32, u, v, n * 2i32, n * 2i32, 4u32, 0.55) * bend; let b = v + fb(s + 2u32, u, v, n * 2i32, n * 2i32, 4u32, 0.55) * bend
+    let c = wo(s, a, b, n, n, 0.95); let e = (c.f2 - c.f1) * 0.5 / n.to_f32()
+    let on = ramp(keep, keep + 0.25, fb(s + 3u32, u, v, n, n, 2u32, 0.5) * 0.5 + 0.5)
+    (1.0 - ramp(wide * 0.35, wide * (0.6 + on * 0.6), e)) * on
+}
+/// Scratches: short straight lines thrown about. How much of one is here, 0..1.
+priv fn scratch(s: u32, u: f32, v: f32, n: i32, len: f32, wide: f32, lean: f32, spread: f32, chance: f32) -> f32 {
+    let x = u * n.to_f32(); let y = v * n.to_f32(); let xf = fl(x); let yf = fl(y); let ix = xf.to_i32(); let iy = yf.to_i32(); let best = 0.0f32
+    for jj in 0..5 { for ii in 0..5 {
+        let i = ii.to_i32() - 2i32; let j = jj.to_i32() - 2i32; let cx = wr(ix + i, n); let cy = wr(iy + j, n)
+        if hs(s, cx, cy) > chance { continue }
+        let px = i.to_f32() + hs(s + 1u32, cx, cy) - (x - xf); let py = j.to_f32() + hs(s + 2u32, cx, cy) - (y - yf)
+        let a = lean + (hs(s + 3u32, cx, cy) - 0.5) * spread; let dx = cs(a); let dy = sn(a); let t = px * dx + py * dy; let q = ab(px * dy - py * dx + t * t * 0.06 * (hs(s + 4u32, cx, cy) - 0.5)); let l = len * (0.35 + hs(s + 5u32, cx, cy) * 0.65)
+        let k = (1.0 - ramp(l * 0.4, l, ab(t))) * (1.0 - ramp(wide * 0.4, wide, q)) * (0.35 + 0.65 * hs(s + 6u32, cx, cy)); best = mx(best, k)
+    } }
+    best
+}
+
+// ------------------------------------------------------------------ the sixteen
+/// Wind-packed: soft uneven ripples, a thin crust broken into scales, clods of blown grain on top.
+priv fn snow(u: f32, v: f32) -> Tx {
+    let wx = fb(11u32, u, v, 3i32, 3i32, 3u32, 0.45); let wy = fb(12u32, u, v, 3i32, 3i32, 3u32, 0.45); let amp = ramp(-0.7, 0.6, fb(13u32, u, v, 3i32, 3i32, 2u32, 0.5))
+    let ph = fr(v * 11.0 + u * 2.0 + wx * 0.95 + fb(18u32, u, v, 8i32, 8i32, 2u32, 0.5) * 0.16); let rip = if ph < 0.68 { ph / 0.68 } else { (1.0 - ph) / 0.32 }; rip = rip * rip * (3.0 - 2.0 * rip)
+    let crust = ramp(0.25, 0.75, fb(14u32, u + wx * 0.03, v + wy * 0.03, 4i32, 9i32, 4u32, 0.5)); let clod = fb(15u32, u, v, 24i32, 30i32, 4u32, 0.5); let gr = fb(16u32, u, v, 210i32, 210i32, 2u32, 0.8); let und = fb(17u32, u, v, 3i32, 3i32, 2u32, 0.5)
+    let cry = wo(20u32, u, v, 230i32, 230i32, 1.0); let bit = ramp(0.86, 0.98, cry.id) * (1.0 - ramp(0.15, 0.5, cry.f1))
+    let h = 0.0085 * rip * amp + 0.0038 * crust + 0.0016 * clod + 0.00045 * gr + 0.010 * und + 0.0007 * bit
+    let t = 1.0 + 0.022 * (rip - 0.5) * amp + 0.016 * clod + 0.022 * gr + 0.012 * crust + 0.03 * bit; let ice = ramp(0.25, 0.95, fb(19u32, u, v, 7i32, 7i32, 3u32, 0.55)) * (1.0 - crust)
+    let cool = 0.018 * (0.5 - rip) * amp - 0.008 * clod + 0.018 * ice
+    Tx { h, r: t - cool * 1.3, g: t - cool * 0.35, b: t + cool * 0.8, ro: 0.76 + 0.08 * crust - 0.26 * ice + 0.10 * gr - 0.35 * bit }
+}
+/// Stones in tar. A few of them polished pale; tar worn away in the hollows; a repair, some hairlines, damp where it dips.
+priv fn asphalt(u: f32, v: f32) -> Tx {
+    let wj = fb(27u32, u, v, 90i32, 90i32, 2u32, 0.6) * 0.0022; let a = wo(21u32, u + wj, v - wj, 105i32, 105i32, 1.0); let b = wo(22u32, u + 0.31, v + 0.17 + wj, 230i32, 230i32, 1.0); let big = fb(23u32, u, v, 3i32, 3i32, 5u32, 0.55); let mid = fb(24u32, u, v, 14i32, 14i32, 4u32, 0.6)
+    let st = (1.0 - ramp(0.12, 0.62, a.f1 / (0.55 + a.id * 0.6))) * ramp(0.34, 0.5, a.id2 + mid * 0.22); let sb = 1.0 - ramp(0.1, 0.6, b.f1)
+    let cr = mx(cracks(25u32, u, v, 3i32, 0.0032, 0.035, 0.52), cracks(26u32, u, v, 8i32, 0.0013, 0.02, 0.62) * 0.7)
+    let tarred = ramp(0.0, 0.06, cracks(25u32, u, v, 3i32, 0.012, 0.035, 0.60)) * 0.0
+    let damp = ramp(0.15, 0.62, -big + mid * 0.22); let worn = ramp(0.0, 0.7, big)
+    let h = 0.0021 * sq(st) * (0.6 + 0.4 * a.id) + 0.0010 * sb - 0.011 * cr + 0.003 * big + 0.0011 * mid
+    let pale = mix(0.72, 1.75, a.id * a.id) * st + (1.0 - st) * mix(0.66, 1.25, b.id * b.id * sb + 0.1); let c = mix(pale, 0.9, 0.24 - worn * 0.2) * (1.0 + 0.15 * big + 0.10 * mid) * (1.0 - 0.62 * cr) * (1.0 - 0.27 * damp)
+    let warm = (a.id2 - 0.5) * 0.15 * st + tarred
+    Tx { h, r: c * (1.0 + warm), g: c, b: c * (1.0 - warm * 0.8 + 0.03 * damp), ro: mix(0.86 - 0.16 * st * a.id, 0.2 + 0.24 * st, damp) }
+}
+/// Black clear ice: deep cracks with white faces, strings of bubbles, a cloudy skin, skate cuts.
+priv fn ice(u: f32, v: f32) -> Tx {
+    let w1 = fb(31u32, u, v, 3i32, 3i32, 5u32, 0.5); let cloud = ramp(-0.15, 1.1, w1 + 0.25 * fb(32u32, u, v, 12i32, 12i32, 4u32, 0.55))
+    // Cracks run nearly straight. Seen from above each is a thin white line with a pale curtain hanging under one side of it.
+    let c1 = cracks(33u32, u, v, 3i32, 0.0020, 0.012, 0.22); let c1b = cracks(33u32, u + 0.008, v + 0.005, 3i32, 0.022, 0.012, 0.22); let c2 = cracks(34u32, u, v, 6i32, 0.0011, 0.010, 0.42); let c2b = cracks(34u32, u + 0.004, v + 0.003, 6i32, 0.009, 0.010, 0.42)
+    let feather = c1b * ramp(-0.4, 0.9, fb(35u32, u + w1 * 0.02, v, 40i32, 40i32, 3u32, 0.65)); let bub = 0.0f32; let ring = 0.0f32
+    for k in 0..3 { let n = [44i32, 84i32, 150i32][k]; let c = wo(36u32 + k.to_u32(), u + w1 * 0.01, v, n, n, 0.9); let on = ramp(0.35, 0.75, fb(39u32, u, v, 5i32, 5i32, 3u32, 0.6) + (c.id2 - 0.72) * 0.8); let r = 0.10 + 0.24 * c.id; bub = mx(bub, on * (1.0 - ramp(r * 0.75, r, c.f1)) * (0.30 + 0.5 * ramp(0.2 * r, r, c.f1))); ring = mx(ring, on * (1.0 - ramp(0.0, 0.05, ab(c.f1 - r)))) }
+    let cut = scratch(41u32, u, v, 5i32, 1.8, 0.0045, 0.5, 6.0, 0.8); let cut2 = scratch(42u32, u, v, 12i32, 1.8, 0.009, 0.2, 6.0, 0.6)
+    let white = sat(0.85 * c1 + 0.30 * feather + 0.65 * c2 + 0.13 * c2b + 0.42 * bub + 0.20 * ring + 0.26 * cut + 0.16 * cut2); let c = mix(0.66, 0.92, cloud) + white * 0.95
+    Tx { h: 0.003 * fb(43u32, u, v, 6i32, 6i32, 3u32, 0.5) - 0.004 * c1 - 0.002 * c2 - 0.001 * cut - 0.0005 * cut2 + 0.0004 * cloud * fb(44u32, u, v, 60i32, 60i32, 3u32, 0.6)
+        r: c * (0.86 + 0.16 * white), g: c * (0.98 + 0.02 * white), b: c * (1.10 - 0.08 * white), ro: 0.05 + 0.16 * cloud * cloud + 0.35 * sat(c1 + c2) + 0.3 * cut + 0.2 * cut2 + 0.10 * feather }
+}
+/// Short winter turf: a crowd of blades lying every way, green ones, straw ones, soil between them.
+priv fn grass(u: f32, v: f32) -> Tx {
+    let clump = fb(51u32, u, v, 5i32, 5i32, 4u32, 0.55); let best = 0.0f32; let tone = 0.5f32; let straw = 0.0f32; let edge = 0.0f32; let up = 0.0f32
+    for k in 0..4 {
+        let n = [26i32, 34i32, 44i32, 58i32][k]; let s = 52u32 + k.to_u32() * 17u32; let x = u * n.to_f32() + k.to_f32() * 0.37; let y = v * n.to_f32() + k.to_f32() * 0.61; let xf = fl(x); let yf = fl(y); let ix = xf.to_i32(); let iy = yf.to_i32()
+        for jj in 0..5 { for ii in 0..5 { for m in 0..2 {
+            let i = ii.to_i32() - 2i32; let j = jj.to_i32() - 2i32; let cx = wr(ix + i, n); let cy = wr(iy + j, n); let q = s + m.to_u32() * 7u32
+            let px = x - xf - i.to_f32() - hs(q, cx, cy); let py = y - yf - j.to_f32() - hs(q + 1u32, cx, cy); let a = -1.57 + (hs(q + 2u32, cx, cy) - 0.5) * 4.4; let dx = cs(a); let dy = sn(a); let l = 1.15 + 0.8 * hs(q + 3u32, cx, cy)
+            let t = (px * dx + py * dy) / l; if t < 0.0 || t > 1.0 { continue }
+            let bow = (hs(q + 4u32, cx, cy) - 0.5) * 0.9; let o = px * dy - py * dx + bow * t * t; let w = 0.105 * (1.0 - t * t * 0.92); if ab(o) > w { continue }
+            let h = 0.25 + 0.55 * t + 0.32 * hs(q + 5u32, cx, cy) + 0.1 * clump - 0.12 * ab(o) / w; if h > best { best = h; tone = hs(q + 6u32, cx, cy); edge = o / w; up = t; straw = ramp(0.62, 0.78, hs(q + 8u32, cx, cy) + clump * 0.16) }
+        } } }
+    }
+    let soil = 0.42 + 0.1 * fb(59u32, u, v, 40i32, 40i32, 4u32, 0.6); if best <= 0.0 { return Tx { h: 0.0, r: soil * 1.1, g: soil * 0.8, b: soil * 0.75, ro: 0.9 } }
+    let c = (0.45 + 0.75 * best * best) * (0.78 + 0.5 * tone) * (1.0 + 0.10 * clump) * (1.0 - 0.12 * ab(edge))
+    Tx { h: best * 0.022, r: c * mix(0.92, 1.5, straw) + up * 0.05, g: c * mix(1.08, 1.12, straw), b: c * mix(0.82, 0.80, straw), ro: mix(0.72, 0.86, straw) - 0.12 * tone }
+}
+/// Bedded stone broken into ledges, with clean faces, weathered hollows and rosettes of lichen.
+priv fn rock(u: f32, v: f32) -> Tx {
+    let w = fb(61u32, u, v, 2i32, 2i32, 6u32, 0.52); let w2 = fb(62u32, u, v, 5i32, 5i32, 5u32, 0.55); let y = v * 11.0 + w * 1.35 + w2 * 0.22; let bed = fl(y); let f = y - bed; let row = wr(bed.to_i32(), 11i32)
+    // The bed number changes by one across the tile, so it is hashed on a loop of eleven.
+    let id = hs(63u32, row, 0i32); let id1 = hs(63u32, wr(row + 1i32, 11i32), 0i32); let step = mix(id, id1, ramp(0.86, 1.0, f)); let ledge = ramp(0.0, 0.12, f) * (1.0 - 0.7 * ramp(0.8, 1.0, f))
+    let c = wo(64u32, u + w2 * 0.022, v + w * 0.02, 6i32, 9i32, 0.95); let cr = (1.0 - ramp(0.0, 0.045, c.f2 - c.f1)) * ramp(0.05, 0.6, fb(70u32, u, v, 4i32, 4i32, 3u32, 0.6) + 0.25); let face = (c.id - 0.5) + c.dx * (c.id2 - 0.5) * 0.9 + c.dy * (c.id - 0.5) * 0.8
+    let grit = fb(65u32, u, v, 36i32, 36i32, 5u32, 0.62); let fine = fb(66u32, u, v, 24i32, 130i32, 3u32, 0.6); let rid = rg(67u32, u + w * 0.03, v + w2 * 0.02, 5i32, 8i32, 5u32)
+    let h = 0.066 * step + 0.024 * ledge + 0.026 * face - 0.016 * cr + 0.0065 * grit + 0.004 * fine + 0.030 * rid + 0.02 * w
+    let li = 0.0f32; let la = 0.0f32; for k in 0..2 { let n = [9i32, 19i32][k]; let q = wo(68u32 + k.to_u32() * 3u32, u + grit * 0.004, v + grit * 0.004, n, n, 0.9); let r = 0.16 + 0.3 * q.id; let rag = q.f1 + 0.07 * fb(74u32, u, v, 50i32, 50i32, 3u32, 0.6); let on = if q.id2 + 0.34 * w > 0.70 { 1.0f32 } else { 0.0 }; let m = on * (1.0 - ramp(r * 0.86, r, rag)); if m > li { li = m; la = (0.75 + 0.5 * ramp(0.35, 1.0, rag / r)) * mix(0.95, 1.1, q.id) } }
+    let t = (0.86 + 0.34 * (step - 0.5) + 0.22 * grit + 0.12 * fine + 0.22 * face + 0.16 * rid) * (1.0 - 0.35 * cr) * (0.82 + 0.2 * ledge) * (1.0 + 0.1 * w2); let warm = 0.09 * (id - 0.5) + 0.05 * w; li *= 0.6
+    Tx { h: h + li * 0.0022, r: mix(t * (1.0 + warm), la * 1.22, li), g: mix(t, la * 1.26, li), b: mix(t * (1.0 - warm), la * 0.92, li), ro: 0.84 + 0.1 * grit - 0.12 * face + 0.06 * li }
+}
+/// Handmade bricks in Flemish bond: long, short, long, short. Lime mortar weathered back, some burnt headers.
+priv fn brick(u: f32, v: f32) -> Tx {
+    let wob = fb(71u32, u, v, 12i32, 12i32, 3u32, 0.5); let wob2 = fb(72u32, u, v, 12i32, 12i32, 3u32, 0.5); let x = u * 9.0 + wob * 0.022; let y = v * 26.0 + wob2 * 0.06
+    let row = fl(y); let fy = y - row; let rr = wr(row.to_i32(), 26i32); let sx = x + (if rr % 2i32 == 1i32 { 0.75f32 } else { 0.0 }) + (hs(73u32, rr, 5i32) - 0.5) * 0.06
+    let pair = fl(sx / 1.5); let fx = sx - pair * 1.5; let head = fx > 1.0; let col = wr(pair.to_i32() * 2i32 + (if head { 1i32 } else { 0i32 }), 12i32); let wide = if head { 0.5f32 } else { 1.0 }; let lx = if head { fx - 1.0 } else { fx }
+    let id = hs(74u32, col, rr); let id2 = hs(75u32, col, rr); let id3 = hs(76u32, col, rr)
+    // Distances in metres from the brick's edges: a stretcher is 222 mm, a course 77 mm.
+    let ex = mn(lx, wide - lx) * 0.222; let ey = mn(fy, 1.0 - fy) * 0.077; let gr = fb(77u32, u, v, 70i32, 70i32, 4u32, 0.65); let j = 0.0052 + 0.0011 * wob + 0.0012 * gr
+    let r = 0.007; let ax = mx(0.0, r - (ex - j)); let ay = mx(0.0, r - (ey - j)); let d = r - sq(ax * ax + ay * ay); let on = ramp(-0.0002, 0.0042, d); let nib = ramp(0.55, 0.9, fb(78u32, u, v, 34i32, 34i32, 3u32, 0.6)) * ramp(0.012, 0.0, d)
+    on *= 1.0 - 0.75 * nib; let mor = fb(79u32, u, v, 95i32, 95i32, 3u32, 0.7); let pit = ramp(0.45, 0.85, fb(80u32, u, v, 60i32, 60i32, 3u32, 0.6))
+    let tilt = (lx / wide - 0.5) * (id2 - 0.5) * 0.004 + (fy - 0.5) * (id3 - 0.5) * 0.004
+    let h = on * (0.0078 + 0.004 * (id - 0.5) + tilt + 0.0013 * gr - 0.0022 * pit + 0.0008 * fb(82u32, u, v, 26i32, 90i32, 3u32, 0.6)) + (1.0 - on) * (0.0014 * mor + 0.0016 * wob)
+    let burnt = if head && id2 > 0.42 { 0.42f32 } else { 0.0 }; let tone = (0.70 + 0.52 * id) * (1.0 - burnt) + 0.12 * gr - 0.18 * pit; let hue = (id3 - 0.5) * 0.2 + 0.06 * wob; let soot = fb(81u32, u, v, 3i32, 4i32, 5u32, 0.55)
+    let br = tone * (1.0 + hue * 0.6 - burnt * 0.12); let bg = tone * (1.0 - hue * 0.4); let bb = tone * (1.0 - hue * 0.9 + burnt * 0.45); let m = 1.75 + 0.2 * mor + 0.12 * wob; let s = 1.0 + 0.11 * soot
+    Tx { h, r: mix(m * 0.98, br, on) * s, g: mix(m * 1.28, bg, on) * s, b: mix(m * 1.42, bb, on) * s, ro: mix(0.95, 0.82 - 0.16 * burnt + 0.08 * gr, on) }
+}
+/// Sawn boards laid side by side, grain along U, knots, checks and a groove between each.
+priv fn wood(u: f32, v: f32) -> Tx {
+    let n = 10i32; let y = v * 10.0; let bd = fl(y); let f = y - bd; let row = wr(bd.to_i32(), n); let id = hs(91u32, row, 0i32); let id2 = hs(92u32, row, 1i32)
+    let along = u + id * 0.731; let joint = fr(u + hs(93u32, row, 2i32)); let jx = mn(joint, 1.0 - joint) * 1.6; let half = if joint < 0.5 { 0i32 } else { 1i32 }
+    let bend = fb(94u32 + row.to_u32() * 5u32, along, v, 3i32, 10i32, 3u32, 0.5); let kx = fr(along * 1.0 + id2) - 0.5; let ky = f - 0.32 - 0.36 * id; let kd = sq(kx * kx * 90.0 + ky * ky * 9.0); let knot = if id2 > 0.38 { 1.0 - ramp(0.12, 0.2, kd) } else { 0.0f32 }; let pull = if id2 > 0.38 { std.f32.exp(-kd * 2.1) } else { 0.0f32 }
+    let g = (f - 0.5) * mix(3.2, 6.5, id) + bend * 0.75 + pull * 2.4 * (if ky < 0.0 { -1.0f32 } else { 1.0 }); let rings = fr(g * 1.0 + 0.12 * fb(95u32, along, v, 6i32, 80i32, 3u32, 0.6)); let late = ramp(0.35, 0.92, rings) * (1.0 - ramp(0.93, 1.0, rings))
+    let fib = fb(96u32, along, v, 9i32, 260i32, 3u32, 0.7); let fib2 = fb(97u32, along, v, 26i32, 400i32, 2u32, 0.7); let chk = ramp(0.62, 0.95, fb(98u32, along, v, 5i32, 110i32, 3u32, 0.55))
+    let e = mn(f, 1.0 - f) * 0.16; let gv = 1.0 - ramp(0.0012, 0.0052, mn(e, jx)); let rnd = 1.0 - ramp(0.003, 0.012, mn(e, jx)); let nail = 0.0f32; { let nx = jx - 0.022; let ny = mn(ab(f - 0.22), ab(f - 0.78)) * 0.16; let d = sq(nx * nx + ny * ny); nail = 1.0 - ramp(0.0032, 0.0046, d) }
+    let h = 0.0016 * (id - 0.5) + 0.0009 * late + 0.0005 * fib + 0.0002 * fib2 - 0.0014 * chk - 0.006 * gv - 0.0012 * rnd - 0.0012 * nail + 0.0009 * knot
+    let t = (0.86 + 0.36 * (id - 0.5) + 0.13 * hs(99u32, row, half)) * (1.0 - 0.26 * late) * (1.0 + 0.13 * fib + 0.07 * fib2) * (1.0 - 0.5 * chk) * (1.0 - 0.75 * gv) * (1.0 - 0.45 * knot) * (1.0 - 0.6 * nail) * (1.0 + 0.09 * bend) + 0.05
+    let warm = 0.09 * (id2 - 0.5) + 0.07 * late + 0.1 * knot
+    Tx { h, r: t * (1.0 + warm), g: t, b: t * (1.0 - warm * 1.1), ro: 0.74 + 0.1 * fib - 0.13 * late + 0.12 * chk }
+}
+/// Enamel that has been washed for sixty years: orange peel, swirls, a few long scratches, stone chips down to primer.
+priv fn paint(u: f32, v: f32) -> Tx {
+    let peel = fb(101u32, u, v, 85i32, 85i32, 2u32, 0.5); let wash = fb(102u32, u, v, 3i32, 3i32, 5u32, 0.6); let film = fb(103u32, u, v, 9i32, 5i32, 5u32, 0.62)
+    let sc = scratch(104u32, u, v, 4i32, 1.7, 0.006, 0.3, 1.6, 0.6); let hair = mx(scratch(105u32, u, v, 11i32, 1.8, 0.010, 0.1, 6.0, 0.7), scratch(106u32, u, v, 17i32, 1.8, 0.012, 0.9, 6.0, 0.7) * 0.7)
+    let c = wo(107u32, u + 0.004 * fb(109u32, u, v, 60i32, 60i32, 2u32, 0.6), v, 19i32, 19i32, 0.95); let rr = 0.025 + 0.085 * c.id * c.id * c.id; let rag = c.f1 + 0.03 * fb(108u32, u, v, 110i32, 110i32, 2u32, 0.6); let on = if c.id2 + 0.12 * wash > 0.955 { 1.0f32 } else { 0.0 }; let chip = on * (1.0 - ramp(rr * 0.8, rr, rag)); let halo = on * (1.0 - ramp(rr, rr * 1.8, rag)) * (1.0 - chip)
+    let t = 1.0 + 0.035 * wash + 0.03 * film - 0.10 * sc * 0.5 + 0.05 * hair
+    Tx { h: 0.00006 * peel - 0.00022 * sc - 0.00005 * hair - 0.0006 * chip + 0.0001 * halo + 0.0007 * wash
+        r: mix(t, 0.62, chip * 0.9) + 0.02 * halo, g: mix(t, 0.5, chip * 0.9) - 0.03 * halo, b: mix(t, 0.46, chip * 0.9) - 0.05 * halo, ro: sat(0.42 + 0.14 * film + 0.12 * wash + 0.22 * hair + 0.36 * sc + 0.45 * chip + 0.12 * halo) }
+}
+/// Lime render put on by hand: trowel sweeps, sand, a few hairlines, damp and patches of repair.
+priv fn plaster(u: f32, v: f32) -> Tx {
+    let w = fb(111u32, u, v, 4i32, 4i32, 4u32, 0.5); let w2 = fb(112u32, u, v, 4i32, 4i32, 4u32, 0.5); let sweep = fb(113u32, u + w * 0.05, v + w2 * 0.05, 7i32, 16i32, 4u32, 0.5); let sweep2 = fb(114u32, u + w2 * 0.06, v + w * 0.05, 15i32, 8i32, 4u32, 0.5); let k = ramp(-0.3, 0.3, w)
+    let lap = ab(mix(sweep, sweep2, k)); let sand = fb(115u32, u, v, 190i32, 190i32, 3u32, 0.75); let lump = ramp(0.35, 0.95, fb(116u32, u, v, 70i32, 70i32, 3u32, 0.6)); let cr = cracks(117u32, u, v, 4i32, 0.0011, 0.03, 0.6); let pit = ramp(0.62, 0.95, fb(118u32, u, v, 55i32, 55i32, 3u32, 0.6))
+    let h = 0.0042 * lap + 0.0013 * lump + 0.0006 * sand - 0.0022 * cr - 0.0011 * pit + 0.004 * w; let stain = fb(119u32, u + w * 0.01, v, 14i32, 3i32, 5u32, 0.6)
+    let t = (1.0 + 0.07 * (lap - 0.35) + 0.05 * sand + 0.06 * w + 0.06 * stain) * (1.0 - 0.42 * cr) * (1.0 - 0.2 * pit); let warm = 0.03 * w2 + 0.025 * stain
+    Tx { h, r: t * (1.0 + warm), g: t, b: t * (1.0 - warm * 1.3), ro: 0.86 + 0.07 * sand - 0.08 * lap }
+}
+/// Welsh slates in courses. Each laps the one below, tips a little, and has its own colour and its own bitten edge.
+priv fn slate(u: f32, v: f32) -> Tx {
+    let cols = 8i32; let rows = 10i32; let bx = fb(121u32, u, v, 40i32, 40i32, 3u32, 0.6); let y = v * 10.0; let row = fl(y); let f = y - row; let out = Tx {}
+    // The slate above may hang down over this one: look at both and keep the higher.
+    let best = -9.0f32
+    for k in 0..2 {
+        let r = wr(row.to_i32() - k.to_i32(), rows); let x = u * 8.0 + (if r % 2i32 == 1i32 { 0.5f32 } else { 0.0 }) + (hs(122u32, r, 0i32) - 0.5) * 0.08; let cxf = fl(x); let c = wr(cxf.to_i32(), cols); let fx = x - cxf
+        let id = hs(123u32, c, r); let id2 = hs(124u32, c, r); let id3 = hs(125u32, c, r); let hang = 1.0 + 0.05 + (id - 0.5) * 0.09 + (id2 - 0.5) * 0.05 * (fx - 0.5) + bx * 0.014; let corner = mn(fx, 1.0 - fx); hang -= 0.055 * (1.0 - ramp(0.0, 0.05 + 0.1 * id3, corner)) * id3
+        let ly = f + k.to_f32(); if ly > hang { continue }
+        let ey = (hang - ly) * 0.2; let ex = corner * 0.25; let gap = ramp(0.0012, 0.0034, ex + bx * 0.0006); let rx = fr(id * 7.1 + id2 * 3.7)
+        let lay = fb(126u32, u + rx, v + id * 0.6, 7i32, 13i32, 5u32, 0.6); let split = ramp(0.0, 0.12, lay) + ramp(0.35, 0.42, lay)
+        let h = 0.0065 * ly * 1.35 + 0.0042 * (id3 - 0.5) + 0.004 * (fx - 0.5) * (id2 - 0.5) + 0.0009 * split + 0.0005 * fb(127u32, u + rx, v, 60i32, 60i32, 4u32, 0.6) - 0.0025 * (1.0 - ramp(0.0, 0.005, ey)) - 0.0012 * (1.0 - ramp(0.0, 0.004, ex)) - 0.007 * (1.0 - gap)
+        if h > best {
+            best = h; let pale = (1.0 - ramp(0.0, 0.0045, ey)) * 0.32; let wet = fb(128u32, u, v, 3i32, 3i32, 5u32, 0.6); let rust = ramp(0.45, 0.95, fb(129u32, u + rx, v + 0.3, 12i32, 9i32, 4u32, 0.6))
+            let t = (0.70 + 0.5 * id + 0.06 * lay + 0.08 * bx + 0.05 * split + pale) * mix(0.32, 1.0, gap) * (0.86 + 0.16 * ly) * (1.0 + 0.08 * wet); let pur = (id2 - 0.5) * 0.18
+            out = Tx { h, r: t * (1.0 + pur * 0.9 + 0.2 * rust), g: t * (1.0 - pur * 0.55 + 0.05 * rust), b: t * (1.0 + pur * 0.45 - 0.2 * rust), ro: sat(0.56 + 0.13 * lay + 0.16 * (id3 - 0.5) - 0.14 * wet + 0.18 * rust) }
+        }
+    }
+    let mo = ramp(0.55, 0.8, fb(130u32, u, v, 11i32, 11i32, 5u32, 0.62) * 0.75 + 0.55 * (1.0 - ramp(0.0, 0.1, f)) - 0.04); let mt = 0.85 + 0.3 * fb(131u32, u, v, 90i32, 90i32, 2u32, 0.7)
+    Tx { h: out.h + 0.0025 * mo * (0.7 + 0.3 * mt), r: mix(out.r, mt * 1.05, mo * 0.8), g: mix(out.g, mt * 1.12, mo * 0.8), b: mix(out.b, mt * 0.66, mo * 0.8), ro: mix(out.ro, 0.93, mo) }
+}
+/// Setts: rows of squarish stones worn round, no two the same width, grit and moss in the joints.
+priv fn cobble(u: f32, v: f32) -> Tx {
+    let wx = fb(141u32, u, v, 6i32, 6i32, 3u32, 0.5); let wy = fb(142u32, u, v, 6i32, 6i32, 3u32, 0.5); let y = v * 12.0 + wy * 0.10; let row = fl(y); let fy = y - row; let r = wr(row.to_i32(), 12i32); let x = u * 9.0 + wx * 0.10 + hs(143u32, r, 0i32)
+    // Every joint slides a little, so widths differ.
+    let cf = fl(x); let c0 = wr(cf.to_i32(), 9i32); let e0 = (hs(144u32, c0, r) - 0.5) * 0.46; let e1 = (hs(144u32, wr(c0 + 1i32, 9i32), r) - 0.5) * 0.46; let em = (hs(144u32, wr(c0 - 1i32, 9i32), r) - 0.5) * 0.46; let f = x - cf; let c = c0; let lo = e0; let hi = 1.0 + e1
+    if f < e0 { c = wr(c0 - 1i32, 9i32); lo = em - 1.0; hi = e0 } else if f > 1.0 + e1 { c = wr(c0 + 1i32, 9i32); lo = 1.0 + e1; hi = 2.0 + (hs(144u32, wr(c0 + 2i32, 9i32), r) - 0.5) * 0.46 }
+    let id = hs(145u32, c, r); let id2 = hs(146u32, c, r); let id3 = hs(147u32, c, r); let hw = (hi - lo) * 0.5; let px = (f - (lo + hi) * 0.5) * 0.1667; let py = (fy - 0.5) * 0.125; let hx = hw * 0.1667 - 0.0065; let hy = 0.0625 - 0.0065 - 0.003 * id2; let rag = fb(148u32, u, v, 28i32, 28i32, 4u32, 0.6)
+    let rr = 0.026 + 0.012 * id3; let ax = mx(0.0, ab(px) - hx + rr); let ay = mx(0.0, ab(py) - hy + rr); let d = sq(ax * ax + ay * ay) - rr + rag * 0.0022; let on = ramp(0.001, -0.004, d)
+    let nx = ab(px) / hx; let ny = ab(py) / hy; let dome = sq(1.0 - sat(0.55 * nx * nx * nx + 0.55 * ny * ny * ny + 0.16 * nx * nx + 0.16 * ny * ny)); let edge = ramp(0.0, -0.022, d); let grain = fb(149u32, u, v, 85i32, 85i32, 4u32, 0.65); let grit = wo(150u32, u, v, 85i32, 85i32, 0.95)
+    let h = on * (0.004 + 0.020 * edge * (0.45 + 0.55 * dome) + 0.0055 * (id - 0.5) + px * (id2 - 0.5) * 0.10 + py * (id3 - 0.5) * 0.10 + 0.0013 * grain + 0.0016 * rag) + (1.0 - on) * (0.0035 * (1.0 - grit.f1) + 0.0018 * wx)
+    let moss = (1.0 - on) * ramp(-0.05, 0.5, fb(151u32, u, v, 5i32, 5i32, 4u32, 0.6)); let shine = on * dome * ramp(0.2, 0.9, dome); let t = (0.68 + 0.54 * id + 0.13 * grain + 0.10 * rag + 0.14 * dome); let hue = (id2 - 0.5) * 0.2; let j = 0.46 + 0.4 * grit.id * (1.0 - grit.f1)
+    Tx { h: h + 0.002 * moss, r: mix(mix(j * 1.08, 0.60, moss), t * (1.0 + hue), on), g: mix(mix(j, 0.66, moss), t * (1.0 + hue * 0.12), on), b: mix(mix(j * 0.9, 0.40, moss), t * (1.0 - hue * 0.85), on), ro: mix(0.93, 0.70 - 0.32 * shine + 0.1 * grain, on) }
+}
+/// Cast iron: sand-cast skin, pits, runs of rust and grease down it, rubbed bright on the high spots.
+priv fn iron(u: f32, v: f32) -> Tx {
+    let skin = fb(161u32, u, v, 95i32, 95i32, 3u32, 0.62); let lump = fb(162u32, u, v, 12i32, 12i32, 4u32, 0.55); let run = fb(163u32, u + lump * 0.006, v, 34i32, 2i32, 5u32, 0.62); let big = fb(164u32, u, v, 3i32, 3i32, 5u32, 0.58)
+    let pit = 0.0f32; for k in 0..2 { let n = [30i32, 62i32][k]; let c = wo(165u32 + k.to_u32() * 3u32, u, v, n, n, 0.95); let r = 0.06 + 0.15 * c.id * c.id; let on = if c.id2 + 0.34 * big > 0.86 { 1.0f32 } else { 0.0 }; pit = mx(pit, on * (1.0 - ramp(r * 0.45, r, c.f1 + 0.03 * skin))) }
+    let sc = mx(scratch(171u32, u, v, 6i32, 1.8, 0.012, 0.05, 0.5, 0.7), scratch(172u32, u, v, 15i32, 1.8, 0.014, 0.02, 0.6, 0.7) * 0.6); let rust = sat(ramp(0.25, 0.95, big * 0.7 + run * 0.5 + 0.12 * skin) + 0.55 * pit); let rub = ramp(0.1, 0.8, lump) * (1.0 - rust)
+    let t = 1.0 + 0.10 * skin + 0.10 * lump + 0.13 * run + 0.28 * sc - 0.26 * pit + 0.14 * rub - 0.12 * rust
+    Tx { h: 0.00055 * skin + 0.0011 * lump - 0.0007 * pit - 0.00035 * sc + 0.0002 * rust * skin, r: t * (1.0 + 0.24 * rust), g: t * (1.0 - 0.02 * rust), b: t * (1.0 - 0.22 * rust), ro: sat(0.56 + 0.30 * rust - 0.2 * rub + 0.10 * run + 0.06 * skin - 0.14 * sc) }
+}
+/// Thick woollen cloth, two over two, spun unevenly, hairs standing off it.
+priv fn fabric(u: f32, v: f32) -> Tx {
+    // Each thread climbs over two and dives under two; whichever is on top shows. Neighbours start one later, which makes the slant.
+    let n = 36i32; let w1 = fb(181u32, u, v, 9i32, 9i32, 3u32, 0.5) * 0.0020; let w2 = fb(182u32, u, v, 9i32, 9i32, 3u32, 0.5) * 0.0020; let x = (u + w1) * 36.0; let y = (v + w2) * 36.0; let i = wr(fl(x).to_i32(), n); let j = wr(fl(y).to_i32(), n); let ax = (fr(x) - 0.5) * 2.0; let ay = (fr(y) - 0.5) * 2.0
+    let hi1 = hs(183u32, i, 0i32); let hj = hs(184u32, j, 1i32); let q = TAU * 0.25; let up = cs((y - i.to_f32() - 1.0) * q); let ov = -cs((x - j.to_f32() - 0.0) * q); let cu = sq(1.0 - ax * ax * 0.96); let cw = sq(1.0 - ay * ay * 0.96)
+    let a = cu * 0.85 + up * 0.62 + 0.10 * hi1; let b = cw * 0.85 + ov * 0.62 + 0.10 * hj; let warp = a > b; let top = mx(a, b); let id = if warp { hi1 } else { hj }; let ac = if warp { ax } else { ay }; let al = if warp { y } else { x }
+    let ply = sn(TAU * (al * 1.5 + ac * 0.55)); let hair = fb(185u32, u, v, 130i32, 130i32, 3u32, 0.7); let fz = mx(scratch(186u32, u, v, 30i32, 1.7, 0.035, 0.8, 6.0, 0.8), scratch(188u32, u, v, 48i32, 1.7, 0.04, 0.2, 6.0, 0.7) * 0.7); let slub = fb(187u32, u, v, 6i32, 6i32, 4u32, 0.6)
+    let h = 0.0021 * top + 0.00016 * ply + 0.00005 * hair + 0.00016 * fz; let lit = ramp(-0.2, 1.35, top); let t = (0.50 + 0.62 * lit) * (0.88 + 0.24 * id) * (1.0 + 0.10 * ply + 0.09 * hair) + 0.09 * fz + 0.05 * slub; let hue = (id - 0.5) * 0.07 + 0.02 * slub
+    Tx { h, r: t * (1.0 + hue), g: t, b: t * (1.0 - hue), ro: 0.9 + 0.06 * hair }
+}
+/// Old pine and oak: long plates with deep dark cracks between them, flaking along the edges.
+priv fn bark(u: f32, v: f32) -> Tx {
+    let w = fb(191u32, u, v, 5i32, 3i32, 5u32, 0.55); let w2 = fb(192u32, u, v, 8i32, 4i32, 4u32, 0.55); let a = u + w * 0.030; let b = v + w2 * 0.05; let c = wo(193u32, a, b, 8i32, 3i32, 0.95); let d = wo(194u32, a + 0.13, b, 17i32, 6i32, 0.95); let e = c.f2 - c.f1; let e2 = d.f2 - d.f1
+    let rough = fb(195u32, u, v, 22i32, 9i32, 5u32, 0.62); let pl = ramp(0.03, 0.26, e + 0.05 * rough); let p2 = ramp(0.0, 0.16, e2 + 0.05 * rough); let fib = fb(196u32, u + w * 0.012, v, 120i32, 14i32, 4u32, 0.62); let fl2 = rg(197u32, u + w * 0.02, v, 14i32, 11i32, 4u32)
+    let top = pl * (0.55 + 0.45 * p2); let h = 0.026 * pl + 0.009 * p2 * pl + 0.0042 * fib + 0.006 * rough * top + 0.007 * fl2 * pl + 0.006 * (c.id - 0.5)
+    let t = (0.34 + 0.68 * top) * (0.86 + 0.26 * d.id) * (1.0 + 0.16 * fib + 0.16 * rough) + 0.14 * fl2 * top; let li = ramp(0.45, 0.8, fb(198u32, u, v, 6i32, 6i32, 5u32, 0.6)) * top * 0.5; let warm = 0.12 * (1.0 - top) + 0.05 * (c.id2 - 0.5)
+    Tx { h, r: mix(t * (1.0 + warm), 1.12, li), g: mix(t, 1.24, li), b: mix(t * (1.0 - warm), 1.05, li), ro: 0.92 - 0.08 * top + 0.04 * fib }
+}
+/// Mud frozen hard, stones held in it, skins of ice in the dips.
+priv fn gravel(u: f32, v: f32) -> Tx {
+    let big = fb(201u32, u, v, 3i32, 3i32, 5u32, 0.58); let mud = fb(202u32, u, v, 16i32, 16i32, 5u32, 0.62); let fine = fb(203u32, u, v, 120i32, 120i32, 3u32, 0.7); let h = 0.012 * big + 0.0065 * mud + 0.0012 * fine; let t = 0.74 + 0.10 * mud + 0.13 * fine + 0.08 * big; let hr = 0.07f32; let ro = 0.9f32; let top = h
+    for k in 0..4 {
+        let n = [13i32, 26i32, 48i32, 90i32][k]; let rag = 0.05 * fb(204u32 + k.to_u32(), u, v, n * 3i32, n * 3i32, 2u32, 0.6); let c = wo(208u32 + k.to_u32() * 5u32, u, v, n, n, 0.85); if c.id2 > [0.55f32, 0.62, 0.7, 0.75][k] + 0.22 * big { continue }
+        let an = c.id2 * 17.0; let ca = cs(an); let sa = sn(an); let sx = (c.dx * ca + c.dy * sa) / (0.30 + 0.15 * c.id); let sy = (c.dy * ca - c.dx * sa) / (0.24 + 0.12 * fr(c.id * 7.3)); let q = std.f32.pow(ab(sx), 2.5) + std.f32.pow(ab(sy), 2.5) + rag * 2.0; if q > 1.0 { continue }
+        let size = 1.8 / n.to_f32() * 0.3; let sh = 0.012 * big + size * (0.75 * sq(1.0 - q) - 0.16 + 0.2 * c.id); if sh > top { top = sh; let g2 = fb(230u32 + k.to_u32(), u, v, 100i32, 100i32, 3u32, 0.65); t = mix(0.72, 1.62, fr(c.id * 13.7)) * (1.0 + 0.10 * g2) * (0.72 + 0.28 * sq(1.0 - q)); hr = (fr(c.id * 5.3) - 0.45) * 0.22; ro = 0.72 - 0.12 * c.id }
+    }
+    h = top; let lvl = 0.012 * big + 0.0065 * mud; let ice = ramp(0.0045, 0.001, lvl + 0.0105) * ramp(0.004, 0.0, h - lvl - 0.001)
+    let fl2 = ramp(0.2, 0.8, fb(240u32, u, v, 30i32, 30i32, 4u32, 0.65)); h = mix(h, mx(h, -0.0072 + 0.0003 * fl2), ice); let ic = 0.95 + 0.5 * fl2
+    Tx { h, r: mix(t * (1.0 + hr), ic * 0.9, ice * 0.8), g: mix(t, ic, ice * 0.8), b: mix(t * (1.0 - hr), ic * 1.12, ice * 0.8), ro: mix(ro, 0.14 + 0.2 * fl2, ice) }
+}
+/// Town stone: squared blocks in courses of different heights, thin joints, tooled faces with a smooth margin, soot under the ledges.
+priv fn ashlar(u: f32, v: f32) -> Tx {
+    let tops: [f32; 8] = [0.0, 0.15, 0.275, 0.425, 0.575, 0.70, 0.85, 1.0]; let wob = fb(251u32, u, v, 10i32, 10i32, 3u32, 0.5); let y = fr(v + wob * 0.0006); let r = 0u64; for k in 0..7 { if y >= tops[k] { r = k } }; let y0 = tops[r]; let y1 = tops[r + 1]; let ri = r.to_i32()
+    let n = [4i32, 5i32, 4i32, 3i32, 5i32, 4i32, 4i32][r]; let x = (u + wob * 0.0005) * n.to_f32() + hs(252u32, ri, 0i32); let cf = fl(x); let c0 = wr(cf.to_i32(), n); let f = x - cf; let e0 = (hs(253u32, c0, ri) - 0.5) * 0.42; let e1 = (hs(253u32, wr(c0 + 1i32, n), ri) - 0.5) * 0.42; let c = c0; let lo = e0; let hi = 1.0 + e1
+    if f < e0 { c = wr(c0 - 1i32, n); lo = (hs(253u32, c, ri) - 0.5) * 0.42 - 1.0; hi = e0 } else if f > 1.0 + e1 { c = wr(c0 + 1i32, n); lo = 1.0 + e1; hi = 2.0 + (hs(253u32, wr(c0 + 2i32, n), ri) - 0.5) * 0.42 }
+    let id = hs(254u32, c, ri); let id2 = hs(255u32, c, ri); let id3 = hs(256u32, c, ri); let ex = mn(f - lo, hi - f) * 2.4 / n.to_f32(); let ey = mn(y - y0, y1 - y) * 2.4; let gr = fb(257u32, u, v, 90i32, 90i32, 4u32, 0.65); let rag = fb(258u32, u, v, 40i32, 40i32, 3u32, 0.6)
+    let j = 0.0038 + 0.0009 * rag; let rr = 0.012; let ax = mx(0.0, rr - (ex - j)); let ay = mx(0.0, rr - (ey - j)); let d = rr - sq(ax * ax + ay * ay); let bite = ramp(0.35, 0.85, fb(259u32, u, v, 18i32, 18i32, 4u32, 0.6)) * ramp(0.026, 0.0, d); let on = ramp(0.0, 0.0055, d - 0.004 * bite); let round = ramp(0.0, 0.018, d - 0.006 * bite)
+    // Tooling: slanting chisel strokes, a different slant for each block, none in the margin.
+    let sl = if id2 > 0.5 { 1.0f32 } else { -1.0 }; let st = sn(TAU * (v * 62.0 + sl * u * 40.0 + 0.55 * fb(260u32, u, v, 16i32, 16i32, 3u32, 0.6))); let tool = ramp(0.030, 0.040, mn(ex, ey)) * ramp(0.25, 0.4, id3) * (0.35 + 0.65 * ramp(-0.4, 0.5, fb(261u32, u, v, 7i32, 7i32, 3u32, 0.5))); let bed = fb(262u32, u + id * 0.7, v + id2 * 0.6, 5i32, 26i32, 5u32, 0.55); let pit = ramp(0.55, 0.95, fb(263u32, u, v, 48i32, 48i32, 3u32, 0.6))
+    let h = on * (0.004 + 0.006 * round + 0.003 * (id - 0.5) + 0.0008 * st * tool + 0.0006 * gr - 0.0008 * pit + 0.0010 * bed) + (1.0 - on) * (0.0006 * gr) - 0.0016 * bite
+    let soot = ramp(-0.1, 0.9, fb(264u32, u, v, 9i32, 3i32, 5u32, 0.6)) * ramp(0.075, 0.0, y - y0) + 0.5 * ramp(0.2, 0.9, fb(265u32, u, v, 3i32, 3i32, 5u32, 0.6)); let tone = (0.80 + 0.36 * id + 0.09 * bed + 0.08 * gr + 0.045 * st * tool - 0.12 * pit - 0.06 * bite) * (1.0 - 0.2 * soot); let hue = (id2 - 0.5) * 0.12 + 0.05 * bed; let m = 0.66 + 0.08 * gr
+    Tx { h, r: mix(m, tone * (1.0 + hue), on), g: mix(m * 0.98, tone, on), b: mix(m * 0.95, tone * (1.0 - hue), on), ro: mix(0.93, 0.8 + 0.07 * gr - 0.05 * (1.0 - tool), on) }
+}
+
+priv fn texel(k: u32, u: f32, v: f32) -> Tx {
+    match k { 0u32 => snow(u, v), 1u32 => asphalt(u, v), 2u32 => ice(u, v), 3u32 => grass(u, v), 4u32 => rock(u, v), 5u32 => brick(u, v), 6u32 => wood(u, v), 7u32 => paint(u, v), 8u32 => plaster(u, v), 9u32 => slate(u, v), 10u32 => cobble(u, v), 11u32 => iron(u, v), 12u32 => fabric(u, v), 13u32 => bark(u, v), 14u32 => gravel(u, v), _ => ashlar(u, v) }
+}
+
+// ------------------------------------------------------------------ the kernels, run across the cores
+@derive(Copy)
+priv struct Tall { k: u32, inv: f32 }
+impl bloodshot.PixelKernel<f32> for Tall { fn eval(q: Tall, x: u32, y: u32) -> f32 { texel(q.k, (x.to_f32() + 0.5) * q.inv, (y.to_f32() + 0.5) * q.inv).h } }
+@derive(Copy)
+priv struct Tint { k: u32, inv: f32 }
+impl bloodshot.PixelKernel<bloodshot.Rgba2D> for Tint { fn eval(q: Tint, x: u32, y: u32) -> bloodshot.Rgba2D { let t = texel(q.k, (x.to_f32() + 0.5) * q.inv, (y.to_f32() + 0.5) * q.inv); bloodshot.Rgba2D { r: t.r, g: t.g, b: t.b, a: t.ro } } }
+
+priv fn mean(a: [f32]) -> f32 { let s = 0.0f64; for i in 0..a.len { s += a[i].to_f64() }; (s / a.len.to_f64()).to_f32() }
+/// The value that this share of the texels lies under.
+priv fn under(a: [f32], share: f32) -> f32 {
+    let lo = a[0]; let hi = a[0]; for i in 0..a.len { lo = mn(lo, a[i]); hi = mx(hi, a[i]) }; let bins = Vec.filled<u32>(4096, 0u32); let s = 4095.0 / mx(1.0e-9, hi - lo); for i in 0..a.len { let b = ((a[i] - lo) * s).to_u64(); bins[b] = bins[b] + 1u32 }
+    let want = (a.len.to_f32() * share).to_u32(); let n = 0u32; for i in 0..4096 { n += bins[i]; if n >= want { return lo + i.to_f32() / s } }; hi
+}
+
+/// Spread evenly over 0..1, whatever it was.
+priv fn level(mut a: Vec<f32>, soft: f32) {
+    let lo = a[0]; let hi = a[0]; for i in 0..a.len() { lo = mn(lo, a[i]); hi = mx(hi, a[i]) }; let bins = Vec.filled<u32>(65536, 0u32); let s = 65535.0 / mx(1.0e-9, hi - lo); for i in 0..a.len() { let b = ((a[i] - lo) * s).to_u64(); bins[b] = bins[b] + 1u32 }
+    let run = 0.0f32; let cum = Vec.filled<f32>(65536, 0.0f32); let k = 1.0 / a.len().to_f32(); for i in 0..65536 { run += bins[i].to_f32() * k; cum[i] = run }
+    for i in 0..a.len() { let q = (a[i] - lo) * s; a[i] = mix(sat((a[i] - lo) / (hi - lo)), cum[q.to_u64()], soft) }
+}
+@derive(Copy)
+priv struct Fog { s: u32, n: i32, oct: u32, gain: f32, inv: f32 }
+impl bloodshot.PixelKernel<f32> for Fog { fn eval(q: Fog, x: u32, y: u32) -> f32 { fb(q.s, (x.to_f32() + 0.5) * q.inv, (y.to_f32() + 0.5) * q.inv, q.n, q.n, q.oct, q.gain) } }
+@derive(Copy)
+priv struct Glint { inv: f32, what: u32 }
+impl bloodshot.PixelKernel<f32> for Glint {
+    fn eval(q: Glint, x: u32, y: u32) -> f32 {
+        if q.what == 3u32 { return hs(333u32, x.to_i32(), y.to_i32()) }
+        let c = wo(301u32, (x.to_f32() + 0.5) * q.inv, (y.to_f32() + 0.5) * q.inv, 128i32, 128i32, 0.92)
+        if q.what == 0u32 { let on = ramp(0.45, 1.0, c.id2); let r = 0.16 + 0.24 * c.id; return on * on * (1.0 - ramp(r * 0.35, r + 0.12, c.f1)) }
+        let a = fr(c.id * 91.7) * TAU; let l = sq(fr(c.id2 * 57.3)); if q.what == 1u32 { 0.5 + 0.5 * l * cs(a) } else { 0.5 + 0.5 * l * sn(a) }
+    }
+}
+/// noise: four mists at four sizes. sparkle: glints in R, the way each faces in GB, even-tempered grain in A.
+priv fn helpers(dir: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } {
+    let z = 512u32; let inv = 1.0 / 512.0; let n: Vec<bloodshot.Field2D> = []; for (s, f, o, g) in [(311u32, 4i32, 6u32, 0.5f32), (321u32, 9i32, 5u32, 0.55), (331u32, 20i32, 4u32, 0.55), (341u32, 48i32, 3u32, 0.6)] { let a = bloodshot.Field2D.bake_par(z, z, Fog { s, n: f, oct: o, gain: g, inv }); level(mut a.data, 0.72); n.push(move a) }
+    let k: Vec<bloodshot.Field2D> = []; for w in 0u32..4u32 { k.push(bloodshot.Field2D.bake_par(z, z, Glint { inv, what: w })) }
+    for r in 0..14 { let soft = k[3].blur_gaussian(1.5, .Repeat); let d = k[3].sub(soft); level(mut d.data, 1.0); k[3] = move d }
+    let a: Vec<u8> = []; let b: Vec<u8> = []; for i in 0u64..262144u64 { for c in 0u64..4u64 { a.push((sat(n[c].data[i]) * 255.0 + 0.5).to_u8()); b.push((sat(k[c].data[i]) * 255.0 + 0.5).to_u8()) } }
+    try { std.sys.Fs.write("$dir/noise.rgba", a)?; std.sys.Fs.write("$dir/sparkle.rgba", b)? } catch { std.sys.IoError { .. } => std.sys.Stdio.eprintln("could not write the helpers") }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } { provide { std.tasks.PoolTasks } { bake(std.os.args()) } }
+}
+priv fn bake(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } {
+    let dir = if args.len() > 0 { args[0].clone() } else { "." }; let only = if args.len() > 1 { args[1].clone() } else { "" }; let big = 2048u32; let out = 1024u32
+    if only == "" || only == "helpers" { helpers(dir) }
+    for k in 0u32..16u32 {
+        if only != "" && only != NAMES[k.to_u64()] { continue }
+        let m = TILE_M[k.to_u64()]; let inv = 1.0 / big.to_f32()
+        let tall = bloodshot.Field2D.bake_par(big, big, Tall { k, inv }).resize(out, out, .Area, .Repeat); let tint = bloodshot.Color2D.bake_par(big, big, Tint { k, inv }).resize(out, out, .Area, .Repeat)
+        // Slopes: metres of height for each metre along. Corners shut in by what stands round them, at three widths.
+        let px = m / out.to_f32(); let nrm = tall.to_normal(PUSH[k.to_u64()] / px, .Repeat); let ao = Vec.filled<f32>((out * out).to_u64(), 0.0f32)
+        for w in 0..4 { let sig = [1.4f32, 4.0, 11.0, 28.0][w]; let soft = tall.blur_gaussian(sig, .Repeat); let gain = [0.30f32, 0.42, 0.42, 0.30][w] / (sig * px); for i in 0..ao.len() { ao[i] = ao[i] + mx(0.0, soft.data[i] - tall.data[i]) * gain } }
+        let lo = under(tall.data.view_of(), 0.002); let hi = under(tall.data.view_of(), 0.998); let kr = 0.5 / mean(tint.r.view_of()); let kg = 0.5 / mean(tint.g.view_of()); let kb = 0.5 / mean(tint.b.view_of())
+        let a: Vec<u8> = []; let b: Vec<u8> = []
+        for i in 0..ao.len() {
+            for f in [tint.r[i] * kr, tint.g[i] * kg, tint.b[i] * kb, tint.a[i]] { a.push((sat(f) * 255.0 + 0.5).to_u8()) }
+            for f in [nrm.r[i] * 0.5 + 0.5, nrm.g[i] * 0.5 + 0.5, std.f32.exp(-ao[i]), (tall.data[i] - lo) / (hi - lo)] { b.push((sat(f) * 255.0 + 0.5).to_u8()) }
+        }
+        let nm = NAMES[k.to_u64()]
+        try { std.sys.Fs.write("$dir/$nm.surface.rgba", a)?; std.sys.Fs.write("$dir/$nm.bump.rgba", b)? } catch { std.sys.IoError { .. } => std.sys.Stdio.eprintln("could not write $dir/$nm") }
+        std.sys.Stdio.eprintln("$nm: tile $m m, relief ${(hi - lo) * 1000.0} mm")
+    }
+    0u8
+}

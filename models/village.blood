@@ -1,0 +1,386 @@
+/// Little Mither: cottages, the pub, the church, the depot, and everything that stands about between them.
+/// Houses are laid out in plan (door on +Z) and put together from the same few masons' parts: walls with holes in them, windows, doors, slates, chimneys, snow.
+/// Every helper asks the builder whether it is making the near version or the far one, so each `_far` is the same house with the fiddly bits left off.
+namespace bloodshot.tfd
+
+// ------------------------------------------------------------------ the builder's yard
+pub struct VBin { pub node: str, pub mat: str, pub mesh: bloodshot.Mesh3D, pub dye: Vec<u32> = [] }
+/// A pile of parts sorted by node and material. `at` moves everything put in it. A colour of 0 means "whatever the weather does to it".
+pub struct Vb { pub bins: Vec<VBin> = [], pub far: bool = false, pub at: bloodshot.Transform3D, pub smoke: Vec<bloodshot.V3> = [] }
+pub fn vb(far: bool) -> Vb { Vb { far, at: at(0.0, 0.0, 0.0) } }
+pub fn Vb.bin(mut b: Vb, node: str, mat: str) -> u64 {
+    for i in 0..b.bins.len() { if b.bins[i].node == node && b.bins[i].mat == mat { return i } }
+    b.bins.push(VBin { node: node.clone(), mat: mat.clone(), mesh: mesh() }); b.bins.len() - 1
+}
+pub fn Vb.put(mut b: Vb, node: str, mat: str, m: bloodshot.Mesh3D, x: bloodshot.Transform3D, c: u32) {
+    let k = b.bin(node, mat); let t = b.at.compose(x); b.bins[k].mesh.push_mesh(m, t)
+    let n = b.bins[k].mesh.positions.len(); while b.bins[k].dye.len() < n { b.bins[k].dye.push(c) }
+}
+/// Coloured corner by corner, asked in the part's own space.
+pub fn Vb.inked(mut b: Vb, node: str, mat: str, m: bloodshot.Mesh3D, x: bloodshot.Transform3D, f: (bloodshot.V3, bloodshot.V3) -> u32) {
+    let k = b.bin(node, mat); let t = b.at.compose(x); b.bins[k].mesh.push_mesh(m, t)
+    for i in 0..m.positions.len() { b.bins[k].dye.push(f(m.positions[i], m.normals[i])) }
+}
+pub fn Vb.box(mut b: Vb, node: str, mat: str, x: bloodshot.Transform3D, lo: bloodshot.V3, hi: bloodshot.V3, r: f32, c: u32) { let m = mesh(); vbar(mut m, lo, hi, if b.far { 0.0 } else { r }); b.put(node, mat, m, x, c) }
+/// The same for things fixed to a wall: no back.
+pub fn Vb.fix(mut b: Vb, node: str, mat: str, x: bloodshot.Transform3D, lo: bloodshot.V3, hi: bloodshot.V3, r: f32, c: u32) { let m = mesh(); fbar(mut m, lo, hi, if b.far { 0.0 } else { r }); b.put(node, mat, m, x, c) }
+pub fn here() -> bloodshot.Transform3D { at(0.0, 0.0, 0.0) }
+pub fn vy(deg: f32, p: bloodshot.V3) -> bloodshot.Transform3D { turn(v(0.0, 1.0, 0.0), deg, p) }
+/// Damp and green at the foot, soot and lichen higher up, honey where the sun gets it.
+pub fn weather(mat: str, q: bloodshot.V3, n: bloodshot.V3) -> u32 {
+    if mat == "ashlar" || mat == "ashlar_dark" || mat == "rock" || mat == "plaster" {
+        let foot = ramp(1.3, 0.05, q.y + 0.35 * fuzz(q, 1.7)); if foot > 0.08 { return ink(0x4C5040, 0.55 * foot) }
+        let f = fuzz(q, 0.9); if f > 0.12 { return ink(0x57504A, 0.42 * ramp(0.12, 0.75, f)) }
+        return ink(0xC9AE7C, 0.38 * ramp(-0.05, -0.75, f))
+    }
+    if mat == "slate" { let f = fuzz(q, 1.4); return if f > 0.3 { ink(0x7C8468, 0.35 * ramp(0.3, 0.8, f)) } else { 0u32 } }
+    if mat == "iron" || mat == "paint_black" { return ink(0x6A4028, 0.35 * ramp(0.35, 0.95, fuzz(q, 5.0))) }
+    if mat == "wood" || mat == "wood_dark" || mat == "wood_pale" { return ink(0x3C342C, 0.35 * ramp(0.1, 0.9, fuzz(q, 2.3)) + 0.3 * ramp(0.5, 0.0, q.y)) }
+    0u32
+}
+pub fn Vb.done(mut b: Vb, name: str) -> Model {
+    let m = Model { name: name.clone() }
+    for i in 0..b.bins.len() {
+        let o = mesh(); put(mut o, b.bins[i].mesh, here()); let d: Vec<u32> = []
+        for k in 0..o.positions.len() { let c = b.bins[i].dye[k]; d.push(if c == 0u32 { weather(b.bins[i].mat, o.positions[k], o.normals[k]) } else { c }) }
+        m.parts.push(Part { node: b.bins[i].node.clone(), mat: b.bins[i].mat.clone(), mesh: move o, dye: move d })
+    }
+    m
+}
+pub fn vquad(mut m: bloodshot.Mesh3D, a: bloodshot.V3, b: bloodshot.V3, c: bloodshot.V3, d: bloodshot.V3) { flat3(mut m, a, b, c); flat3(mut m, a, c, d) }
+/// A box with one flat chamfer along every edge, 44 triangles. (The kit's rounded one costs 108.)
+pub fn vbar(mut m: bloodshot.Mesh3D, lo: bloodshot.V3, hi: bloodshot.V3, r0: f32) {
+    let r = mn(r0, 0.45 * mn(hi.x - lo.x, mn(hi.y - lo.y, hi.z - lo.z))); if r <= 0.0005 { bar(mut m, lo, hi, 0.0); return }
+    let c = lo.add(hi).mul(0.5); let h = hi.sub(lo).mul(0.5); let e = v(h.x - r, h.y - r, h.z - r)
+    for s in [-1.0f32, 1.0f32] {
+        side(mut m, c.add(v(s * h.x, 0.0, 0.0)), v(0.0, e.y, 0.0), v(0.0, 0.0, e.z), v(s, 0.0, 0.0)); side(mut m, c.add(v(0.0, s * h.y, 0.0)), v(e.x, 0.0, 0.0), v(0.0, 0.0, e.z), v(0.0, s, 0.0)); side(mut m, c.add(v(0.0, 0.0, s * h.z)), v(e.x, 0.0, 0.0), v(0.0, e.y, 0.0), v(0.0, 0.0, s))
+        for t in [-1.0f32, 1.0f32] {
+            let k = r * 0.5; side(mut m, c.add(v(s * (h.x - k), t * (h.y - k), 0.0)), v(0.0, 0.0, e.z), v(-s * k, t * k, 0.0), v(s, t, 0.0)); side(mut m, c.add(v(s * (h.x - k), 0.0, t * (h.z - k))), v(0.0, e.y, 0.0), v(-s * k, 0.0, t * k), v(s, 0.0, t)); side(mut m, c.add(v(0.0, s * (h.y - k), t * (h.z - k))), v(e.x, 0.0, 0.0), v(0.0, -s * k, t * k), v(0.0, s, t))
+            for u in [-1.0f32, 1.0f32] { let a = c.add(v(s * h.x, t * e.y, u * e.z)); let b = c.add(v(s * e.x, t * h.y, u * e.z)); let d = c.add(v(s * e.x, t * e.y, u * h.z)); if s * t * u > 0.0 { flat3(mut m, a, b, d) } else { flat3(mut m, a, d, b) } }
+        }
+    }
+}
+/// A flat patch about c, a and b its half sides, turned to look along n.
+pub fn side(mut m: bloodshot.Mesh3D, c: bloodshot.V3, a: bloodshot.V3, b: bloodshot.V3, n: bloodshot.V3) { let p0 = c.sub(a).sub(b); let p1 = c.add(a).sub(b); let p2 = c.add(a).add(b); let p3 = c.sub(a).add(b); if a.cross(b).dot(n) > 0.0 { vquad(mut m, p0, p1, p2, p3) } else { vquad(mut m, p3, p2, p1, p0) } }
+/// A box against a wall: a front with chamfers, four sides, no back. 18 triangles, or 10 with r = 0.
+pub fn fbar(mut m: bloodshot.Mesh3D, lo: bloodshot.V3, hi: bloodshot.V3, r: f32) {
+    let z = hi.z - r; for (a, b, n) in [(v(lo.x, lo.y, 0.0), v(hi.x, lo.y, 0.0), 0.0f32), (v(hi.x, lo.y, 0.0), v(hi.x, hi.y, 0.0), 0.0), (v(hi.x, hi.y, 0.0), v(lo.x, hi.y, 0.0), 0.0), (v(lo.x, hi.y, 0.0), v(lo.x, lo.y, 0.0), 0.0)] {
+        let u = b.sub(a).unit(); let k = v(-u.y, u.x, 0.0).mul(r); let e = v(0.0, 0.0, 1.0); vquad(mut m, a.add(e.mul(lo.z)), b.add(e.mul(lo.z)), b.add(e.mul(z)), a.add(e.mul(z))); if r > 0.0 { vquad(mut m, a.add(e.mul(z)), b.add(e.mul(z)), b.add(k).sub(u.mul(r)).add(e.mul(hi.z)), a.add(k).add(u.mul(r)).add(e.mul(hi.z))) }
+    }
+    vquad(mut m, v(lo.x + r, lo.y + r, hi.z), v(hi.x - r, lo.y + r, hi.z), v(hi.x - r, hi.y - r, hi.z), v(lo.x + r, hi.y - r, hi.z))
+}
+pub fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<bloodshot.Point2> { let o: Vec<bloodshot.Point2> = []; o.push(pt(x0, y0)); o.push(pt(x1, y0)); o.push(pt(x1, y1)); o.push(pt(x0, y1)); o }
+pub fn vabs(x: f32) -> f32 { std.f32.abs(x) }
+
+// ------------------------------------------------------------------ snow
+/// A patch of lying snow: a pillow on a tilted rectangle. `uz` points downhill; `droop` is how far its lip hangs there.
+@derive(Copy)
+pub struct VPad { pub o: bloodshot.V3, pub ux: bloodshot.V3, pub uz: bloodshot.V3, pub hx: f32, pub hz: f32, pub t: f32, pub droop: f32 = 0.0 }
+pub struct VSnow { pub pads: Vec<VPad> = [], pub holes: Vec<bloodshot.V3> = [], pub lump: f32 = 0.05, pub seed: f32 = 0.0, pub k: f32 = 0.12 }
+impl bloodshot.SdfField for VSnow {
+    fn dist(f: VSnow, q: bloodshot.V3) -> f32 {
+        let d = 9.0f32
+        for i in 0..f.pads.len() {
+            let p = f.pads[i]; let e = q.sub(p.o); let up = p.uz.cross(p.ux); let a = e.dot(p.ux); let c = e.dot(p.uz); let n = e.dot(up)
+            if vabs(a) > p.hx + 1.2 || vabs(c) > p.hz + 1.2 || vabs(n) > p.t + 1.2 { d = mn(d, mx(mx(vabs(a) - p.hx, vabs(c) - p.hz), mx(vabs(n) - p.t, 0.6))); continue }
+            let ea = 1.0 - vabs(a) / p.hx; let ec = 1.0 - vabs(c) / p.hz; let wave = 0.5 + 0.5 * sn(a * 1.7 + f.seed * 3.0 + 1.3 * sn(a * 0.8 + f.seed))
+            let lip = ramp(p.hz - 0.42, p.hz + 0.05, c) * p.droop * (0.45 + 0.9 * wave)
+            let t = p.t * (0.66 + 0.34 * ramp(0.0, 0.35, mn(ea, ec))) * (1.0 + 0.16 * sn(a * 0.9 + c * 0.7 + f.seed * 5.0)); let r = mn(t * 0.49, mn(p.hx, p.hz) * 0.9)
+            let hz = p.hz + 0.09 * (wave - 0.5) * (if p.droop > 0.0 { 1.0 } else { 0.0 })
+            let b = bloodshot.sdf_round_box(v(a, n - t * 0.5 + lip, c), v(p.hx, t * 0.5, hz), r); d = un(d, b, f.k)
+        }
+        for i in 0..f.holes.len() { let h = f.holes[i]; let e = v(q.x - h.x, 0.0, q.z - h.z).length() - h.y; d = cut(d, -e, 0.10) }
+        d + f.lump * (0.6 * fuzz(v(q.x + f.seed, q.y, q.z), 2.1) + 0.3 * fuzz(q, 5.3))
+    }
+}
+pub fn level(c: bloodshot.V3, hx: f32, hz: f32, t: f32) -> VPad { VPad { o: c, ux: v(1.0, 0.0, 0.0), uz: v(0.0, 0.0, 1.0), hx, hz, t } }
+pub fn Vb.snow(mut b: Vb, s: VSnow, step: f32, keep: u64) {
+    if b.far { // from across the valley: one bent sheet for each patch
+        for i in 0..s.pads.len() { let q = s.pads[i]; if q.hz < 0.12 { continue }; let g = sheet(4u64, 3u64, false, 80.0, |a, c| { let x = a * 2.0 - 1.0; let z = 1.0 - c * 2.0; let sx = sn(x * 1.5708); let sz = sn(z * 1.5708); let e = mx(vabs(x), vabs(z)); v(sx * (q.hx + 0.02), if e > 0.99 { -0.10 - (if z > 0.99 { q.droop } else { 0.0 }) } else { q.t * 0.96 }, sz * (q.hz + 0.04)) }); b.put("snow", "snow", g, bloodshot.Transform3D { x: q.ux, y: q.uz.cross(q.ux), z: q.uz, origin: q.o }, ink(0xA8C4E4, 0.05)) }; return
+    }
+    let lo = v(99.0, 99.0, 99.0); let hi = v(-99.0, -99.0, -99.0)
+    for i in 0..s.pads.len() { let p = s.pads[i]; for a in [-1.0f32, 1.0f32] { for c in [-1.0f32, 1.0f32] { let e = p.o.add(p.ux.mul(p.hx * a)).add(p.uz.mul(p.hz * c)); let m = p.t + p.droop + 0.25; lo = v(mn(lo.x, e.x - m), mn(lo.y, e.y - m), mn(lo.z, e.z - m)); hi = v(mx(hi.x, e.x + m), mx(hi.y, e.y + m), mx(hi.z, e.z + m)) } } }
+    let m = carve(s, lo, hi, if b.far { step * 1.7 } else { step }, if b.far { keep / 11 } else { keep }); b.inked("snow", "snow", m, here(), |q, n| ink(0xA8C4E4, 0.30 * ramp(0.1, -0.7, n.y)))
+}
+/// A cheap little pillow of snow for a sill, a rail, a bucket: about 60 triangles.
+pub fn pillow(hx: f32, hz: f32, t: f32, seed: f32) -> bloodshot.Mesh3D {
+    let nx = if hx > 1.2 { 14u64 } else { 8u64 }
+    sheet(nx, 4u64, false, 80.0, |a, c| { let x = a * 2.0 - 1.0; let z = 1.0 - c * 2.0; let e = mx(vabs(x), vabs(z)); let sx = sn(x * 1.5708); let sz = sn(z * 1.5708); let h = std.f32.sqrt(mx(0.0, (1.0 - sx * sx * sx * sx) * (1.0 - sz * sz * sz * sz))); v(sx * hx * (1.0 + 0.04 * sn(z * 3.0 + seed)), t * h * (1.0 + 0.22 * sn(x * 4.0 + seed * 7.0)) - 0.01 - 0.02 * ramp(0.9, 1.0, e), sz * hz) })
+}
+pub fn Vb.sill(mut b: Vb, x: bloodshot.Transform3D, c: bloodshot.V3, hx: f32, hz: f32, t: f32) { if b.far { return }; let m = mesh(); put(mut m, pillow(hx, hz, t, c.x * 1.7 + c.y), at(c.x, c.y, c.z)); b.put("snow", "snow", m, x, ink(0xA8C4E4, 0.04)) }
+/// Icicles along a line, in bunches.
+pub fn Vb.icicles(mut b: Vb, x: bloodshot.Transform3D, a: bloodshot.V3, c: bloodshot.V3, n: u64, most: f32) {
+    if b.far { return }; let m = mesh()
+    for i in 0..n { let t = (i.to_f32() + 0.15 + 0.7 * rnd(i * 7 + (a.y * 31.0).to_u64())) / n.to_f32(); let g = 0.35 + 0.65 * vabs(sn(t * 11.0 + a.y)); let l = most * g * (0.25 + 0.75 * rnd(i * 13 + 5)); let q = a.add(c.sub(a).mul(t)); m.push_tube(q.add(v(0.0, 0.03, 0.0)), q.sub(v(0.0, l, 0.0)), bloodshot.TubeOptions { r0: 0.014 + 0.045 * l, r1: 0.002, segments: 5, cap: false }) }
+    b.put("snow", "ice", m, x, 0u32)
+}
+
+// ------------------------------------------------------------------ masonry
+/// A hole in a wall: 0 sash window, 1 stone-mullioned window (two or three lights), 2 door, 3 nothing but the hole, 4 plank door.
+@derive(Copy)
+pub struct VOp { pub x: f32, pub y: f32, pub w: f32, pub h: f32, pub k: u32 = 0u32, pub col: u32 = 0u32 }
+pub fn win(x: f32, y: f32, w: f32, h: f32) -> VOp { VOp { x, y, w, h } }
+pub fn mul_(x: f32, y: f32, w: f32, h: f32) -> VOp { VOp { x, y, w, h, k: 1u32 } }
+pub const CURTAINS: [u32; 6] = [0xB23A30u32, 0x34597Eu32, 0xD9A24Au32, 0x6E8B5Au32, 0xE6DCC4u32, 0x7A4A6Au32]
+/// A wall facing +Z with its outside face at z = 0, t thick, cut to an outline, with holes; then everything that goes in them.
+pub fn Vb.wall(mut b: Vb, mat: str, outline: [bloodshot.Point2], ops: [VOp], t: f32, x: bloodshot.Transform3D, inside: u32) {
+    let hs: Vec<Vec<bloodshot.Point2>> = []
+    if !b.far { for o in ops { hs.push(rect(o.x - o.w * 0.5, mx(0.05, o.y), o.x + o.w * 0.5, o.y + o.h)) } }
+    let m = bloodshot.Mesh3D.extrude_polygon(outline, hs.view_of(), bloodshot.ExtrudeOptions { depth: t, bevel: 0.0, bevel_segments: 1u32, centered: true }); let d = if b.far { m } else { dice(m, if inside != 0u32 && t > 0.45 { 1.9 } else { 1.5 }) }
+    let o = mesh(); let i = 0u64
+    while i + 2 < d.indices.len() { let q = [0u64, 0u64, 0u64]; for k in 0..3 { q[k] = d.indices[i + k].to_u64() }; if inside != 0u32 || d.normals[q[0]].z > -0.5 { smooth3(mut o, d.positions[q[0]], d.positions[q[1]], d.positions[q[2]], d.normals[q[0]], d.normals[q[1]], d.normals[q[2]]) }; i += 3 }
+    let e = x.compose(at(0.0, 0.0, -t * 0.5)); let w = b.at.compose(e)
+    b.inked("root", mat, o, e, |p, n| if inside != 0u32 && n.z < -0.5 { ink(inside, 0.80 - 0.25 * ramp(1.2, 0.1, p.y) + 0.1 * fuzz(p, 1.3)) } else { weather("ashlar", w.point(p), n) })
+    for op in ops { b.opening(op, x) }
+}
+pub fn Vb.opening(mut b: Vb, o: VOp, x: bloodshot.Transform3D) {
+    let hw = o.w * 0.5; let y0 = o.y; let y1 = o.y + o.h; let stone = "ashlar"; let pale = ink(0xC8BCA4, 0.45)
+    if o.k == 3u32 { return }
+    if b.far {
+        let g = mesh(); vquad(mut g, v(o.x - hw, y0, 0.02), v(o.x + hw, y0, 0.02), v(o.x + hw, y1, 0.02), v(o.x - hw, y1, 0.02))
+        if o.k == 2u32 || o.k == 4u32 { b.put("root", "paint", g, x, ink(o.col, 1.0)) } else { b.put("root", "window", g, x, 0u32); let s = mesh(); vquad(mut s, v(o.x - hw - 0.15, y1, 0.03), v(o.x + hw + 0.15, y1, 0.03), v(o.x + hw + 0.15, y1 + 0.2, 0.03), v(o.x - hw - 0.15, y1 + 0.2, 0.03)); vquad(mut s, v(o.x - hw - 0.12, y0 - 0.12, 0.05), v(o.x + hw + 0.12, y0 - 0.12, 0.05), v(o.x + hw + 0.12, y0, 0.05), v(o.x - hw - 0.12, y0, 0.05)); vquad(mut s, v(o.x - 0.04, y0, 0.03), v(o.x + 0.04, y0, 0.03), v(o.x + 0.04, y1, 0.03), v(o.x - 0.04, y1, 0.03)); b.put("root", stone, s, x, pale) }
+        return
+    }
+    if o.k == 2u32 || o.k == 4u32 { b.door(o, x); return }
+    // the stone round it
+    b.fix("root", stone, x, v(o.x - hw - 0.15, y0 - 0.13, -0.10), v(o.x + hw + 0.15, y0, 0.075), 0.018, pale); b.fix("root", stone, x, v(o.x - hw - 0.18, y1, -0.10), v(o.x + hw + 0.18, y1 + 0.23, 0.022), 0.012, pale)
+    if o.k == 1u32 {
+        for s in [-1.0f32, 1.0f32] { let e = o.x + s * (hw + 0.055); b.fix("root", stone, x, v(e - 0.055, y0, -0.12), v(e + 0.055, y1, 0.018), 0.010, pale) }
+        // a drip mould over the top, turned down at its ends
+        b.fix("root", stone, x, v(o.x - hw - 0.24, y1 + 0.23, 0.0), v(o.x + hw + 0.24, y1 + 0.30, 0.095), 0.015, pale); for s in [-1.0f32, 1.0f32] { b.fix("root", stone, x, v(o.x + s * (hw + 0.20) - 0.045, y1 + 0.02, 0.0), v(o.x + s * (hw + 0.20) + 0.045, y1 + 0.24, 0.085), 0.012, pale) }
+        b.sill(x, v(o.x, y1 + 0.30, 0.05), hw + 0.24, 0.06, 0.07)
+    }
+    let lights = if o.k == 1u32 { if o.w > 1.7 { 3u64 } else { 2u64 } } else { 1u64 }; let lw = o.w / lights.to_f32(); let fr = mesh(); let gl = mesh(); let cu = mesh(); let z = -0.17
+    for i in 0..lights {
+        let a = o.x - hw + i.to_f32() * lw; let c = a + lw; if i > 0 { b.fix("root", stone, x, v(a - 0.055, y0, -0.16), v(a + 0.055, y1, -0.015), 0.022, pale) }
+        let e0 = a + (if i > 0 { 0.05 } else { 0.0 }); let e1 = c - (if i + 1 < lights { 0.05 } else { 0.0 })
+        for (p0, q0, p1, q1) in [(e0, y0, e0 + 0.05, y1), (e1 - 0.05, y0, e1, y1), (e0, y0, e1, y0 + 0.06), (e0, y1 - 0.055, e1, y1)] { fbar(mut fr, v(p0, q0, z), v(p1, q1, z + 0.055), 0.0) }
+        let mid = (y0 + y1) * 0.5; if o.k == 0u32 { fbar(mut fr, v(e0, mid - 0.025, z), v(e1, mid + 0.025, z + 0.065), 0.0) }
+        let nb = if e1 - e0 > 1.0 { 3u64 } else { 2u64 }; for k in 1..nb { let g = e0 + (e1 - e0) * k.to_f32() / nb.to_f32(); fbar(mut fr, v(g - 0.012, y0, z), v(g + 0.012, y1, z + 0.035), 0.0) }
+        for g in (if o.k == 0u32 { [y0 + o.h * 0.25, y0 + o.h * 0.75, y0 + o.h * 0.75] } else { [y0 + o.h * 0.33, y0 + o.h * 0.66, y0 + o.h * 0.66] }) { fbar(mut fr, v(e0, g - 0.012, z), v(e1, g + 0.012, z + 0.035), 0.0) }
+        vquad(mut gl, v(e0, y0, z + 0.004), v(e1, y0, z + 0.004), v(e1, y1, z + 0.004), v(e0, y1, z + 0.004))
+        // curtains, drawn back
+        let ew = (e1 - e0) * 0.24; for s in [0u64, 1u64] { if lights > 1 && i > 0 && i + 1 < lights { continue }; if lights > 1 && (i == 0) != (s == 0) { continue }; let k0 = if s == 0 { e0 + 0.04 } else { e1 - 0.04 - ew }; for j in 0..4 { let f0 = k0 + ew * j.to_f32() / 4.0; let f1 = f0 + ew / 4.0; let zz = z + 0.008; vquad(mut cu, v(f0, y0 + 0.05, zz), v(f1, y0 + 0.05, zz + 0.016 * (j % 2).to_f32()), v(f1, y1 - 0.04, zz + 0.016 * (j % 2).to_f32()), v(f0, y1 - 0.04, zz)) } }
+    }
+    b.put("root", "trim", fr, x, 0u32); b.put("root", "window", gl, x, 0u32); let k = ((vabs(o.x) * 7.0 + o.y * 3.0 + o.w * 11.0).to_u64()) % 6; b.put("root", "wool_grey", cu, x, ink(CURTAINS[k], 0.95))
+    b.sill(x, v(o.x, y0, -0.02), hw + 0.10, 0.095, 0.10); b.icicles(x, v(o.x - hw - 0.1, y0 - 0.12, 0.05), v(o.x + hw + 0.1, y0 - 0.12, 0.05), 5u64, 0.16)
+}
+pub fn Vb.door(mut b: Vb, o: VOp, x: bloodshot.Transform3D) {
+    let hw = o.w * 0.5; let y0 = mx(0.05, o.y); let y1 = o.y + o.h; let pale = ink(0xC8BCA4, 0.45); let z = -0.16
+    for s in [-1.0f32, 1.0f32] { for j in 0..5 { let u = (y1 - y0) / 5.0; let lw = if j % 2 == 0 { 0.24f32 } else { 0.15 }; let e = o.x + s * hw; b.fix("root", "ashlar", x, v(mn(e, e + s * lw), y0 + u * j.to_f32(), -0.13), v(mx(e, e + s * lw), y0 + u * (j.to_f32() + 1.0) - 0.008, 0.030), 0.012, pale) } }
+    b.fix("root", "ashlar", x, v(o.x - hw - 0.26, y1, -0.13), v(o.x + hw + 0.26, y1 + 0.28, 0.040), 0.015, pale); b.fix("root", "ashlar", x, v(o.x - hw - 0.12, 0.0, -0.20), v(o.x + hw + 0.12, y0 + 0.08, 0.34), 0.03, 0u32)
+    let f = mesh(); for (p0, q0, p1, q1) in [(o.x - hw, y0, o.x - hw + 0.06, y1), (o.x + hw - 0.06, y0, o.x + hw, y1), (o.x - hw, y1 - 0.07, o.x + hw, y1)] { fbar(mut f, v(p0, q0, z - 0.02), v(p1, q1, z + 0.05), 0.006) }; b.put("root", "trim", f, x, 0u32)
+    let d = mesh(); let a = o.x - hw + 0.06; let c = o.x + hw - 0.06; let w = c - a; let b0 = y0 + 0.09; let top = y1 - 0.07; let col = ink(o.col, 0.96); let br = mesh()
+    if o.k == 4u32 {
+        let n = (w / 0.14).to_u64(); for i in 0..n { let e = a + w * i.to_f32() / n.to_f32(); fbar(mut d, v(e + 0.003, b0, z - 0.02), v(e + w / n.to_f32() - 0.003, top, z + 0.02), 0.006) }; let ir = mesh(); for y in [b0 + 0.25, top - 0.30] { fbar(mut ir, v(a, y, z + 0.018), v(a + w * 0.78, y + 0.05, z + 0.030), 0.004); for i in 0..3 { rod(mut ir, v(a + 0.1 + 0.22 * i.to_f32(), y + 0.025, z + 0.02), v(a + 0.1 + 0.22 * i.to_f32(), y + 0.025, z + 0.040), 0.012) } }
+        let ring = bloodshot.mesh_torus(0.045, 0.008, 12u64, 6u64); put(mut ir, ring, turn(v(1.0, 0.0, 0.0), 90.0, v(c - 0.12, y0 + 1.0, z + 0.035))); b.put("root", "iron", ir, x, 0u32)
+    } else {
+        fbar(mut d, v(a, b0, z - 0.02), v(c, top, z + 0.012), 0.0); let m1 = b0 + (top - b0) * 0.50; let m2 = b0 + (top - b0) * 0.58; let mid = (a + c) * 0.5
+        for (p0, q0, p1, q1) in [(a, b0, c, b0 + 0.16), (a, m1, c, m2), (a, top - 0.10, c, top), (a, b0, a + 0.10, top), (c - 0.10, b0, c, top), (mid - 0.05, b0, mid + 0.05, m1)] { fbar(mut d, v(p0, q0, z), v(p1, q1, z + 0.030), 0.004) }
+        for s in [0u64, 1u64] { let g0 = if s == 0 { a + 0.13 } else { mid + 0.08 }; let g1 = if s == 0 { mid - 0.08 } else { c - 0.13 }; fbar(mut d, v(g0, b0 + 0.20, z), v(g1, m1 - 0.04, z + 0.026), 0.012) }
+        let g = mesh(); vquad(mut g, v(a + 0.10, m2, z + 0.016), v(c - 0.10, m2, z + 0.016), v(c - 0.10, top - 0.10, z + 0.016), v(a + 0.10, top - 0.10, z + 0.016)); b.put("root", "window", g, x, 0u32); fbar(mut d, v(mid - 0.013, m2, z + 0.012), v(mid + 0.013, top - 0.10, z + 0.028), 0.0); fbar(mut d, v(a + 0.10, (m2 + top - 0.1) * 0.5 - 0.013, z + 0.012), v(c - 0.10, (m2 + top - 0.1) * 0.5 + 0.013, z + 0.028), 0.0)
+        fbar(mut br, v(mid - 0.12, m1 + 0.03, z + 0.029), v(mid + 0.12, m1 + 0.085, z + 0.037), 0.003); put(mut br, lathe([p(0.0, 0.065), p(0.024, 0.060), p(0.032, 0.044), p(0.024, 0.028), p(0.011, 0.020), p(0.030, 0.004), p(0.030, 0.0)], 12u32), turn(v(1.0, 0.0, 0.0), 90.0, v(c - 0.055, y0 + 0.98, z + 0.028)))
+    }
+    b.put("root", "paint", d, x, col); b.put("root", "brass", br, x, 0u32); b.sill(x, v(o.x, y0 + 0.08, 0.17), hw * 0.8, 0.14, 0.05)
+}
+/// Big stones up a corner, long and short by turns. The corner is at c; sx and sz say which way the walls run from it.
+pub fn Vb.quoins(mut b: Vb, c: bloodshot.V3, sx: f32, sz: f32, y0: f32, y1: f32) {
+    if b.far { return }; let n = ((y1 - y0) / 0.34).to_u64(); let u = (y1 - y0) / n.to_f32()
+    for i in 0..n { let l = if i % 2 == 0 { 0.52f32 } else { 0.26 }; let s = if i % 2 == 0 { 0.26f32 } else { 0.52 }; let y = y0 + u * i.to_f32(); let j = 0.012 * rnd(i * 3 + 1); let g = 0.020 + j; let o = c.sub(v(sx * g, 0.0, sz * g)); let e = v(c.x + sx * l, y + u - 0.012, c.z + sz * s); let m = mesh(); bar(mut m, v(mn(o.x, e.x), y, mn(o.z, e.z)), v(mx(o.x, e.x), e.y, mx(o.z, e.z)), 0.0); let r = rnd(i * 5 + 9); b.put("root", "ashlar", m, here(), if r > 0.7 { ink(0x6A5E50, 0.30) } else if r > 0.35 { ink(0xCDB68C, 0.45) } else { ink(0xBDB4A2, 0.40) }) }
+}
+/// Slates laid one at a time on a slope: from the ridge (y1 at z = 0) down to the eaves (y0 at z = run), w wide on X. Faces +Z.
+pub fn Vb.slates(mut b: Vb, w: f32, y1: f32, y0: f32, run: f32, x: bloodshot.Transform3D, base: str) {
+    let len = std.f32.sqrt(run * run + (y1 - y0) * (y1 - y0)); let dn = v(0.0, (y0 - y1) / len, run / len); let up = v(0.0, run / len, (y1 - y0) / len); let o = v(0.0, y1, 0.0)
+    let bed = mesh(); let hw = w * 0.5; let e = o.add(dn.mul(len)); vquad(mut bed, v(-hw, o.y, 0.0), v(-hw, e.y, e.z), v(hw, e.y, e.z), v(hw, o.y, 0.0)); let k = up.mul(-0.10); vquad(mut bed, v(-hw, e.y, e.z).add(k), v(-hw, o.y, 0.0).add(k), v(hw, o.y, 0.0).add(k), v(hw, e.y, e.z).add(k)); vquad(mut bed, v(-hw, e.y, e.z).add(k), v(hw, e.y, e.z).add(k), v(hw, e.y, e.z), v(-hw, e.y, e.z)); b.put("root", if b.far { base } else { "wood_dark" }, bed, x, 0u32); if b.far { return }
+    let rows = (len / 0.36).to_u64(); let c = 0u64; let s = 0.0f32
+    for r in 0..rows {
+        // big ones at the eaves, small ones at the ridge, the way they are hung here
+        let g = 0.72 + 0.56 * r.to_f32() / (rows - 1).to_f32(); let h = len / rows.to_f32() * g; let s0 = s; s += h; let s1 = if r + 1 == rows { len + 0.05 } else { s + 0.02 }
+        let n = (w / (0.52 * g + 0.10)).to_u64() + 1; let u = w / n.to_f32(); let off = if r % 2 == 0 { 0.0f32 } else { u * 0.5 }
+        for i in 0..(n + (if r % 2 == 0 { 0u64 } else { 1u64 })) {
+            c += 1; let a = mx(-hw, -hw + i.to_f32() * u - off); let z = mn(hw, -hw + (i.to_f32() + 1.0) * u - off); let j = 0.018 * rnd(c * 3); let t = 0.036 + 0.014 * rnd(c * 5 + 1); let q = s1 + j; let m = mesh()
+            let p0 = v(a + 0.004, 0.0, 0.0).add(o).add(dn.mul(s0)).add(up.mul(0.008)); let p1 = v(z - 0.004, 0.0, 0.0).add(o).add(dn.mul(s0)).add(up.mul(0.008)); let e0 = v(a + 0.004, 0.0, 0.0).add(o).add(dn.mul(q)).add(up.mul(t)); let e1 = v(z - 0.004, 0.0, 0.0).add(o).add(dn.mul(q)).add(up.mul(t + 0.006 * (rnd(c * 11) - 0.5)))
+            vquad(mut m, p0, e0, e1, p1); let k2 = up.mul(-0.030); vquad(mut m, e0, e0.add(k2), e1.add(k2), e1)
+            let l = rnd(c * 17 + 3); b.put("root", base, m, x, if l > 0.86 { ink(0x8A8F6C, 0.42) } else if l > 0.66 { ink(0x6C655A, 0.40) } else if l > 0.40 { ink(0x39424C, 0.45) } else { ink(0x77828C, 0.28) })
+        }
+    }
+}
+/// A stack with its cap and pots. y0 is where it starts, y1 the top of the stone.
+pub fn Vb.chimney(mut b: Vb, x: f32, z: f32, y0: f32, y1: f32, w: f32, d: f32, pots: u64) {
+    b.smoke.push(v(x, y1, z)); let m = mesh(); let hw = w * 0.5; let hd = d * 0.5; vbar(mut m, v(-hw, y0, -hd), v(hw, y1, hd), 0.0)
+    if !b.far { bar(mut m, v(-hw - 0.05, y1 - 0.42, -hd - 0.05), v(hw + 0.05, y1 - 0.34, hd + 0.05), 0.015); vbar(mut m, v(-hw - 0.05, y1 - 0.14, -hd - 0.05), v(hw + 0.05, y1 - 0.06, hd + 0.05), 0.015) }; bar(mut m, v(-hw - 0.09, y1 - 0.07, -hd - 0.09), v(hw + 0.09, y1 + 0.03, hd + 0.09), if b.far { 0.0 } else { 0.02 })
+    let t = if b.far { m } else { dice(m, 0.6) }; b.inked("root", "ashlar", t, at(x, 0.0, z), |q, n| ink(0x2A2622, 0.22 + 0.55 * ramp(y1 - 1.1, y1 + 0.05, q.y + 0.12 * fuzz(q, 4.0))))
+    let long = d > w; for i in 0..pots {
+        let o = (i.to_f32() - (pots - 1).to_f32() * 0.5) * 0.36; let h = 0.52 + 0.16 * rnd(i * 7 + (x * 10.0 + 90.0).to_u64()); let c = if long { v(x, y1 + 0.02, z + o) } else { v(x + o, y1 + 0.02, z) }; let g = if b.far { lathe([p(0.12, 0.0), p(0.11, h), p(0.0, h)], 5u32) } else { lathe([p(0.135, 0.0), p(0.130, 0.05), p(0.105, 0.10), p(0.098, h - 0.12), p(0.128, h - 0.09), p(0.128, h - 0.04), p(0.110, h), p(0.080, h), p(0.080, h - 0.15), p(0.0, h - 0.15)], 10u32) }; b.inked("root", "tile_red", g, at(c.x, c.y, c.z), |q, n| if q.y > h - 0.16 && v(q.x, 0.0, q.z).length() < 0.09 { ink(0x100D0B, 0.95) } else { ink(if i % 2 == 0 { 0xC48A5A } else { 0x9A4A30 }, 0.4 - 0.3 * ramp(h - 0.3, h, q.y)) })
+    }
+    if !b.far { let f = mesh(); put(mut f, pillow(hw + 0.09, hd + 0.09, 0.16, x), at(x, y1 + 0.02, z)); b.put("snow", "snow", f, here(), ink(0xA8C4E4, 0.05)) }
+}
+/// Half-round gutter along X at (y, z) and a pipe down the wall at each end asked for.
+pub fn Vb.gutter(mut b: Vb, x0: f32, x1: f32, y: f32, z: f32, wall: f32, pipes: [f32], mat: str) {
+    if b.far { return }; let m = mesh(); let n = 6u64
+    for i in 0..n { let a = 3.14159 * i.to_f32() / n.to_f32(); let c = 3.14159 * (i + 1).to_f32() / n.to_f32(); let r = 0.065f32; let p0 = v(0.0, y - sn(a) * r, z - cs(a) * r); let p1 = v(0.0, y - sn(c) * r, z - cs(c) * r); vquad(mut m, v(x0, p0.y, p0.z), v(x0, p1.y, p1.z), v(x1, p1.y, p1.z), v(x1, p0.y, p0.z)); vquad(mut m, v(x0, p0.y, p0.z), v(x1, p0.y, p0.z), v(x1, p1.y, p1.z), v(x0, p1.y, p1.z)) }
+    let k = ((x1 - x0) / 1.1).to_u64(); for i in 0..k { let g = x0 + (i.to_f32() + 0.5) * (x1 - x0) / k.to_f32(); bar(mut m, v(g - 0.015, y - 0.085, z - 0.07), v(g + 0.015, y - 0.060, z + 0.075), 0.0); bar(mut m, v(g - 0.015, y - 0.085, wall), v(g + 0.015, y - 0.055, z - 0.06), 0.0) }
+    for px in pipes { let w = wall + 0.075; pipe(mut m, [v(px, y - 0.05, z), v(px, y - 0.18, z - 0.02), v(px, y - 0.36, w), v(px, y - 0.55, w)], 0.042, 0.042, 8u64, 2u64); m.push_tube(v(px, y - 0.5, w), v(px, 0.16, w), bloodshot.TubeOptions { r0: 0.042, r1: 0.042, segments: 8, cap: false }); for i in 0..3 { let yy = 0.5 + (y - 1.2) * i.to_f32() / 2.0; m.push_tube(v(px, yy, w), v(px, yy + 0.09, w), bloodshot.TubeOptions { r0: 0.056, r1: 0.056, segments: 8, cap: true }); bar(mut m, v(px - 0.09, yy + 0.02, wall), v(px + 0.09, yy + 0.06, w), 0.0) }; pipe(mut m, [v(px, 0.22, w), v(px, 0.13, w + 0.02), v(px, 0.08, w + 0.16)], 0.044, 0.044, 8u64, 2u64) }
+    b.put("root", mat, m, here(), 0u32)
+}
+/// Four walls with gables at +X and -X, a slate roof whose ridge runs along X, copings, kneelers and quoins. Overhang is how far the eaves stick out.
+@derive(Copy)
+pub struct VShell { pub w: f32, pub d: f32, pub eave: f32, pub ridge: f32, pub over: f32 = 0.28, pub cope: bool = true, pub mat: u32 = 0u32, pub thick: f32 = 0.42, pub inside: u32 = 0u32, pub quoin: bool = true }
+pub fn Vb.shell(mut b: Vb, s: VShell, front: [VOp], back: [VOp], left: [VOp], right: [VOp]) {
+    let hw = s.w * 0.5; let hd = s.d * 0.5; let mat = if s.mat == 1u32 { "ashlar_dark" } else if s.mat == 2u32 { "plaster" } else if s.mat == 3u32 { "rock" } else { "ashlar" }
+    let r = rect(-hw, 0.0, hw, s.eave); b.wall(mat, r.view_of(), front, s.thick, at(0.0, 0.0, hd), s.inside); b.wall(mat, r.view_of(), back, s.thick, vy(180.0, v(0.0, 0.0, -hd)), s.inside)
+    let e = if s.cope { 0.10f32 } else { 0.0 }; let g = [pt(-hd, 0.0), pt(hd, 0.0), pt(hd, s.eave + e), pt(0.0, s.ridge - 0.02 + e), pt(-hd, s.eave + e)]; b.wall(mat, g, right, s.thick, vy(90.0, v(hw, 0.0, 0.0)), s.inside); b.wall(mat, g, left, s.thick, vy(-90.0, v(-hw, 0.0, 0.0)), s.inside)
+    if s.quoin { for (x, z) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] { b.quoins(v(x * hw, 0.0, z * hd), -x, -z, 0.0, s.eave) } }
+    b.roof(s)
+}
+pub fn Vb.roof(mut b: Vb, s: VShell) {
+    let hw = s.w * 0.5; let hd = s.d * 0.5; let k = (s.ridge - s.eave) / hd; let run = hd + s.over; let y0 = s.ridge - k * run + 0.10; let y1 = s.ridge + 0.10; let w = if s.cope { s.w - 0.30 } else { s.w + 0.36 }
+    b.slates(w, y1, y0, run, here(), "slate"); b.slates(w, y1, y0, run, vy(180.0, v(0.0, 0.0, 0.0)), "slate")
+    // ridge stones
+    let n = if b.far { 1u64 } else { (w / 0.55).to_u64() }; for i in 0..n { let a = -w * 0.5 + w * i.to_f32() / n.to_f32(); let c = a + w / n.to_f32() - (if b.far { 0.0 } else { 0.012 }); let j = 0.014 * rnd(i * 3 + 2); let q = mesh(); let e = 0.17f32; let y = y1 + 0.055 + j; vquad(mut q, v(a, y, 0.0), v(a, y - e * k, e), v(c, y - e * k, e), v(c, y, 0.0)); vquad(mut q, v(c, y, 0.0), v(c, y - e * k, -e), v(a, y - e * k, -e), v(a, y, 0.0)); vquad(mut q, v(a, y - e * k, e), v(a, y - e * k - 0.06, e), v(c, y - e * k - 0.06, e), v(c, y - e * k, e)); vquad(mut q, v(c, y - e * k, -e), v(c, y - e * k - 0.06, -e), v(a, y - e * k - 0.06, -e), v(a, y - e * k, -e)); b.put("root", "ashlar_dark", q, here(), ink(0x6E6A62, 0.35)) }
+    if s.cope { for x in [-1.0f32, 1.0f32] { for z in [-1.0f32, 1.0f32] {
+        // coping stones up the gable, sitting on a kneeler
+        let m = if b.far { 1u64 } else { 7u64 }; let e0 = v(x * (hw - 0.13), y0 + 0.08 + k * 0.10, z * (run - 0.10)); let e1 = v(x * (hw - 0.13), y1 + 0.09, 0.0)
+        for i in 0..m { let p0 = e0.add(e1.sub(e0).mul(i.to_f32() / m.to_f32())); let p1 = e0.add(e1.sub(e0).mul((i.to_f32() + 1.0) / m.to_f32() - (if b.far { 0.0 } else { 0.004 }))); let q = mesh(); strut(mut q, p0, p1, 0.38, 0.13); b.put("root", "ashlar", q, here(), ink(if i % 2 == 0 { 0xB4A78E } else { 0x8E8474 }, 0.42)) }
+        if !b.far { let q = slab([pt(0.0, 0.0), pt(0.10, -0.16), pt(0.30, -0.22), pt(0.52, -0.42), pt(0.52, 0.10), pt(0.05, 0.10 + 0.05)], 0.40, 0.012); let t = if z > 0.0 { vy(90.0, v(e0.x, e0.y - 0.02, z * (run + 0.02))) } else { vy(-90.0, v(e0.x, e0.y - 0.02, z * (run + 0.02))) }; b.put("root", "ashlar", q, t, ink(0xB4A78E, 0.3)) }
+    } } } else {
+        // bargeboards
+        for x in [-1.0f32, 1.0f32] { for z in [-1.0f32, 1.0f32] { let q = mesh(); strut(mut q, v(x * w * 0.5, y0 - 0.03, z * run), v(x * w * 0.5, y1 - 0.03, 0.0), 0.05, 0.20); b.put("root", "trim", q, here(), 0u32) } }
+    }
+}
+/// The snow on a roof like that.
+pub fn roof_pads(mut f: VSnow, s: VShell, t: f32) {
+    let hd = s.d * 0.5; let k = (s.ridge - s.eave) / hd; let run = hd + s.over; let y0 = s.ridge - k * run + 0.12; let y1 = s.ridge + 0.12; let w = if s.cope { s.w + 0.08 } else { s.w + 0.40 }; let len = std.f32.sqrt(run * run + (y1 - y0) * (y1 - y0)) + 0.10
+    for z in [1.0f32, -1.0f32] { let dn = v(0.0, (y0 - y1) / len, z * run / len).unit(); let mid = v(0.0, y1, 0.0).add(dn.mul(len * 0.5)); f.pads.push(VPad { o: mid, ux: v(z, 0.0, 0.0), uz: dn, hx: w * 0.5, hz: len * 0.5 + 0.03, t, droop: 0.10 }) }
+}
+pub fn pad_at(x: bloodshot.Transform3D, p: VPad) -> VPad { VPad { o: x.point(p.o), ux: x.vector(p.ux), uz: x.vector(p.uz), hx: p.hx, hz: p.hz, t: p.t, droop: p.droop } }
+/// A pad on a slope that falls towards +Z from (y1, z = 0) to (y0, z = run), in the space of x.
+pub fn slope_pad(x: bloodshot.Transform3D, w: f32, y1: f32, y0: f32, run: f32, t: f32, droop: f32) -> VPad { let len = std.f32.sqrt(run * run + (y1 - y0) * (y1 - y0)); let dn = v(0.0, (y0 - y1) / len, run / len); pad_at(x, VPad { o: v(0.0, y1 + 0.02, 0.0).add(dn.mul(len * 0.5)), ux: v(1.0, 0.0, 0.0), uz: dn, hx: w * 0.5, hz: len * 0.5 + 0.04, t, droop }) }
+
+/// A gable that looks out along +Z with its own little roof: a porch, a dormer, a whole wing. Between z0 (buried in the house) and z1 (its face).
+@derive(Copy)
+pub struct VWing { pub x: f32, pub z0: f32, pub z1: f32, pub hw: f32, pub y0: f32 = 0.0, pub eave: f32, pub ridge: f32, pub over: f32 = 0.18, pub mat: u32 = 0u32, pub thick: f32 = 0.34, pub inside: u32 = 0u32, pub cope: bool = false, pub t: f32 = 0.22 }
+pub fn Vb.wing(mut b: Vb, mut f: VSnow, s: VWing, front: [VOp], side: [VOp]) {
+    let mat = if s.mat == 1u32 { "ashlar_dark" } else if s.mat == 2u32 { "plaster" } else if s.mat == 3u32 { "trim" } else { "ashlar" }
+    let g = [pt(-s.hw, s.y0), pt(s.hw, s.y0), pt(s.hw, s.eave), pt(0.0, s.ridge - 0.03), pt(-s.hw, s.eave)]; b.wall(mat, g, front, s.thick, at(s.x, 0.0, s.z1), s.inside)
+    let l = s.z1 - s.z0; let r = rect(-l * 0.5, s.y0, l * 0.5, s.eave); let zc = (s.z0 + s.z1) * 0.5; b.wall(mat, r.view_of(), side, s.thick, vy(90.0, v(s.x + s.hw, 0.0, zc)), s.inside); b.wall(mat, r.view_of(), side, s.thick, vy(-90.0, v(s.x - s.hw, 0.0, zc)), s.inside)
+    let k = (s.ridge - s.eave) / s.hw; let run = s.hw + s.over; let y1 = s.ridge + 0.05; let y0 = y1 - k * run; let w = l + 0.20
+    for a in [90.0f32, -90.0f32] { let x = vy(a, v(s.x, 0.0, zc + 0.10)); b.slates(w, y1, y0, run, x, "slate"); f.pads.push(slope_pad(x, w + 0.12, y1 + 0.05, y0 + 0.05, run, s.t, 0.07)) }
+    if s.cope { for a in [-1.0f32, 1.0f32] { let q = mesh(); strut(mut q, v(s.x + a * run, y0 + 0.10, s.z1 + 0.06), v(s.x, y1 + 0.10, s.z1 + 0.06), 0.30, 0.12); b.put("root", "ashlar", q, here(), ink(0xB4A78E, 0.4)) } } else { for a in [-1.0f32, 1.0f32] { let q = mesh(); strut(mut q, v(s.x + a * run, y0 - 0.02, s.z1 + 0.20), v(s.x, y1 - 0.02, s.z1 + 0.20), 0.045, 0.17); b.put("root", if s.mat == 3u32 { "trim" } else { "wood_dark" }, q, here(), 0u32) } }
+    if !b.far { let q = mesh(); let n = (w / 0.5).to_u64(); for i in 0..n { let a = zc + 0.10 - w * 0.5 + w * i.to_f32() / n.to_f32(); let c = a + w / n.to_f32() - 0.012; let e = 0.13f32; vquad(mut q, v(s.x, y1 + 0.05, a), v(s.x, y1 + 0.05, c), v(s.x + e, y1 + 0.05 - e * k, c), v(s.x + e, y1 + 0.05 - e * k, a)); vquad(mut q, v(s.x, y1 + 0.05, c), v(s.x, y1 + 0.05, a), v(s.x - e, y1 + 0.05 - e * k, a), v(s.x - e, y1 + 0.05 - e * k, c)) }; b.put("root", "ashlar_dark", q, here(), 0u32) }
+}
+/// A slated canopy on two oak brackets.
+pub fn Vb.canopy(mut b: Vb, mut f: VSnow, x: f32, y: f32, z: f32, w: f32) {
+    b.slates(w, y + 0.42, y, 0.95, at(x, 0.0, z), "slate"); f.pads.push(slope_pad(at(x, 0.0, z), w + 0.08, y + 0.46, y + 0.05, 0.95, 0.20, 0.06)); if b.far { return }; let m = mesh()
+    for s in [-1.0f32, 1.0f32] { let e = x + s * (w * 0.5 - 0.14); vbar(mut m, v(e - 0.045, y - 0.95, z), v(e + 0.045, y + 0.28, z + 0.10), 0.01); strut(mut m, v(e, y - 0.02, z + 0.04), v(e, y - 0.02, z + 0.84), 0.09, 0.09); pipe(mut m, [v(e, y - 0.86, z + 0.09), v(e, y - 0.46, z + 0.24), v(e, y - 0.18, z + 0.50), v(e, y - 0.05, z + 0.78)], 0.042, 0.042, 6u64, 3u64) }; vbar(mut m, v(x - w * 0.5, y - 0.07, z + 0.80), v(x + w * 0.5, y + 0.02, z + 0.90), 0.01); b.put("root", "wood", m, here(), 0u32); b.icicles(here(), v(x - w * 0.5, y - 0.02, z + 1.0), v(x + w * 0.5, y - 0.02, z + 1.0), 11u64, 0.42)
+}
+/// A lean-to full of split logs, w wide; its back is at z = 0 and it looks out along +Z.
+pub fn Vb.logs(mut b: Vb, mut f: VSnow, x: bloodshot.Transform3D, w: f32) {
+    let hw = w * 0.5; b.slates(w + 0.3, 1.95, 1.55, 0.95, x, "slate"); f.pads.push(slope_pad(x, w + 0.36, 2.0, 1.61, 0.95, 0.22, 0.08)); if b.far { b.box("root", "bark", x, v(-hw, 0.0, 0.0), v(hw, 1.4, 0.6), 0.0, ink(0xA67C4C, 0.5)); return }
+    let m = mesh(); for a in [-hw + 0.05, hw - 0.05] { vbar(mut m, v(a - 0.05, 0.0, 0.70), v(a + 0.05, 1.62, 0.80), 0.01); vbar(mut m, v(a - 0.04, 0.0, 0.0), v(a + 0.04, 1.90, 0.08), 0.0); for i in 0..5 { let y = 0.16 + i.to_f32() * 0.29; bar(mut m, v(a - 0.015, y, 0.06), v(a + 0.015, y + 0.16, 0.74), 0.0) } }; bar(mut m, v(-hw, 1.56, 0.70), v(hw, 1.66, 0.80), 0.01); bar(mut m, v(-hw, 0.08, 0.10), v(hw, 0.14, 0.68), 0.0); b.put("root", "wood", m, x, 0u32)
+    let c = 0u64; let n = ((w - 0.2) / 0.185).to_u64(); for r in 0..7 { let top = if r > 4 { (n * 2) / 3 } else { n }; for i in 0..top { c += 1; let g = 0.078 + 0.016 * rnd(c * 3); let px = -hw + 0.19 + (i.to_f32() + (if r % 2 == 0 { 0.0f32 } else { 0.5 })) * 0.182; if px > hw - 0.16 { continue }; let py = 0.225 + r.to_f32() * 0.160; let z1 = 0.62 + 0.06 * rnd(c * 7); let q = mesh(); q.push_tube(v(px, py, 0.14), v(px + 0.01, py, z1), bloodshot.TubeOptions { r0: g, r1: g, segments: 7, cap: true }); let h = rnd(c * 11); b.inked("root", "bark", q, x, |p2, nn| if nn.z > 0.5 { ink(if h > 0.5 { 0xC99A62 } else { 0xAE7E4C }, 0.85) } else { ink(0x6E5A48, 0.3) }) } }
+}
+/// A snow shovel left against a wall that faces +Z.
+pub fn Vb.shovel(mut b: Vb, x: f32, z: f32) { if b.far { return }; let m = mesh(); rod(mut m, v(x, 0.30, z + 0.26), v(x + 0.03, 1.36, z + 0.05), 0.017); vbar(mut m, v(x - 0.03, 1.34, z + 0.03), v(x + 0.09, 1.375, z + 0.065), 0.01); b.put("root", "wood_pale", m, here(), 0u32); let s = sheet(6u64, 4u64, true, 60.0, |a, c| { let e = a * 2.0 - 1.0; v(x + e * 0.17, 0.02 + c * 0.38, z + 0.33 - 0.10 * c + 0.05 * (1.0 - e * e)) }); b.put("root", "paint_red", s, here(), 0u32) }
+/// A pair of wellingtons on a step.
+pub fn Vb.wellies(mut b: Vb, c: bloodshot.V3, col: u32) { if b.far { return }; let m = mesh(); for s in [-0.065f32, 0.065f32] { pipe(mut m, [v(c.x + s, c.y + 0.36, c.z), v(c.x + s, c.y + 0.16, c.z), v(c.x + s, c.y + 0.07, c.z + 0.03), v(c.x + s * 1.2, c.y + 0.05, c.z + 0.17)], 0.055, 0.042, 8u64, 3u64) }; b.put("root", "rubber", m, here(), ink(col, 0.9)) }
+pub fn Vb.lantern(mut b: Vb, c: bloodshot.V3) { if b.far { return }; let i = mesh(); let g = mesh(); strut(mut i, c, c.add(v(0.0, 0.0, 0.20)), 0.02, 0.02); let o = c.add(v(0.0, -0.26, 0.17)); put(mut g, lathe([p(0.0, 0.0), p(0.055, 0.0), p(0.070, 0.16), p(0.0, 0.16)], 6u32), at(o.x, o.y, o.z)); put(mut i, lathe([p(0.0, 0.25), p(0.014, 0.24), p(0.030, 0.20), p(0.088, 0.160), p(0.088, 0.150), p(0.0, 0.150)], 6u32), at(o.x, o.y, o.z)); put(mut i, lathe([p(0.0, -0.03), p(0.05, -0.02), p(0.062, 0.004), p(0.0, 0.004)], 6u32), at(o.x, o.y, o.z)); for k in 0..6 { let a = k.to_f32() * 1.0472; strut(mut i, o.add(v(sn(a) * 0.056, 0.0, cs(a) * 0.056)), o.add(v(sn(a) * 0.072, 0.155, cs(a) * 0.072)), 0.010, 0.010) }; b.put("root", "iron", i, here(), 0u32); b.put("lamp", "lamp", g, here(), 0u32) }
+
+// ------------------------------------------------------------------ the houses
+pub fn cottage_a(far: bool) -> Model { // double-fronted farmhouse: stone porch, mullions, a chimney at each end, logs on the side
+    let b = vb(far); let s = VShell { w: 9.2, d: 6.8, eave: 4.75, ridge: 7.55 }; let f = VSnow { seed: 1.0 }
+    b.shell(s, [mul_(-2.85, 0.95, 1.95, 1.15), mul_(2.85, 0.95, 1.95, 1.15), VOp { x: 0.0, y: 0.05, w: 1.10, h: 2.10, k: 2u32, col: 0xA83226u32 }, mul_(-2.85, 3.15, 1.30, 1.05), win(0.0, 3.20, 0.80, 1.0), mul_(2.85, 3.15, 1.30, 1.05)], [win(-2.6, 1.0, 1.0, 1.2), win(2.2, 3.1, 0.9, 1.1), win(-2.6, 3.1, 0.9, 1.1), VOp { x: 1.4, y: 0.05, w: 0.95, h: 2.0, k: 4u32, col: 0x3F5B4Cu32 }], [win(1.2, 3.1, 0.7, 0.95)], [win(1.4, 3.1, 0.7, 0.95)])
+    roof_pads(mut f, s, 0.34); b.wing(mut f, VWing { x: 0.0, z0: 3.3, z1: 5.0, hw: 1.05, eave: 2.05, ridge: 3.0, inside: 0xD8CFBCu32, cope: true, thick: 0.28 }, [VOp { x: 0.0, y: 0.05, w: 1.15, h: 1.95, k: 3u32 }], [])
+    for x in [-3.95f32, 3.95f32] { b.chimney(x, 0.0, 6.7, 8.75, 0.75, 1.25, if x < 0.0 { 3u64 } else { 2u64 }); f.holes.push(v(x, 0.42, 0.0)) }
+    if !far { b.box("root", "ashlar", here(), v(-0.72, 0.0, 4.6), v(0.72, 0.12, 5.35), 0.03, 0u32); for a in [-0.60f32, 0.60f32] { b.box("root", "wood", here(), v(a - 0.16, 0.40, 3.45), v(a + 0.16, 0.46, 4.70), 0.012, 0u32) }; b.box("root", "ashlar", here(), v(-0.85, 2.0, 4.95), v(0.85, 2.30, 5.06), 0.02, ink(0xC8BCA4, 0.45)); let t = mesh(); put(mut t, vtext("1764", 0.16, 0.012), at(0.0, 2.50, 5.005)); b.put("root", "ashlar_dark", t, here(), ink(0x4A443C, 0.8)); b.wellies(v(-0.5, 0.12, 3.72), 0x2E4A34) }
+    b.gutter(-4.45, 4.45, 4.62, 3.72, 3.40, [-4.35f32, 4.35f32], "iron"); b.gutter(-4.45, 4.45, 4.62, -3.62, -3.4, [], "iron"); b.logs(mut f, vy(90.0, v(4.6, 0.0, 0.8)), 2.6); b.lantern(v(-0.8, 2.75, 5.0)); b.shovel(-1.45, 3.4)
+    b.icicles(here(), v(-4.4, 4.62, 3.80), v(-1.3, 4.62, 3.80), 17u64, 0.55); b.icicles(here(), v(1.3, 4.62, 3.80), v(4.4, 4.62, 3.80), 17u64, 0.65); b.icicles(here(), v(-4.4, 4.62, -3.80), v(4.4, 4.62, -3.80), 20u64, 0.5)
+    b.snow(f, 0.105, 2600u64); b.done(if far { "cottage_a_far" } else { "cottage_a" })
+}
+pub fn cottage_b(far: bool) -> Model { // limewashed, with a front wing and a slated canopy: crooked and friendly
+    let b = vb(far); let s = VShell { w: 9.4, d: 5.8, eave: 4.35, ridge: 7.0, cope: false, mat: 2u32, over: 0.34, quoin: false }; let f = VSnow { seed: 2.3 }
+    b.shell(s, [VOp { x: 0.35, y: 0.05, w: 1.05, h: 2.08, k: 4u32, col: 0x2F6E8Au32 }, win(2.75, 0.95, 1.45, 1.15), win(0.6, 2.95, 0.85, 1.0), win(3.0, 2.95, 1.05, 1.0)], [win(-2.6, 1.0, 1.0, 1.1), win(1.0, 2.9, 0.9, 1.0), win(3.0, 1.0, 0.8, 1.0)], [], [win(0.9, 2.9, 0.75, 0.95)]); roof_pads(mut f, s, 0.36)
+    b.wing(mut f, VWing { x: -2.75, z0: 0.6, z1: 4.75, hw: 1.95, eave: 4.05, ridge: 6.35, over: 0.32, mat: 2u32, t: 0.33 }, [win(0.0, 0.95, 1.55, 1.2), win(0.0, 3.05, 1.15, 1.1)], [win(-0.9, 1.05, 0.7, 1.0)])
+    b.chimney(1.7, 0.0, 6.2, 8.35, 1.35, 0.80, 3u64); f.holes.push(v(1.7, 0.62, 0.0)); b.chimney(-4.2, -0.6, 5.5, 7.75, 0.70, 0.70, 1u64); f.holes.push(v(-4.2, 0.42, -0.6)); b.canopy(mut f, 0.35, 2.50, 2.9, 1.9)
+    if !far {
+        // the stone plinth shows through the limewash, and there is a beam over each big window
+        for (x0, x1, z) in [(-0.75f32, 4.75f32, 2.9f32), (-4.72, -0.78, 4.75)] { b.box("root", "rock", here(), v(x0, 0.0, z - 0.1), v(x1, 0.42, z + 0.045), 0.03, 0u32) }; b.box("root", "rock", here(), v(-0.90, 0.0, 2.9), v(-0.755, 0.42, 4.79), 0.03, 0u32)
+        let q = mesh(); for y in [2.42f32, 4.36f32] { vbar(mut q, v(-3.75, y, 4.66), v(-1.75, y + 0.17, 4.80), 0.015) }; strut(mut q, v(-4.62, 4.02, 4.76), v(-0.88, 4.02, 4.76), 0.10, 0.16); strut(mut q, v(-2.75, 4.05, 4.76), v(-2.75, 6.2, 4.76), 0.10, 0.14); b.put("root", "wood_dark", q, here(), 0u32)
+        let bk = mesh(); vbar(mut bk, v(2.0, 0.55, 2.95), v(3.5, 0.78, 3.22), 0.012); b.put("root", "wood", bk, here(), 0u32); b.sill(here(), v(2.75, 0.77, 3.09), 0.74, 0.13, 0.10)
+    }
+    b.gutter(-0.7, 4.8, 4.18, 3.28, 2.9, [4.55f32], "paint_black"); b.gutter(-4.8, 4.8, 4.18, -3.18, -2.9, [], "paint_black"); b.lantern(v(1.25, 2.35, 2.9)); b.shovel(1.45, 2.92); b.wellies(v(-0.15, 0.13, 3.12), 0xC23A2E); b.logs(mut f, at(3.2, 0.0, -4.0), 1.0)
+    b.icicles(here(), v(-0.5, 4.15, 3.40), v(4.7, 4.15, 3.40), 26u64, 0.6); b.icicles(here(), v(-4.7, 4.15, -3.40), v(4.7, 4.15, -3.40), 20u64, 0.5)
+    b.snow(f, 0.105, 2700u64); b.done(if far { "cottage_b_far" } else { "cottage_b" })
+}
+pub fn cottage_c(far: bool) -> Model { // the weaver's house: dark stone, steep roof, two dormers, a chimney breast climbing the gable, a cart shed
+    let b = vb(far); let s = VShell { w: 8.6, d: 7.0, eave: 3.75, ridge: 7.9, mat: 1u32, over: 0.22 }; let f = VSnow { seed: 4.1 }
+    b.shell(s, [mul_(-2.45, 0.95, 2.45, 1.15), VOp { x: 0.55, y: 0.05, w: 1.05, h: 2.10, k: 2u32, col: 0xD9A02Cu32 }, mul_(2.70, 0.95, 1.45, 1.15)], [win(-2.4, 1.0, 1.1, 1.2), win(2.0, 1.0, 1.1, 1.2)], [mul_(0.0, 4.35, 1.35, 1.1)], [win(-2.2, 1.0, 0.8, 1.1)]); roof_pads(mut f, s, 0.33)
+    for x in [-2.15f32, 2.15f32] { b.wing(mut f, VWing { x, z0: 0.9, z1: 3.42, hw: 0.95, y0: 3.55, eave: 4.95, ridge: 6.0, over: 0.20, mat: 1u32, thick: 0.25 }, [mul_(0.0, 3.85, 1.15, 1.05)], []) }
+    // chimney breast on the right-hand gable, stepping in as it goes up
+    b.at = here(); for (y0, y1, hz, ex) in [(0.0f32, 2.6f32, 1.05f32, 0.75f32), (2.6, 4.9, 0.80, 0.62), (4.9, 7.6, 0.55, 0.50)] { let m = mesh(); bar(mut m, v(4.2, y0, -hz), v(4.3 + ex, y1, hz), 0.0); let e = if far { m } else { dice(m, 1.2) }; b.put("root", "ashlar_dark", e, here(), 0u32); if !far && y1 < 7.0 { for z in [-1.0f32, 1.0f32] { let q = slab([pt(0.0, 0.0), pt(ex + 0.12, 0.0), pt(ex + 0.12, 0.10), pt(0.0, 0.10)], 0.42, 0.01); b.put("root", "ashlar", q, turn(v(1.0, 0.0, 0.0), 38.0 * z, v(4.28, y1 - 0.02, z * (hz - 0.06))), ink(0xB4A78E, 0.3)) }; b.sill(here(), v(4.62, y1 + 0.09, hz - 0.10), 0.36, 0.17, 0.12); b.sill(here(), v(4.62, y1 + 0.09, -hz + 0.10), 0.36, 0.17, 0.12) } }
+    b.chimney(4.52, 0.0, 7.3, 9.15, 0.62, 1.10, 2u64); b.canopy(mut f, 0.55, 2.42, 3.5, 1.75)
+    // cart shed: a lean-to on the left with a plank door
+    let sh = VShell { w: 2.4, d: 5.0, eave: 2.1, ridge: 3.3 }; let r = rect(-1.2, 0.0, 1.2, 2.05); b.wall("rock", r.view_of(), [VOp { x: 0.0, y: 0.05, w: 1.55, h: 1.80, k: 4u32, col: 0x5E6B52u32 }], 0.35, at(-5.45, 0.0, 2.5), 0u32); let r2 = rect(-2.5, 0.0, 2.5, 2.05); b.wall("rock", r2.view_of(), [], 0.35, vy(-90.0, v(-6.65, 0.0, 0.0)), 0u32); let r3 = rect(-1.2, 0.0, 1.2, 2.05); b.wall("rock", r3.view_of(), [], 0.35, vy(180.0, v(-5.45, 0.0, -2.5)), 0u32)
+    let lx = vy(-90.0, v(-4.25, 0.0, 0.0)); for z in [-1.0f32, 1.0f32] { let m = bloodshot.Mesh3D.extrude_polygon([pt(-4.3, 2.0), pt(-4.3, 3.2), pt(-6.6, 2.05)], [], bloodshot.ExtrudeOptions { depth: 0.3, bevel: 0.0, bevel_segments: 1u32, centered: true }); b.put("root", "rock", m, at(0.0, 0.0, z * 2.34), 0u32) }; b.slates(5.4, sh.ridge, sh.eave - 0.05, 2.65, lx, "slate"); f.pads.push(slope_pad(lx, 5.5, sh.ridge + 0.05, sh.eave, 2.65, 0.30, 0.10))
+    b.gutter(-4.2, 4.2, 3.63, 3.72, 3.5, [-1.0f32, 4.0f32], "iron"); b.gutter(-4.2, 4.2, 3.63, -3.62, -3.5, [], "iron"); b.lantern(v(1.55, 2.25, 3.5)); b.shovel(-4.7, 2.52)
+    b.icicles(here(), v(-1.1, 3.6, 3.84), v(1.1, 3.6, 3.84), 12u64, 0.6); b.icicles(here(), v(3.2, 3.6, 3.84), v(4.2, 3.6, 3.84), 7u64, 0.5); b.icicles(vy(-90.0, v(0.0, 0.0, 0.0)), v(-2.6, 2.0, 6.98), v(2.6, 2.0, 6.98), 20u64, 0.4)
+    b.snow(f, 0.11, 3000u64); b.done(if far { "cottage_c_far" } else { "cottage_c" })
+}
+pub fn terrace(far: bool) -> Model { // three narrow houses under one roof, a step down the hill between each
+    let b = vb(far); let f = VSnow { seed: 6.0 }; let cols = [0x2E5B46u32, 0xB8281Cu32, 0x3C5E8Cu32]
+    for i in 0..3 {
+        let x = -5.35 + i.to_f32() * 5.35; let up = 0.0; b.at = at(x, up, 0.0); let s = VShell { w: 5.35, d: 7.0, eave: 5.05 - 0.22 * i.to_f32(), ridge: 7.7 - 0.22 * i.to_f32(), cope: i != 1, mat: if i == 1 { 2u32 } else { 0u32 }, quoin: false, over: 0.24 }
+        b.shell(VShell { w: s.w, d: s.d, eave: s.eave, ridge: s.ridge, cope: true, mat: s.mat, quoin: false, over: s.over }, [VOp { x: -1.45, y: 0.28, w: 0.98, h: 2.10, k: 2u32, col: cols[i] }, win(0.95, 1.05, 1.35, 1.35), win(-1.35, 3.25, 0.85, 1.2), win(0.95, 3.25, 1.05, 1.2)], [win(-1.2, 1.1, 0.9, 1.2), win(1.0, 3.2, 0.9, 1.1)], [], []); b.at = here()
+        let g = VShell { w: 5.35, d: 7.0, eave: s.eave, ridge: s.ridge, over: 0.24 }; let n = VSnow { seed: 6.0 }; roof_pads(mut n, g, 0.32); for q in n.pads { let r = q; r.o = r.o.add(v(x, 0.0, 0.0)); r.hx = 2.72; f.pads.push(r) }
+        b.chimney(x + 2.45, 0.0, 6.9, 9.0 - 0.22 * i.to_f32(), 0.72, 1.45, if i == 2 { 2u64 } else { 4u64 }); f.holes.push(v(x + 2.45, 0.40, 0.55)); f.holes.push(v(x + 2.45, 0.40, -0.55))
+        if !far { b.box("root", "ashlar", here(), v(x - 2.15, 0.0, 3.3), v(x - 0.75, 0.16, 4.25), 0.03, 0u32); b.box("root", "ashlar", here(), v(x - 2.05, 0.0, 3.3), v(x - 0.85, 0.32, 3.92), 0.03, 0u32); let r = mesh(); for a in [-2.10f32, -0.80f32] { rod(mut r, v(x + a, 0.1, 4.2), v(x + a, 1.02, 4.2), 0.018); pipe(mut r, [v(x + a, 1.02, 4.22), v(x + a, 1.05, 4.0), v(x + a, 1.22, 3.55)], 0.022, 0.022, 7u64, 3u64) }; b.put("root", "paint_black", r, here(), 0u32); let t = mesh(); put(mut t, vtext(["1", "2", "3"][i], 0.13, 0.010), at(x - 1.45, 2.48, 3.55)); b.put("root", "brass", t, here(), 0u32) }
+        b.gutter(x - 2.6, x + 2.6, s.eave - 0.13, 3.86 - 0.05, 3.5, [2.45f32 + x], "iron"); b.icicles(here(), v(x - 2.5, s.eave - 0.12, 3.92), v(x + 2.3, s.eave - 0.12, 3.92), 22u64, 0.55)
+    }
+    for x in [-1.0f32, 1.0f32] { for z in [-1.0f32, 1.0f32] { b.quoins(v(x * 8.025, 0.0, z * 3.5), -x, -z, 0.0, if x < 0.0 { 5.05 } else { 4.6 }) } }
+    b.snow(f, 0.115, 3400u64); b.done(if far { "terrace_far" } else { "terrace" })
+}
+pub fn vtext(s: str, h: f32, depth: f32) -> bloodshot.Mesh3D { text(s, h, depth, 0.0) }
+
+pub fn make_village(name: str) -> Option<Model> {
+    let far = name.ends_with("_far")
+    if name.starts_with("cottage_a") { return .Some(cottage_a(far)) }
+    if name.starts_with("cottage_b") { return .Some(cottage_b(far)) }
+    if name.starts_with("cottage_c") { return .Some(cottage_c(far)) }
+    if name.starts_with("terrace") { return .Some(terrace(far)) }
+    if name == "depot" { return .Some(depot()) }
+    if name.starts_with("street_lamp") { return .Some(street_lamp(far)) }
+    if name.starts_with("wall_stone") { return .Some(wall_stone(far)) }
+    if name == "lamp_modern" { return .Some(lamp_modern()) }
+    if name == "phone_box" { return .Some(phone_box()) }
+    if name == "post_box" { return .Some(post_box()) }
+    if name == "bench" { return .Some(bench()) }
+    if name == "fence_post_rail" { return .Some(fence_post_rail()) }
+    if name == "gate" { return .Some(gate()) }
+    if name == "signpost" { return .Some(signpost()) }
+    if name == "notice_board" { return .Some(notice_board()) }
+    if name == "bin" { return .Some(bin()) }
+    if name == "telegraph_pole" { return .Some(telegraph_pole()) }
+    if name == "snowman" { return .Some(snowman()) }
+    if name == "washing_line" { return .Some(washing_line()) }
+    if name == "brazier" { return .Some(brazier()) }
+    if name == "grit_bin" { return .Some(grit_bin()) }
+    if name == "barrel_planter" { return .Some(barrel_planter()) }
+    if name == "well" { return .Some(well()) }
+    if name == "swing" { return .Some(swing()) }
+    if name == "bus_stop" { return .Some(bus_stop()) }
+    if name == "bus_shelter" { return .Some(bus_shelter()) }
+    if name == "pub" { return .Some(pub_house()) }
+    if name == "church" { return .Some(church()) }
+    if name == "shop" { return .Some(shop()) }
+    if name == "school" { return .Some(school()) }
+    if name == "bandstand" { return .Some(bandstand()) }
+    if name == "bridge" { return .Some(bridge()) }
+    if name.starts_with("car_a") { return .Some(car(0u32, far, name)) }
+    if name.starts_with("car_b") { return .Some(car(1u32, far, name)) }
+    if name == "van" || name == "van_far" { return .Some(van(far, name)) }
+    if name == "tractor" { return .Some(tractor()) }
+    if name == "caravan" { return .Some(caravan()) }
+    if name == "tea_stall" { return .Some(tea_stall()) }
+    .None
+}
+pub const VILLAGE: [str; 47] = ["car_a", "car_b", "van", "tractor", "caravan", "car_a_far", "car_b_far", "van_far", "pub", "church", "shop", "school", "bandstand", "bridge", "depot", "cottage_a", "cottage_b", "cottage_c", "terrace", "street_lamp", "wall_stone", "phone_box", "post_box", "bench", "fence_post_rail", "gate", "signpost", "notice_board", "bin", "telegraph_pole", "snowman", "washing_line", "brazier", "grit_bin", "barrel_planter", "well", "swing", "bus_stop", "bus_shelter", "tea_stall", "lamp_modern", "cottage_a_far", "cottage_b_far", "cottage_c_far", "terrace_far", "street_lamp_far", "wall_stone_far"]

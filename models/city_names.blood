@@ -1,0 +1,49 @@
+/// What Great Mither is made of, by name.
+namespace bloodshot.tfd
+pub const CITY: [str; 43] = ["block_a", "block_a_far", "block_b", "block_b_far", "block_c", "block_c_far", "block_d", "block_d_far", "hotel_grand", "hotel_grand_far", "store", "store_far", "cinema", "cinema_far", "clock_tower", "clock_tower_far", "library", "library_far", "station_hall", "station_hall_far", "chimney", "chimney_far", "gasworks", "gasworks_far", "viaduct_arch", "viaduct_arch_far", "tram", "bus", "taxi", "statue", "fountain", "kiosk", "traffic_light", "city_lamp", "billboard", "roof_tank", "roof_shed", "skylight", "aerial_set", "flagpole", "tram_wire_post", "arcade_gate", "market_stall"]
+pub fn make_city(name: str) -> Option<Model> {
+    if name == "block_a" { return .Some(block_a(false)) }
+    if name == "block_a_far" { return .Some(block_a(true)) }
+    if name == "block_b" { return .Some(block_b(false)) }
+    if name == "block_b_far" { return .Some(block_b(true)) }
+    if name == "block_c" { return .Some(block_c(false)) }
+    if name == "block_c_far" { return .Some(block_c(true)) }
+    if name == "block_d" { return .Some(block_d(false)) }
+    if name == "block_d_far" { return .Some(block_d(true)) }
+    if name == "hotel_grand" { return .Some(hotel(false)) }
+    if name == "hotel_grand_far" { return .Some(hotel(true)) }
+    if name == "store" { return .Some(store(false)) }
+    if name == "store_far" { return .Some(store(true)) }
+    if name == "cinema" { return .Some(cinema(false)) }
+    if name == "cinema_far" { return .Some(cinema(true)) }
+    if name == "clock_tower" { return .Some(clock_tower(false)) }
+    if name == "clock_tower_far" { return .Some(clock_tower(true)) }
+    if name == "library" { return .Some(library(false)) }
+    if name == "library_far" { return .Some(library(true)) }
+    if name == "station_hall" { return .Some(station_hall(false)) }
+    if name == "station_hall_far" { return .Some(station_hall(true)) }
+    if name == "chimney" { return .Some(chimney(false)) }
+    if name == "chimney_far" { return .Some(chimney(true)) }
+    if name == "gasworks" { return .Some(gasworks(false)) }
+    if name == "gasworks_far" { return .Some(gasworks(true)) }
+    if name == "viaduct_arch" { return .Some(viaduct(false)) }
+    if name == "viaduct_arch_far" { return .Some(viaduct(true)) }
+    if name == "tram" { return .Some(tram()) }
+    if name == "bus" { return .Some(citybus()) }
+    if name == "taxi" { return .Some(taxi()) }
+    if name == "statue" { return .Some(statue()) }
+    if name == "fountain" { return .Some(fountain()) }
+    if name == "kiosk" { return .Some(kiosk()) }
+    if name == "traffic_light" { return .Some(traffic_light()) }
+    if name == "city_lamp" { return .Some(city_lamp()) }
+    if name == "billboard" { return .Some(billboard()) }
+    if name == "roof_tank" { let l = Lot {}; l.join(water_tank(false), at(0.0, 0.0, 0.0)); return .Some(l.done("roof_tank", 0.4)) }
+    if name == "roof_shed" { return .Some(roof_shed()) }
+    if name == "skylight" { return .Some(skylight()) }
+    if name == "aerial_set" { return .Some(aerial_set()) }
+    if name == "flagpole" { return .Some(flagpole()) }
+    if name == "tram_wire_post" { return .Some(tram_wire_post()) }
+    if name == "arcade_gate" { return .Some(arcade_gate()) }
+    if name == "market_stall" { return .Some(market_stall()) }
+    .None
+}
