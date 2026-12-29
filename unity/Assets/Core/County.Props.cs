@@ -39,7 +39,7 @@ namespace TenFoot
                 foreach (var (x, z, yaw) in new[] { (152f, 572f, 130f), (158, 580, 130), (146, 564, 130), (322, 574, 178), (334, 574, 182), (432, 722, 190), (446, 720, 185), (470, 899, 180), (486, 899, 178) }) if (Free(x, z, 1)) { Prop("avalanche_fence", new V2(x, z), yaw * D2R); Take(new V2(x, z), 3); }
                 foreach (var (x, z, sc) in new[] { (299f, 720f, 1f), (300, 709, .9f), (176, 548, 1), (404, 582, .9f), (596, 905, 1), (364, 868, 1) }) {
                     // water froze where it fell: on the steepest bit of hill hereabouts, or not at all
-                    V2 b = default; float most = .78f; for (int j = -22; j <= 22; j += 2) for (int i = -22; i <= 22; i += 2) { float g = Rise(x + i, z + j); if (g > most && RoadGap(x + i, z + j) > 4 && c.OwnerAt(x + i, z + j) == 0 && !Taken(x + i, z + j)) { most = g; b = new V2(x + i, z + j); } } if (b.X > 0) { Prop("ice_fall", b, Downhill(b.X, b.Z), sc, 0, 0, -2.2f); Take(b, 4); }
+                    V2 b = default; float most = .78f; for (int j = -22; j <= 22; j += 2) for (int i = -22; i <= 22; i += 2) { float g = Rise(x + i, z + j); if (g > most && RoadGap(x + i, z + j) > 4 && c.OwnerAt(x + i, z + j) == 0 && !Taken(x + i, z + j)) { most = g; b = new V2(x + i, z + j); } } if (b.X > 0) { float dh = Downhill(b.X, b.Z); Prop("ice_fall", b, dh, sc, 0, 0, -2.2f); Prop("crag_b", b - V2.Dir(dh) * (1.9f * sc), dh, .86f * sc, 4.2f, 0, -2.2f - most * 2.2f * sc); /* it needs something to have fallen over */ Take(b, 4); }
                 }
                 foreach (var (x, z) in new[] { (312f, 172f), (607f, 316.5f), (283f, 649f), (430f, 580f), (596f, 715.5f), (742f, 795f), (392f, 857f), (463f, 958f) }) { var p = new V2(x, z); Prop("brazier", p, 0, 1, .5f); Take(p, 2); warm.Add(new WarmSpot { Pos = p, Radius = 9, SiteId = -1 }); }
                 foreach (var (model, x, z, yaw, paint) in new (string, float, float, float, uint)[] {
@@ -117,7 +117,7 @@ namespace TenFoot
                 for (int j = 0; j < 60; j++) for (int i = 0; i < 60; i++)
                 {
                     float x = (i + .2f + .6f * Noise.Hash(i, j, 31)) * 17, z = (j + .2f + .6f * Noise.Hash(i, j, 32)) * 17, y = Bi(H, x, z), g = Rise(x, z), w = Noise.Hash(i, j, 33); if (y < 44 || CityEdge(x, z) < 82) continue; bool wild = y > 95; 
-                    if (g > .62f && w < (wild ? .34f : .17f) && Free(x, z, 7) && RoadGap(x, z) > 10) { Prop(w < .16f ? "crag_a" : "crag_b", new V2(x, z), Downhill(x, z) + (Noise.Hash(i, j, 34) - .5f), .8f + .7f * Noise.Hash(i, j, 35), 4.2f, 0, -.6f); Take(new V2(x, z), 7); }
+                    if (g > .62f && w < (wild ? .34f : .17f) && Free(x, z, 7) && RoadGap(x, z) > 10) { Prop(w < .16f ? "crag_a" : "crag_b", new V2(x, z), Downhill(x, z) + (Noise.Hash(i, j, 34) - .5f), .8f + .7f * Noise.Hash(i, j, 35), 4.2f, 0, -.6f - g * 2.1f * (.8f + .7f * Noise.Hash(i, j, 35))); Take(new V2(x, z), 7); }
                 }
                 for (int j = 0; j < 128; j++) for (int i = 0; i < 128; i++)
                 {

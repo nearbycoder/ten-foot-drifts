@@ -75,7 +75,10 @@ namespace TenFoot
         }
         void Look(int owner) { if (owner <= 0) return; owner--; int n = C.Segments.Length; if (owner < n) TrySegment(owner); else if (owner - n < C.Sites.Length) TrySite(owner - n); }
         /// <summary>Share of a segment that has to be bare before the rest gives up.</summary>
-        float SegNeed(int i) { float k = T.Anglers ? .76f : .89f; if (T.Projectionist && NextToOpen(i)) k = .5f; return k-Coaxed(i); }
+        bool anyOpen; /// <summary>The very first road is asked for less: three passes and it is yours.</summary>
+        float SegNeed(int i) { if (!anyOpen) { for (int k0 = 0; k0 < S.SegOpen.Length && !anyOpen; k0++) anyOpen = S.SegOpen[k0]; if (!anyOpen) return .74f; } float k = T.Anglers ? .76f : .89f; if (T.Projectionist && NextToOpen(i)) k = .5f; return k-Coaxed(i); }
+        /// <summary>What share of a piece has to be clear, in per cent, for people to read.</summary>
+        public int NeedShown(int i) => (uint)i < (uint)C.Segments.Length ? Math.Min(100, (int)MathF.Round(SegNeed(i) * 100) + 1) : 90;
         bool NextToOpen(int i) { foreach (int j in C.Segments[i].Next) if (j >= 0 && j < S.SegOpen.Length && S.SegOpen[j]) return true; return false; }
         public bool SegBlocked(int i) => segSlope[i] >= 0 && !S.SlopeGone[segSlope[i]];
         void TrySegment(int i) { if (S.SegOpen[i] || SegBlocked(i) || Snow.SegmentDone(i) < SegNeed(i)) return; OpenSegment(i, true); }

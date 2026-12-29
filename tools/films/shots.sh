@@ -17,7 +17,7 @@ shot t-push 5 1920x1080 "road 0 24 1; go 0 1; wait .7; cam ride 5  -4.2 1.3 7.6 
 shot t-lane 4 1920x1080 "$EARLY; road 0 330 -1; go 0 -1; wait 1.8; cam ride 4  -4.5 1.5 12  -.6 1.5 2  36   -5.5 1.9 9.5  -.6 1.4 2  40"
 shot t-lake 4 1920x1080 "$MID; at 540 372 80; steer 80; wait 1.4; cam ride 4  6.5 6.5 9.5  0 .3 -3.5  46   5 5.4 8.4  0 .5 -3  46"
 shot t-pass 4 1920x1080 "$MID; openseg 0 27; road 0 1500 1; go 0 1; wait 1.5; cam ride 4  -8 7 -13  2 0 8  50   -4 5 -11  1 1 10  50"
-shot t-slide 7 1920x1080 "$MID; openseg 0 26; road 0 1262 1; horn; wait 2.3"
+shot t-slide 7 1920x1080 "$MID; openseg 0 26; road 0 1200 1; wait 1; horn; cam dolly 12  214 4.6 518  194 9 537  46   213 4.4 519  195 7 536  46; wait 2.6"
 shot t-blower 4 1920x1080 "$MID; buy blower; openseg 0 37; road 0 1985 1; go 0 1; wait 1.6; cam ride 4  -5 4 10.5  .6 1.6 2  42   -6.6 4.4 8.5  .6 1.7 2  42"
 shot t-flame 4 1920x1080 "$MID; buy flame; keep flame; road 0 2660 1; go 0 1; wait 1.4; cam ride 4  -6 2 10  0 1.6 3  42   -7 2.4 8  0 1.6 3  42"
 shot t-city 9 1920x1080 "openregion 3; road 0 2100 1; dothaw 3; wait 4"

@@ -105,7 +105,7 @@ namespace TenFoot
             switch (e.Kind)
             {
                 case Ev.Radio: Say(e.Who, e.Text); break; case Ev.ActStart: toastHold = 5.5f; break; case Ev.Toast: Toast(e.Text); break; case Ev.Milestone: Toast(e.Text); break;
-                case Ev.SegmentOpen: Learn("road"); if (e.A == segId) segFlash = 1; else if (segHide > 1) { segId = e.A; siteId = -1; segFlash = 1; segShown = .9f; } segName.Say((e.A >= 0 && e.A < G.C.Segments.Length && !string.IsNullOrEmpty(G.C.Segments[e.A].Name) ? G.C.Segments[e.A].Name : "The road") + " is open"); moneyWait = 1.1f; break;
+                case Ev.SegmentOpen: Learn("road"); if (e.A == segId) segFlash = 1; else if (segHide > 1) { segId = e.A; siteId = -1; segFlash = 1; segShown = .9f; } segName.Say((e.A >= 0 && e.A < G.C.Segments.Length && !string.IsNullOrEmpty(G.C.Segments[e.A].Name) ? G.C.Segments[e.A].Full : "The road") + " is open" + (e.V >= 1 ? ": \u00A3" + Fmt(Math.Floor(e.V)) + " bonus" : "")); moneyWait = 1.1f; break;
                 case Ev.SiteOpen: if (e.A == siteId) segFlash = 1; break;
                 case Ev.RegionReady: Toast(G.C.Regions[e.A].Name + " is ready for spring. It is on the map."); break;
                 case Ev.HeatLow: Toast(G.R.T.Flask && G.R.S.FlaskFull ? "The stove is nearly out. There is tea in the flask." : "The stove is nearly out. Somewhere warm, soon."); break;

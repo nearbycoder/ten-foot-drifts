@@ -52,7 +52,7 @@ namespace TenFoot
         void Frame(float real, bool last)
         {
             float dt = real * (Auto.On ? 1 : G.Eye.TimeK); bool run = Mode != Mode.Menu; if (!run) return; Clock += dt; bool drive = Mode == Mode.Play || Mode == Mode.Ending || Mode == Mode.Title;
-            if (drive) G.Truck.Step(dt); G.R.S.Pos = G.Truck.Pos; G.R.S.Yaw = G.Truck.Yaw; if (Mode != Mode.Title) G.R.Tick(dt, G.Truck.Pos, drive ? Mathf.Abs(G.Truck.Speed) : 0);
+            if (drive) G.Truck.Step(dt); G.R.S.Pos = G.Truck.Pos; G.R.S.Yaw = G.Truck.Yaw; G.R.Still = !drive; if (Mode != Mode.Title) G.R.Tick(dt, G.Truck.Pos, drive ? Mathf.Abs(G.Truck.Speed) : 0);
             while (G.R.Events.Count > 0) { var e = G.R.Events.Dequeue(); try { G.Raise(e); } catch (Exception x) { Debug.LogException(x); } }
             G.Acts.Step(dt); if (!last) return;
         }

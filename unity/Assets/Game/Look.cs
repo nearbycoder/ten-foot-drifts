@@ -12,7 +12,7 @@ namespace TenFoot
     public class Look : MonoBehaviour
     {
         public const int Auto = -1, Blizzard = 5, Finale = 6, Inside = 7, Endless = 8;
-        public Material World, Sky; public Light Sun; public int Tier = 2; public static event Action<int> TierChanged;
+        public Material World, Sky, Glass; public Light Sun; public int Tier = 2; public static event Action<int> TierChanged;
         /// <summary>What other parts may spend at this tier.</summary>
         public int LampMax => Tier == 0 ? 12 : 24; public float ParticleK => K(.35f, .6f, 1, 1.3f); public int MirrorSize => Tier == 0 ? 256 : Tier == 1 ? 512 : Tier == 2 ? 1024 : 1440; public float LandK => K(.45f, .7f, 1, 1.25f); public float FarK => K(.55f, .75f, 1, 1.3f); public bool Low => Tier == 0;
         float K(float a, float b, float c, float d) => Tier <= 0 ? a : Tier == 1 ? b : Tier == 2 ? c : d;
@@ -77,7 +77,7 @@ namespace TenFoot
         {
             Moods(); Textures(); try { low = GlobalKeyword.Create("_LOW"); lowOk = true; } catch { }
             Material Mat(string n) { var s = Resources.Load<Shader>("Shaders/" + n); if (!s) s = Shader.Find("TenFoot/" + n); if (!s) { Debug.LogError("Look: no shader " + n); s = Shader.Find("Universal Render Pipeline/Lit"); } return s ? new Material(s) { name = n, enableInstancing = true, hideFlags = HideFlags.DontSave } : null; }
-            World = Mat("World"); Sky = Mat("Sky"); RenderSettings.skybox = Sky; RenderSettings.fog = false; RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            World = Mat("World"); Glass = Mat("Glass"); Sky = Mat("Sky"); RenderSettings.skybox = Sky; RenderSettings.fog = false; RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             var g = new GameObject("Sun"); g.transform.SetParent(transform, false); Sun = g.AddComponent<Light>(); Sun.type = LightType.Directional; Sun.shadows = LightShadows.Soft; Sun.shadowStrength = 1; Sun.shadowBias = .05f; Sun.shadowNormalBias = .4f; Sun.renderMode = LightRenderMode.ForcePixel; RenderSettings.sun = Sun;
             Lens(); inited = true; SetTier(G.Set.Quality >= 0 ? Mathf.Clamp(G.Set.Quality, 0, 3) : Guess(), true); LabAll(); key = -99; Go(Key(), 0); Push(0);
             for (int i = 0; i < 4; i++) beam[i] = new Vector4(0, -900, 0, i % 2 == 0 ? 1 : .9f);

@@ -24,7 +24,8 @@ namespace TenFoot
     {
         public int Id, RoadId; public float S0, S1; public Region Region; public string Name; public V2 Mid; public float Radius; /// <summary>Square metres to clear.</summary>
         public float Area; public int[] Next = Array.Empty<int>(); public bool Main, Ice; /// <summary>0..1 along the whole main route, for ordering.</summary>
-        public float Order;
+        public float Order; /// <summary>The name with its number, when several pieces share one: "Depot Lane, 2 of 4".</summary>
+        public string Full;
     }
     /// <summary>Something under the snow that somebody would like back.</summary>
     public sealed class Site

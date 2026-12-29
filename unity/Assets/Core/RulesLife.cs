@@ -23,12 +23,14 @@ namespace TenFoot
         public float ColdAt(V2 p) { int r = (int)C.RegionOf(p.X, p.Z); if (S.Thawed[r] || S.Ended) return 0; return Balance.Cold[r] * (1 + MathF.Max(0, C.Ground(p.X, p.Z) - 90) * .0022f) * (1 + .5f * Mth.Clamp01(Blizzard)); }
         int NearWarm(V2 p) { int b = 0; float bd = 1e9f; for (int i = 0; i < warm.Count; i++) { float d = (warm[i].Pos - p).Len - warm[i].Radius * .5f; if (d < bd) { bd = d; b = i; } } return b; }
         public V2 NearestWarm(V2 p) => warm.Count == 0 ? C.Depot : warm[NearWarm(p)].Pos; public string WarmName(V2 p) => warm.Count == 0 ? "the depot" : warmNames[NearWarm(p)];
+        /// <summary>Somebody is reading the map: the stove waits.</summary>
+        public bool Still; bool FirstRoad { get { if (!anyOpen) for (int i = 0; i < S.SegOpen.Length && !anyOpen; i++) anyOpen = S.SegOpen[i]; return anyOpen; } }
         void Warmth(float dt)
         {
-            float w = WarmthAt(Truck), cold = ColdAt(Truck); InWarm = w > 0; float drain = cold * T.HeatDrain * (1 + .012f * Speed) / (Balance.FirstTank * T.HeatMax); SecondsLeft = drain > 0 ? S.Heat / drain : 999;
+            float w = WarmthAt(Truck), cold = ColdAt(Truck); InWarm = w > 0; float drain = cold * T.HeatDrain * (1 + .012f * Speed) / (Balance.FirstTank * T.HeatMax); if (S.TotalPounds < 400 && !FirstRoad) drain *= .4f; /* nobody freezes before their first road is open */ SecondsLeft = drain > 0 ? S.Heat / drain : 999;
             if (iced > 0) { iced -= dt; S.Heat = 0; if (InWarm) { iced = 0; } else if (iced <= 0) { iced = 0; TowHome(); } if (iced > 0) return; }
             if (InWarm) { S.Heat = MathF.Min(1, S.Heat + dt / 3.4f * (.6f + .5f * w)); lowSaid = false; if (T.Flask) S.FlaskFull = true; if (!wasWarm) { wasWarm = true; Say(Ev.Warm, at: NearestWarm(Truck)); } return; }
-            wasWarm = false; if (cold <= 0) { S.Heat = MathF.Min(1, S.Heat + dt * .08f); return; }
+            wasWarm = false; if (Still) return; if (cold <= 0) { S.Heat = MathF.Min(1, S.Heat + dt * .08f); return; }
             if (T.StoveFloor > 0 && S.Heat < T.StoveFloor) drain *= .28f; S.Heat -= drain * dt; if (S.Heat < .24f && !lowSaid) { lowSaid = true; Say(Ev.HeatLow, at: NearestWarm(Truck)); Radio.Cue("low"); } else if (S.Heat > .4f) lowSaid = false;
             if (S.Heat > 0) return; S.Heat = 0; if (T.Flask && S.FlaskFull) { UseFlask(); return; } iced = 6; Say(Ev.IcedOver, at: Truck); Radio.Cue("iced");
         }
@@ -181,9 +183,15 @@ namespace TenFoot
             {
                 var g = C.Segments[next]; if (SegBlocked(next)) { var s = C.Slopes[segSlope[next]]; Set(T.Horn ? s.Name + " is hanging over the road. Sound the horn at it." : s.Name + " is hanging over the road. Get close and honk.", s.Trigger); return; }
                 int gr = (int)g.Region; for (int r = 0; r < gr && r < 4; r++) if (!S.Thawed[r] && RegionProgress(r) > .999f && RegionDug(r) < ThawNeed && (gr > r + 1 || RegionProgress(r + 1) > .28f)) { int k = Undug(r, out V2 q); if (k >= 0) { Set(C.Regions[r].Name + " wants more dug out before spring. Try " + Low(Name(k)) + ".", q); return; } }
-                Set((Snow.SegmentDone(next) > .3f ? "Finish off " : "Clear ") + Low(g.Name) + ".", g.Mid); return;
+                bool most = Snow.SegmentDone(next) > .3f; Set((most ? "Finish off " : "Clear ") + Low(g.Full ?? g.Name) + ".", most ? Missed(g) : g.Mid); return;
             }
             for (int r = 0; r < 5; r++) if (!S.Thawed[r]) { int k = Undug(r, out V2 q); if (k >= 0) { Set("Dig out " + Low(Name(k)) + ".", q); return; } } if (S.Notice) { Set("Take the Notice to the forecasting machine.", C.Machine); return; } Set("Plough whatever you like.", null);
+        }
+        /// <summary>The middle of the nearest strip that still has snow on it.</summary>
+        V2 Missed(Segment g)
+        {
+            V2 near = g.Mid; float bd = 1e9f; int r = (int)MathF.Min(40, g.Radius + 4), o = g.Id + 1; V2 nose = Truck + V2.Dir(S.Yaw) * 3; for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) { float x = g.Mid.X + i, z = g.Mid.Z + j; float d = (new V2(x, z) - nose).Len2; if (d < bd && C.OwnerAt(x, z) == o && Snow.Depth(x, z) > .12f) { bd = d; near = new V2(x, z); } }
+            if (bd > 1e8f) return g.Mid; V2 sum = default; int n = 0; for (int j = -5; j <= 5; j++) for (int i = -5; i <= 5; i++) { float x = near.X + i, z = near.Z + j; if (C.OwnerAt(x, z) == o && Snow.Depth(x, z) > .12f) { sum = sum + new V2(x, z); n++; } } return n > 0 ? sum * (1f / n) : near;
         }
         /// <summary>A name in the middle of a sentence.</summary>
         static string Low(string n) => n.StartsWith("The ") ? "the " + n.Substring(4) : n.StartsWith("A ") ? "a " + n.Substring(2) : n.StartsWith("An ") ? "an " + n.Substring(3) : n;

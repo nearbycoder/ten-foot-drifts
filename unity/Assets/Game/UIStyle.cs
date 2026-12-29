@@ -33,6 +33,8 @@ namespace TenFoot
             int i = -1; while (v >= 999.5 && i < big.Length - 1) { v /= 1000; i++; } return (v < 9.995 ? v.ToString("0.00", c) : v < 99.95 ? v.ToString("0.0", c) : v.ToString("#,0", c)) + big[i];
         }
         /// <summary>Small amounts keep a decimal: 0.4, 7.5, 32.</summary>
+        /// <summary>A rate in words: by the minute while it is small.</summary>
+        public static string RateSay(double v) => v < .004 ? "no traffic yet" : v < .995 ? "+\u00A3" + Math.Max(1, Math.Round(v * 60)).ToString("0", CultureInfo.InvariantCulture) + " a minute" : "+\u00A3" + FmtRate(v) + " a second";
         public static string FmtRate(double v) => v < 9.95 && v > 0 ? v.ToString("0.0", CultureInfo.InvariantCulture) : Fmt(v);
         public static string Pounds(double v) => "\u00A3" + Fmt(v);
         public static string Span(double s) { int m = (int)(s / 60), h = m / 60; m %= 60; return h > 0 ? m > 0 ? $"{h} h {m} min" : $"{h} h" : m > 0 ? $"{m} min" : "a moment"; }

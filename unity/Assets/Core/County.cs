@@ -281,6 +281,8 @@ namespace TenFoot
                 foreach (var s in sites) s.Area = count[siteBase + s.Id] * .25f;
                 // side roads take their place in the order from the piece of main road they hang from
                 var dist = new int[ns]; var q = new Queue<int>(); for (int i = 0; i < ns; i++) if (segs[i].Main) q.Enqueue(i); else dist[i] = -1; while (q.Count > 0) { int i = q.Dequeue(); foreach (int j in segs[i].Next) if (dist[j] < 0) { dist[j] = dist[i] + 1; segs[j].Order = MathF.Min(1, segs[i].Order + .0004f); q.Enqueue(j); } }
+                // several pieces of one street: say which
+                for (int i = 0; i < ns;) { int j = i + 1; while (j < roadSegs && i < roadSegs && segs[j].RoadId == segs[i].RoadId && segs[j].Name == segs[i].Name) j++; for (int k = i; k < j; k++) segs[k].Full = j - i > 1 && !string.IsNullOrEmpty(segs[k].Name) ? segs[k].Name + ", " + (k - i + 1) + " of " + (j - i) : segs[k].Name; i = j; }
                 c.Segments = segs.ToArray(); c.Sites = sites.ToArray();
             }
             static void Bump(Dictionary<int, int> t, int a, int b) { int k = Math.Min(a, b) * 4096 + Math.Max(a, b); t.TryGetValue(k, out int n); t[k] = n + 1; }
