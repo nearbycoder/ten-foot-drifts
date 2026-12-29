@@ -76,7 +76,7 @@ namespace TenFoot
             Application.Quit(0);
 #endif
         }
-        void Target() { rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "Shots" }; rt.Create(); if (G.Eye.Cam) G.Eye.Cam.targetTexture = rt; foreach (var d in FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) if (d.panelSettings) { d.panelSettings.targetTexture = rt; d.panelSettings.clearColor = false; } }
+        void Target() { rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { name = "Shots" }; /* half floats: URP draws in the format of its target, and in 8 bits everything over 1 is cut off (no bloom, grey snow), which the screen never does */ rt.Create(); if (G.Eye.Cam) G.Eye.Cam.targetTexture = rt; foreach (var d in FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) if (d.panelSettings) { d.panelSettings.targetTexture = rt; d.panelSettings.clearColor = false; } }
 /// <summary>A player without a window draws no cameras by itself: ask for every frame. The panels are drawn after this, on top.</summary>
         /// <summary>Things that happen while the film runs: after seconds ui ...|horn|halt|boost|flame|none</summary>
         readonly System.Collections.Generic.List<(float t, string[] a)> later = new();
@@ -101,7 +101,7 @@ namespace TenFoot
         }
         void Snap(string file, bool log = true)
         {
-            var o = RenderTexture.active; RenderTexture.active = rt; var t = new Texture2D(w, h, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply(); RenderTexture.active = o; File.WriteAllBytes(file, file.EndsWith("jpg") ? t.EncodeToJPG(92) : t.EncodeToPNG()); Destroy(t); if (log) Debug.Log("SHOT " + file);
+            var o = RenderTexture.active; var flat = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); Graphics.Blit(rt, flat); RenderTexture.active = flat; var t = new Texture2D(w, h, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply(); RenderTexture.active = o; RenderTexture.ReleaseTemporary(flat); File.WriteAllBytes(file, file.EndsWith("jpg") ? t.EncodeToJPG(92) : t.EncodeToPNG()); Destroy(t); if (log) Debug.Log("SHOT " + file);
         }
         /// <summary>A picture sequence at a steady clock, for the trailer and the site: name_0001.jpg ...</summary>
         IEnumerator Film(string name, float seconds, int fps)

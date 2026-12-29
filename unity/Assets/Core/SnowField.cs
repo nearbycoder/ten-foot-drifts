@@ -366,7 +366,7 @@ namespace TenFoot
             {
                 float px = (cx + .5f) * Cell - at.X, pz = (cy + .5f) * Cell - at.Z, u = 1 - MathF.Sqrt(px * px + pz * pz) * ir; if (u <= 0) continue; int ch = (cy >> 6) * CN + (cx >> 6), i = (cy & 63) << 6 | cx & 63, old = D[ch] != null ? D[ch][i] : Virgin(cx, cy); if (old == 0) continue; u = Mth.Clamp01(u * 2); int h = (int)(m * u * u * (3 - 2 * u) * 256 + .5f); if (h == 0) continue; if (D[ch] == null) Touch(cx, cy);
                 if (old < 220 && cx > 0 && cy > 0 && cx < N - 1 && cy < N - 1) { int hi = Math.Max(Math.Max(Raw(cx - 1, cy), Raw(cx + 1, cy)), Math.Max(Raw(cx, cy - 1), Raw(cx, cy + 1))); if (hi - old > 70) h = Math.Min(h, (h * old + rnd++ % hi) / hi); } // the foot of a wall shrinks with the wall, so its clean line stays where the blade drew it
-                if (Put(ch, i, cx, cy, old, Math.Max(0, old - h)) == 3) paid++; if (S[ch][i] < 50) S[ch][i] = 50; Mark(ch); hit = true;
+                if (Put(ch, i, cx, cy, old, Math.Max(0, old - h)) == 3) paid++; if (S[ch][i] < 128) { if (D[ch][i] == 0 && surface != null && surface[(cy >> 2) * County.Size + (cx >> 2)] == (byte)Surf.Ice) S[ch][i] = 208; else if (S[ch][i] < 50) S[ch][i] = 50; } Mark(ch); hit = true; // warm water leaves clear ice
             }
             if (hit) Changed(x0, y0, x1, y1); return paid * CellArea;
         }

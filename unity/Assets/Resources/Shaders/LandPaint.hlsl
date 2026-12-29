@@ -114,7 +114,7 @@ half3 LandColour(float3 ws, float3 info, float4 cs)
         float4 kinds = floor(float4(A.x, B.x, C.x, D.x)*255+.5), w = float4((1-t.x)*(1-t.y), t.x*(1-t.y), (1-t.x)*t.y, t.x*t.y); float4 sum = float4(dot(w, float4(kinds == kinds.x)), dot(w, float4(kinds == kinds.y)), dot(w, float4(kinds == kinds.z)), dot(w, float4(kinds == kinds.w)));
         float best = kinds.x, bw = sum.x; if (sum.y > bw) { best = kinds.y; bw = sum.y; } if (sum.z > bw) { best = kinds.z; bw = sum.z; } if (sum.w > bw) { best = kinds.w; bw = sum.w; }
         int2 mid = clamp(int2(p), 0, 1023); float4 here = _TF_Surf.Load(int3(mid, 0)); road.w = (half)(here.z*16); road.z = here.w > .5 ? 1 : 0; float region = floor(here.y*255+.5);
-        int kind = (int)clamp(best, 0, 7); bool ice = kind == 3; if (cliff < .5 && !ice || far > 0) kind = 6; half wet = saturate(.32+clim.b*.75+(half)saturate(rim*2.2)*.45*(1-cover)*smoothstep(.25, .0, (half)deep)+(kind == 1 ? .12 : 0)-(kind == 0 ? .15 : 0));
+        int kind = (int)clamp(best, 0, 7); bool ice = kind == 3; if (cliff < .5 && !ice || far > 0) kind = 6; half wet = saturate(.32+clim.b*.75+(half)saturate(rim*2.2)*.45*(1-cover)*smoothstep(.25, .0, (half)deep)+(kind == 1 ? .12 : 0)-(kind == 0 ? .15 : 0)+(kind == 1 || kind == 4 || kind == 5 ? thaw*.30 : 0)); // spring runs down the streets
         Face g; [branch] if (ice) g = IceFace(ws, ng, v, dx, dy, big, small, polish); else g = GroundKind(kind, ws, ng, dx, dy, big, small, clim, wet, road);
         [branch] if (kind == 1 && dist < 220)
         {   // paint: worn where the wheels go, a little proud of the road, still bright when it is wet
@@ -161,9 +161,9 @@ half3 LandColour(float3 ws, float3 info, float4 cs)
             if (blur > .08) { float o = blur*.012; q = (q+SAMPLE_TEXTURE2D_LOD(_TF_Mirror, sampler_TF_Mirror, uv+float2(0, o), blur*4).rgb+SAMPLE_TEXTURE2D_LOD(_TF_Mirror, sampler_TF_Mirror, uv-float2(0, o*1.6), blur*4).rgb)*.3333; }
             #endif
             m = lerp(m, q, saturate(f.polish*1.2+.12)*smoothstep(1.2, .3, abs((half)(ws.y-_TF_MirrorOn.y)))); }
-        half refl = lerp(.05, .11, f.polish)+lerp(.45, .85, f.polish)*fr2*(.35+.65*fr2); c += m*refl*f.ice*(.4+.6*occ);
+        half refl = lerp(.05, .14, f.polish)+lerp(.45, .95, f.polish)*fr2*(.35+.65*fr2); c += m*refl*f.ice*(.4+.6*occ);
     }
-    half other = 1-f.ice, film = smoothstep(.50, .16, f.rough)*(1-f.snow)*other; half3 env = lerp(amb, sky, gloss);
+    half other = 1-f.ice, film = smoothstep(.56, .16, f.rough)*(1-f.snow)*other; half3 env = lerp(amb, sky, gloss);
     [branch] if (film > .02 && _TF_MirrorOn.x > .01 && TF_ON(7) > .5) { half4 m = TF_Reflect(cs, ws, n, f.rough); env = lerp(env, m.rgb, m.w*film); film *= 1+m.w*1.5; } // a wet street has the town upside down in it
     c += env*(.035*(.35+.65*g)+fr*g*g*.8+film*(.035+.10*fr2))*occ*other*(1-f.snow*.6);
     c += f.snow*fr2*fr2*lerp(_TF_SkyLow.rgb, _TF_SkyMid.rgb, .5)*.16*occ*TF_ON(9); // the sheen along the top of a drift
