@@ -35,7 +35,7 @@ namespace TenFoot
         {
             var m = G.Boot.Mode; bool dep = m == Mode.Depot; radioIn = m; radioTouch = G.Inp.Touch; float x = Safe.x + (Small ? 10 : 18), xr = Safe.z + (Small ? 10 : 18), yb = Safe.w + (Small ? 10 : 18); var q = radioBox.style; q.left = x; q.right = q.top = q.bottom = q.width = StyleKeyword.Auto;
             if (dep && Portrait) { q.top = Safe.y + 70; q.right = xr; }
-            else if (Portrait) { q.right = xr; q.bottom = yb + (G.Inp.Touch ? 262 : 146); } else { q.bottom = yb; q.width = Low ? Mathf.Min(300, (W - 240) / 2 - x - 4) : Mathf.Min(430, (W - 300) / 2 - x - 14); if (G.Inp.Touch && G.Set.LeftHanded && !dep) { q.left = StyleKeyword.Auto; q.right = xr; q.width = Mathf.Min(300, (W - (Low ? 240 : 300)) / 2 - xr - 92); } } // the thumb buttons have the left
+            else if (Portrait) { q.right = xr; q.bottom = yb + (G.Inp.Touch ? 118 : 146); if (G.Inp.Touch) { if (G.Set.LeftHanded) q.left = 100 + Safe.x; else q.right = 100 + Safe.z; } } /* under her tail, beside the thumb buttons: never over the truck */ else { q.bottom = yb; q.width = Low ? Mathf.Min(300, (W - 240) / 2 - x - 4) : Mathf.Min(430, (W - 300) / 2 - x - 14); if (G.Inp.Touch && G.Set.LeftHanded && !dep) { q.left = StyleKeyword.Auto; q.right = xr; q.width = Mathf.Min(300, (W - (Low ? 240 : 300)) / 2 - xr - 92); } } // the thumb buttons have the left
             toastBox.style.top = Safe.y + (dep ? Portrait ? 160 : Low ? 66 : 96 : Portrait ? 244 : Low ? 58 : 76); radio.pickingMode = m == Mode.Play && G.Inp.Touch ? PickingMode.Ignore : PickingMode.Position;
         }
         /// <summary>A little set with a glowing dial. The needle moves when somebody else comes on.</summary>
