@@ -129,7 +129,7 @@ namespace TenFoot
         {
             for (int i = 0; i < flies.Length; i++)
             {
-                ref var f = ref flies[i]; if (!f.On || (f.P - eye).sqrMagnitude > 95 * 95 && TruckDist(new V2(f.P.x, f.P.z)) > 44) { f.On = false; if (Rnd() > dt * 2.5f) continue; float a = Rnd(0, 6.28f), d = Rnd(7, 36); V2 p = truck + new V2(Mathf.Sin(a), Mathf.Cos(a)) * d; if (!Thawed(p) || BlockAt(p) == 1) continue; f.On = true; f.P = G.At(p, Rnd(.4f, 1.6f)); f.Goal = f.P; f.Rest = 0; }
+                ref var f = ref flies[i]; if (!f.On || (f.P - eye).sqrMagnitude > 95 * 95 && TruckDist(new V2(f.P.x, f.P.z)) > 44) { f.On = false; if (Rnd() > dt * 2.5f) continue; float a = Rnd(0, 6.28f), d = Rnd(7, 36); V2 p = truck + new V2(Mathf.Sin(a), Mathf.Cos(a)) * d; if (!Thawed(p) || BlockAt(p) == 1 || G.C.RegionOf(p.X, p.Z) == Region.City) continue; f.On = true; f.P = G.At(p, Rnd(.4f, 1.6f)); f.Goal = f.P; f.Rest = 0; }
                 float t = clock * 1.3f + f.Seed * 50; if (f.Rest > 0) f.Rest -= dt; else
                 {
                     var to = f.Goal - f.P; if (to.sqrMagnitude < .16f || Rnd() < dt * .25f) { if (Rnd() < .35f) f.Rest = Rnd(1.5f, 4); V2 g = new V2(f.P.x + Rnd(-5, 5), f.P.z + Rnd(-5, 5)); if (Thawed(g) && BlockAt(g) != 1) f.Goal = G.At(g, Rnd(.25f, 1.9f)); }

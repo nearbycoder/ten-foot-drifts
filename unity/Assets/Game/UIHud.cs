@@ -39,13 +39,13 @@ namespace TenFoot
         // ------------------------------------------------------------------ drawings
         void DrawRegion(Painter2D p, float w, float h)
         {
-            int r = Mathf.Clamp(G.R.Here, 0, 4); float k = Mathf.Clamp01(G.R.RegionShown(r)); Draw.Box(p, Hex(0xDDE8F4), 0, 0, w, h, h / 2); if (k > .01f) { Draw.Box(p, Hex(0x3A4048), 0, 0, Mathf.Max(h, w * k), h, h / 2); for (float x = 7; x < w * k - 9; x += 15) Draw.Box(p, Yellow, x, h / 2 - 1, 8, 2); }
+            int r = Mathf.Clamp(G.R.Here, 0, 4); float k = Mathf.Clamp01(G.R.RegionShown(r)); Draw.Box(p, Hex(0x8395AB, .6f), 0, 0, w, h, h / 2); if (k > .004f) { Draw.Box(p, Amber, 0, 0, Mathf.Max(h, w * k), h, h / 2); for (float x = 7; x < w * k - 9; x += 15) Draw.Box(p, Hex(0xFFF3D6), x, h / 2 - 1, 8, 2); }
         }
         /// <summary>The road seen from above, with the snow still on the part that is not done.</summary>
         void DrawSeg(Painter2D p, float w, float h)
         {
-            float k = Mathf.Clamp01(segShown), m = 3; Draw.Box(p, Hex(0x05080C, .3f), 0, 2, w, h, 6); Draw.Box(p, segFlash > 0 ? Color.Lerp(Ink, Amber, segFlash) : Ink, 0, 0, w, h - 1, 6); float iw = w - m * 2, ih = h - m * 2 - 1; Draw.Box(p, Hex(0x474E57), m, m, iw, ih, 4); for (float x = 9; x < iw - 4; x += 20) Draw.Box(p, segFlash > 0 ? Yellow : Hex(0xF5EDDA, .9f), m + x, h / 2 - 1.6f, 10, 2.4f);
-            if (k < .995f) { float x0 = m + iw * k; p.fillColor = Hex(0xB9CCE2); p.BeginPath(); p.MoveTo(new(x0 - 2, m)); for (int i = 1; i <= 6; i++) p.LineTo(new(x0 - 2 + (i < 6 ? 5 * Noise.Hash(i, (int)(k * 60), 3) - 3.5f : 0), m + ih * i / 6)); p.LineTo(new(m + iw, m + ih)); p.LineTo(new(m + iw, m)); p.ClosePath(); p.Fill(); Draw.Box(p, Snow, Mathf.Min(x0 + 1.5f, m + iw - 1), m, Mathf.Max(1, m + iw - x0 - 1.5f), ih - 2, 3); for (int i = 0; i < 3; i++) Draw.Dot(p, Snow, new(x0 - 1, m + ih * (.2f + .3f * i)), 3.2f); }
+            float k = Mathf.Clamp01(segShown), m = 3; Draw.Box(p, Hex(0x05080C, .3f), 0, 2, w, h, 6); Draw.Box(p, segFlash > 0 ? Color.Lerp(Ink, Amber, segFlash) : Ink, 0, 0, w, h - 1, 6); float iw = w - m * 2, ih = h - m * 2 - 1; Draw.Box(p, Amber, m, m, iw, ih, 4); for (float x = 9; x < iw - 4; x += 20) Draw.Box(p, segFlash > 0 ? Yellow : Hex(0xF5EDDA, .9f), m + x, h / 2 - 1.6f, 10, 2.4f);
+            if (k < .995f) { float x0 = m + iw * k; p.fillColor = Hex(0x55677E); p.BeginPath(); p.MoveTo(new(x0 - 2, m)); for (int i = 1; i <= 6; i++) p.LineTo(new(x0 - 2 + (i < 6 ? 5 * Noise.Hash(i, (int)(k * 60), 3) - 3.5f : 0), m + ih * i / 6)); p.LineTo(new(m + iw, m + ih)); p.LineTo(new(m + iw, m)); p.ClosePath(); p.Fill(); Draw.Box(p, Hex(0x8A9DB3), Mathf.Min(x0 + 1.5f, m + iw - 1), m, Mathf.Max(1, m + iw - x0 - 1.5f), ih - 2, 3); for (int i = 0; i < 3; i++) Draw.Dot(p, Snow, new(x0 - 1, m + ih * (.2f + .3f * i)), 3.2f); }
             { float x = m + iw * .9f; Draw.Line(p, k >= .9f ? Yellow : Red, 2, new(x, m + 1), new(x, m + ih - 1)); }
         }
         /// <summary>The run-up, wound tight: five arrows that fill.</summary>
