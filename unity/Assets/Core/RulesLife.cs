@@ -35,6 +35,8 @@ namespace TenFoot
         /// <summary>One full warm-up, wherever you are.</summary>
         public bool UseFlask() { if (!T.Flask || !S.FlaskFull || S.Heat > .97f) return false; S.FlaskFull = false; S.Heat = 1; iced = 0; Say(Ev.Toast, text: "Flask of tea. It refills anywhere warm."); return true; }
         void TowHome() { V2 at = NearestWarm(Truck); S.Tows++; S.Heat = .55f; Say(Ev.Towed, S.Tows, at: at, text: "Towed to " + WarmName(at) + ". Nothing lost."); Radio.Cue("towed"); }
+        /// <summary>She asked for it herself, over the radio: the way out of any corner. Costs nothing.</summary>
+        public void CallTow() { iced = 0; float h = S.Heat; TowHome(); S.Heat = MathF.Max(h, S.Heat); }
         /// <summary>Puts a tea stall down here. Moves the oldest one if they are all out.</summary>
         public bool PlaceStall(V2 at) { int max = L("teastall"); if (max <= 0 || float.IsNaN(at.X + at.Z)) return false; while (S.Stalls.Count >= max) S.Stalls.RemoveAt(0); S.Stalls.Add(at); FindWarm(); Say(Ev.Toast, text: "Tea stall open. It is warm here now."); return true; }
         public int StallsLeft => Math.Max(0, L("teastall") - S.Stalls.Count);

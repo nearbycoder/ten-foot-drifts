@@ -157,7 +157,7 @@ namespace TenFoot
             {   // keep the nearest, sorted
                 if (thaw[runRegion[i]] <= 0) continue; var w = run[i]; float d = Sq(p, w.x, w.z); if (d > 45 * 45 || (n == 8 && d >= far[7]) || Here(w.x, w.z, runRegion[i]) < .5f) continue; int at = n < 8 ? n++ : 7; while (at > first && far[at - 1] > d) { wet[at] = wet[at - 1]; far[at] = far[at - 1]; at--; } wet[at] = new Vector4(w.x, w.y, w.z, 1.1f); far[at] = d;
             }
-            if (!lit) n = 0; bool lay = caustic && lit; Shader.SetGlobalVectorArray(Wet, wet); Shader.SetGlobalVector(WetN, new Vector4(n, lay ? 1 : 0, 2.3f, clock * 1.15f));
+            if (!lit) n = 0; bool lay = caustic && lit; Shader.SetGlobalVectorArray(Wet, wet); Shader.SetGlobalVector(WetN, new Vector4(n, lay ? 1 : 0, 1.5f, clock * 1.15f));
             for (int i = 0; i < light.Length; i++) { var g = light[i]; if (!g) continue; bool on = lay && i < n; if (g.gameObject.activeSelf != on) g.gameObject.SetActive(on); if (on) { var w = wet[i]; float r = (w.w + 3.5f) * 2; g.SetPositionAndRotation(new Vector3(w.x, w.y + .2f, w.z), Quaternion.identity); g.localScale = new Vector3(r, 7, r); } }
         }
         static float Sq(Vector3 p, float x, float z) { x -= p.x; z -= p.z; return x * x + z * z; }

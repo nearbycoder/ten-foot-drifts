@@ -12,16 +12,17 @@ float4 _TF_WetN;       // x how many, y 1 while Water.cs lays the light over eve
 TEXTURE2D(_TF_Rip); SAMPLER(sampler_TF_Rip);   // 256 x 256 tiling: RG slope*.5+.5, B height, A drifting wisps. Made by Water.cs
 
 float2 W_Hash(float2 p) { float3 q = frac(p.xyx*float3(.1031, .1030, .0973)); q += dot(q, q.yzx+33.33); return frac((q.xx+q.yz)*q.zy); }
-float W_Cell(float2 p, float t)
+float2 W_Cell(float2 p, float t)      // how far to the nearest point of a wandering grid, and to the second nearest
 {
-    float2 b = floor(p), f = p-b; float m = 9; b = b-289*floor(b/289);
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { float2 g = float2(i, j), h = W_Hash(b+g+17), r = g+.5+.38*sin(t*float2(1, 1.1)+6.2832*h)-f; m = min(m, dot(r, r)); }
-    return m;
+    float2 b = floor(p), f = p-b, m = 9; b = b-289*floor(b/289);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { float2 g = float2(i, j), h = W_Hash(b+g+17), r = g+.5+.38*sin(t*float2(1, 1.1)+6.2832*h)-f; float d = dot(r, r); m = d < m.x ? float2(d, m.x) : float2(m.x, min(m.y, d)); }
+    return sqrt(m);
 }
-/// The net of light on the floor of a pool, 0 .. about 6. p in metres.
+/// The net of light on the floor of a pool, 0 .. about 5: bright threads where two cells meet, knots where two nets cross. p in metres.
 half W_Web(float2 p, float t)
 {
-    p += .18*float2(sin(p.y*2.1+t), cos(p.x*1.9-t)); float a = W_Cell(p*1.1, t), b = W_Cell(float2(p.x*.8+p.y*.6, p.y*.8-p.x*.6)*1.45+7, t*1.2+3); float w = min(min(a, b)*2.2, 1.8); return w*w*w;
+    p += .18*float2(sin(p.y*2.1+t), cos(p.x*1.9-t)); float2 a = W_Cell(p*.8, t), b = W_Cell(float2(p.x*.8+p.y*.6, p.y*.8-p.x*.6)*1.15+7, t*1.2+3);
+    half u = exp((a.x-a.y)*9), v = exp((b.x-b.y)*8); return u*(.35+1.1*a.x*a.x)+v*(.2+.7*b.x*b.x)+u*v*3;
 }
 /// How close to water a place is, 0..1, x at or under the surface, y beside and above it.
 half2 W_Near(float3 ws)
