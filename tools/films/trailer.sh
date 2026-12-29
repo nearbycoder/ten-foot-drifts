@@ -1,0 +1,19 @@
+# site/media/trailer.mp4: 38 seconds, cut to Music/trailer.ogg (hits at 12, 22 and 31 s, last chord at 34 s).
+W="$F/trailer"; mkdir -p "$W"; A=unity/Assets/Resources/Audio; FONT=unity/Assets/Resources/Fonts/Display.ttf
+# until (s)  clip  from (s)
+EDIT=(4.300 t-night .3   8.300 t-wide .3   12.000 t-push .5   14.857 t-lane .3   16.286 t-hud .6   18.429 t-lake .4   19.857 t-pass .8   22.000 t-depot .3   25.000 t-slide 3.0   26.500 t-blower .5   28.000 t-flame .4   31.000 t-city 1.5   34.000 verb-3 1.0   38.000 t-spring .6)
+# from  to  words
+WORDS=("1.0|3.9|It snowed for ninety days." "4.8|7.9|You have the only working snowplough." "16.45|18.35|Roads you open stay open." "19.95|21.9|Then you bolt on something bigger." "28.3|30.8|There is a city under here somewhere.")
+LAST="Free, in your browser. Bring a flask."
+# at  volume  seconds  sound: the game's own
+SOUNDS=("0 .55 8 wind_calm" "0.3 .22 4 engine_low" "4.2 .18 4 engine_low" "8.3 .30 4 engine_mid" "8.7 .75 3.3 plough_soft" "12 .75 2.9 plough_heavy" "14.86 .45 1.5 plough_soft" "15.1 .5 1 coin_2" "15.7 .5 1 ding_4" "16.29 .55 2.1 scrape_ice" "18.43 .6 1.5 plough_heavy" "20.5 .9 .85 bolt" "20.9 .8 .95 clunk_2" "21.2 .75 2.4 horn_2" "22 1 5 avalanche" "25 .6 1.6 blower" "26.5 .85 1.6 flame" "28 .75 3.4 avalanche_far" "28.6 .85 8 thaw_rise" "32.2 .5 2.9 town_cheer" "33 .6 5 birds_spring" "36.3 .45 .95 horn_1")
+words() { magick -background none -fill white -font "$FONT" -pointsize "$2" -interline-spacing 6 -gravity center label:"$1" -bordercolor none -border 60 \( +clone -background '#0A1830' -shadow 100x22+0+0 \) \( -clone 0 -background '#0A1830' -shadow 90x5+0+5 \) \( -clone 0 \) -delete 0 -background none -layers merge +repage "$3"; }
+IN=(); FL=""; n=0; t=0; for ((i=0;i<${#EDIT[@]};i+=3)); do e=${EDIT[$i]}; fr=$(echo "$t $e" | awk '{printf "%d", int($2*30+.5)-int($1*30+.5)}'); IN+=(-ss "${EDIT[$((i+2))]}" -i "$C/${EDIT[$((i+1))]}.mp4"); FL+="[$n:v]fps=30,trim=end_frame=$fr,scale=1920:1080:flags=lanczos,setsar=1,setpts=PTS-STARTPTS[v$n];"; t=$e; n=$((n+1)); done
+for ((k=0;k<n;k++)); do FL+="[v$k]"; done; FL+="concat=n=$n:v=1,fade=t=in:d=.9,fade=t=out:st=37.3:d=.7[p0];"; o=0; s=$n
+over() { FL+="[$s:v]format=rgba,fade=t=in:st=$1:d=.35:alpha=1,fade=t=out:st=$2:d=.35:alpha=1[w$o];[p$o][w$o]overlay=(W-w)/2:$3:enable='between(t,$1,$2+.4)':shortest=0[p$((o+1))];"; IN+=(-loop 1 -t 38 -framerate 30 -i "$4"); o=$((o+1)); s=$((s+1)); }
+for w in "${WORDS[@]}"; do IFS='|' read -r a b x <<< "$w"; words "$x" 82 "$W/w$o.png"; over "$a" "$b" "H*.80-h/2" "$W/w$o.png"; done
+rsvg-convert -w 1040 press/logo.svg -o "$W/logo0.png"; magick "$W/logo0.png" -bordercolor none -border 80 \( +clone -background '#0A1830' -shadow 80x26+0+6 \) +swap -background none -layers merge +repage "$W/logo.png"; over 34.25 37.9 "H*.42-h/2" "$W/logo.png"; words "$LAST" 54 "$W/last.png"; over 35.0 37.9 "H*.80-h/2" "$W/last.png"
+IN+=(-i "$A/Music/trailer.ogg"); m=$s; s=$((s+1)); AF="[$m:a]aresample=48000,volume=1[a0];"; j=1; for x in "${SOUNDS[@]}"; do read -r a v d f <<< "$x"; IN+=(-i "$A/Sfx/$f.ogg"); AF+="[$s:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:$d,afade=t=in:d=.03,afade=t=out:st=$(echo "$d-.35" | bc -l):d=.35,volume=$(echo "$v*.62" | bc -l),adelay=$(echo "$a*1000/1" | bc):all=1[a$j];"; s=$((s+1)); j=$((j+1)); done
+for ((k=0;k<j;k++)); do AF+="[a$k]"; done; AF+="amix=inputs=$j:normalize=0:duration=longest,atrim=0:38,afade=t=out:st=37.4:d=.6,alimiter=limit=.88:level=false:attack=2:release=60[aud]"
+for q in ${CRF:-22} 23 24 25 26 27 28 29 30; do $FF "${IN[@]}" -filter_complex "${FL}[p$o]format=yuv420p[vid];$AF" -map "[vid]" -map "[aud]" -t 38 $X -crf "$q" -c:a aac -b:a 160k $CLEAN site/media/trailer.mp4 || break; [ "$(stat -c %s site/media/trailer.mp4)" -le 13800000 ] && break; done; echo "crf $q"; check site/media/trailer.mp4 140
+$FF -ss "${POSTER:-13.2}" -i site/media/trailer.mp4 -frames:v 1 -c:v libwebp -quality 84 -map_metadata -1 site/img/trailer.webp

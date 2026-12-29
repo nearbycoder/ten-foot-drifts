@@ -8,14 +8,14 @@
 # JOBS=3 how many players at once. BUILD=1 rebuilds the player first if a source is newer (otherwise the current player is used).
 set -u; R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R" || exit 1; export TMPDIR="$R/build/tmp"; F="$R/build/film"; C="$F/clips"; mkdir -p "$TMPDIR" "$C" "$F/look" "$F/log" site/media site/img press; JOBS=${JOBS:-3}
 FF="ffmpeg -hide_banner -loglevel error -nostdin -y"; CLEAN="-map_metadata -1 -map_chapters -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact"; X="-c:v libx264 -preset slow -profile:v high -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart"
-declare -A SEC RES DO; ORDER=(); shot() { ORDER+=("$1"); SEC[$1]=$2; RES[$1]=$3; DO[$1]=$4; }; . tools/films/shots.sh
+declare -A SEC RES DO EXTRA; ORDER=(); shot() { ORDER+=("$1"); SEC[$1]=$2; RES[$1]=$3; DO[$1]=$4; EXTRA[$1]=${5:-}; }; . tools/films/shots.sh
 
 # one shot: run the player, turn its pictures into one nearly lossless clip, throw the pictures away
 take() {
   local n=$1 s=${SEC[$1]} t0=$SECONDS k; [ -n "$s" ] || { echo "no shot called $n"; return 1; }; local want; want=$(awk -v s="$s" 'BEGIN{printf "%d", s*30+.5}')
   for k in 1 2 3; do
     rm -rf "$F/seq/$n"; until [ -x build/out/dev/TenFootDrifts.x86_64 ]; do sleep 2; done
-    MAXT=${MAXT:-300} NOBUILD=1 tools/shot.sh "film/seq/$n" "wait .6; play; hud off; ${DO[$n]}; film f $s 30" -res "${RES[$n]}" -new 1 -quality "${QUALITY:-3}" > "$F/log/$n.txt" 2>&1
+    MAXT=${MAXT:-300} NOBUILD=1 tools/shot.sh "film/seq/$n" "wait .6; play; hud off; ${DO[$n]}; haste ${HASTE:-1}; film f $s 30" -res "${RES[$n]}" -new 1 -quality "${QUALITY:-3}" ${EXTRA[$n]} > "$F/log/$n.txt" 2>&1
     [ "$(ls "$F/seq/$n/f" 2>/dev/null | wc -l)" -ge "$want" ] && break; echo "$n: try $k came to nothing ($(tail -1 "$F/log/$n.txt"))"; sleep 3
   done
   [ "$(ls "$F/seq/$n/f" 2>/dev/null | wc -l)" -ge "$want" ] || return 1

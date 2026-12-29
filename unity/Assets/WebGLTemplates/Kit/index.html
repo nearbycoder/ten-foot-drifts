@@ -225,7 +225,7 @@ body.calm #snow, body.calm #lorry { display: none; } body.calm #cover { backgrou
       script.onload = function () {
         var creep = setInterval(function () { if (!PACK || got >= size) boot = Math.max(boot, boot + (0.9 - boot) * 0.06); }, 100);      // the engine reports nothing while it starts
         createUnityInstance(canvas, config, function (p) { if (!PACK) boot = p; }).then(function (game) {
-          clearInterval(creep); boot = 1; running = true; window.kit.game = window.unityInstance = game; rise(game); document.body.classList.add("up"); performance.mark("kit-ready"); cover.classList.add("gone"); focus();
+          clearInterval(creep); boot = 1; running = true; window.kit.game = window.unityInstance = game; rise(game); (window.__kitTest = window.__kitTest || {}).ready = true; document.body.classList.add("up"); performance.mark("kit-ready"); cover.classList.add("gone"); focus();
           setTimeout(function () { if (running) { stopped = true; cover.remove(); } }, 1000);
         }).catch(failed);
       };

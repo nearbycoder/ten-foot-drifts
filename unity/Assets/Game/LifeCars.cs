@@ -220,14 +220,14 @@ namespace TenFoot
         }
         void StepTrain(float dt)
         {
-            if (!trainKnown) FindRails(); if (train.Count == 0 || !Out(train[0].Site) || !G.R.S.Thawed[2]) return; float back = train[^1].At, away = tunnelAt - back + 14;
+            if (!trainKnown) FindRails(); if (train.Count == 0) return; if (!Out(train[0].Site) || !G.R.S.Thawed[2]) { for (int i = 1; i < train.Count; i++) { var w = train[i]; if (w.Site != null) continue; V2 q = railFrom + railDir * w.At; Vehicle(w.Make, q, G.C.Ground(q.X, q.Z) + .1f, railDir.Yaw, 0, 0, 0, false, false, 0, 1); } return; } /* the tender is ours from the start: World leaves it out, or there would be two */ float back = train[^1].At, away = tunnelAt - back + 14;
             if (!steaming) { steaming = true; trainWait = 9; trainS = 0; trainV = 0; trainDir = 1; } for (int i = 0; i < train.Count; i++) if (train[i].Site != null && G.World) { var o = G.World.SiteObject(train[i].Site.Id); if (o && o.activeSelf) o.SetActive(false); }
             V2 nose = railFrom + railDir * Mathf.Min(trainS, tunnelAt); if (trainWait > 0) { trainWait -= dt; if (trainWait <= 0) Sound("train_whistle", nose, 1, 1, 340); } else { float left = trainDir > 0 ? away - trainS : trainS; float top = trainDir > 0 ? 11 : Mathf.Min(6, Mathf.Sqrt(Mathf.Max(0, left) * .9f) + .2f); trainV = Mathf.MoveTowards(trainV, top, (trainDir > 0 ? .7f : 1.4f) * dt); trainS += trainV * trainDir * dt; if (left < .15f) { trainS = trainDir > 0 ? away : 0; trainV = 0; trainWait = trainDir > 0 ? 26 : 20; trainDir = -trainDir; } }
             for (int i = 0; i < train.Count; i++)
             {
                 var c = train[i]; float at = c.At + trainS; if (at > tunnelAt + c.Make.Long * .55f) continue; float h = c.Make.Long * .3f; V2 a = railFrom + railDir * Mathf.Min(at + h, tunnelAt - 1), b = railFrom + railDir * Mathf.Min(at - h, tunnelAt - 1); float ya = G.C.Ground(a.X, a.Z), yb = G.C.Ground(b.X, b.Z); V2 p = railFrom + railDir * at; Vehicle(c.Make, p, (ya + yb) * .5f + .1f, railDir.Yaw, -Mathf.Atan2(ya - yb, h * 2), 0, trainS / Mathf.Max(.3f, c.Make.Radius), i == 0, false, trainV, 1);
             }
-            if (trainS < tunnelAt && (chuff -= dt * (trainV > .2f ? trainV * .7f + .6f : .6f)) < 0) { chuff = 1; V2 p = railFrom + railDir * (trainS + loco.Long * .3f); if (EyeDist(p) < 260) { var c = G.At(p, loco.Tall + .2f); float drag = trainV * trainDir * .12f; for (int i = 0; i < 4; i++) Puff(c, new Vector3(Rnd(-.4f, .4f) - railDir.X * drag, Rnd(1.8f, 3), Rnd(-.4f, .4f) - railDir.Z * drag), .5f, 2.6f, 3.4f, Snowy, .5f, -.2f); if (trainV > .3f) Sound("chuff", p, .5f, .9f + trainV * .02f, 90); } }
+            if (trainS < tunnelAt && (chuff -= dt * (trainV > .2f ? trainV * .7f + .6f : .6f)) < 0) { chuff = 1; V2 p = railFrom + railDir * (trainS + loco.Long * .3f); if (EyeDist(p) < 260) { var c = G.At(p, loco.Tall + .2f); float drag = trainV * trainDir * .12f; if (G.Fx) G.Fx.Burst("steam", c, 3.2f); for (int i = 0; i < 2; i++) Puff(c, new Vector3(Rnd(-.4f, .4f) - railDir.X * drag, Rnd(1.8f, 3), Rnd(-.4f, .4f) - railDir.Z * drag), .5f, 2.6f, 3.4f, Snowy, .5f, -.2f); if (trainV > .3f) Sound("chuff", p, .5f, .9f + trainV * .02f, 90); } }
         }
 
         // ---------------------------------------------------------------- hired drivers

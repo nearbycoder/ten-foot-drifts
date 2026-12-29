@@ -1,13 +1,13 @@
 # number | name | what happened before (one player per different line here) | where we stand and look
-01 | noise        | openregion 0 | at 340 131 60; look pub 9 38 2 2 45
-02 | normals      | openregion 0 | at 340 131 60; look pub 5.5 52 3 1.8 45
-03 | roughness    | openregion 3; thaw 3 | at 708 712 0; wait .5; look truck 9 35 10 .8 42
+01 | noise        | openregion 0; thaw 0 | at 330 120 90; look well 7 30 16 .6 45
+02 | normals      | openregion 3; thaw 3 | at 700 690 0; wait .5; look fountain 8 30 14 .5 45
+03 | roughness    | openregion 3; thaw 3 | at 733 700 0; wait .5; look truck 10 -30 8 .7 42
 04 | occlusion    | openregion 0 | at 340 131 60; look bandstand 8 25 2 2.3 50
 05 | shadows      | openregion 0 | at 340 131 60; look bandstand 14 20 5 2 45
-06 | subsurface   | openregion 0 | at 340 131 60; look bandstand 22 55 4 1 40
-07 | reflection   | openregion 1; thaw 1 | at 604 330 0; look jetty 13 20 5 .6 50
-08 | caustics     | openregion 1 | at 700 330 90; look hot_spring 8 30 22 .4 45
-09 | rim          | openregion 1 | at 600 352 200; wait .5; look truck 9 25 4 1.5 40
+06 | subsurface   |  | at 312 176 150; wait .3; drive 150 2.6; rel .6 1.5 -9 -38 6 45
+07 | reflection   | openregion 1; thaw 1 | at 604 330 0; look jetty 17 -25 4 1 45
+08 | caustics     | openregion 1 | at 700 330 90; look hot_spring 5 -20 30 -.2 45
+09 | rim          | openregion 1 | at 600 352 200; wait .5; look truck 7 60 3 1.6 36
 10 | fog          | openregion 1 | at 600 352 200; pose 604 15 322 -3 4 50
-11 | bloom        | openregion 3; thaw 3 | at 708 712 0; wait .5; look cinema 26 12 -8 6 50
+11 | bloom        | openregion 3 | at 708 712 0; wait .5; look clock_tower 24 25 -5 6 45
 12 | filmic       | openregion 0 | at 340 131 60; wait .5; look truck 12 30 4 1.6 40

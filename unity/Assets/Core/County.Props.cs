@@ -33,7 +33,7 @@ namespace TenFoot
             {
                 // the railway: down the platform, into the hill, and out over the valley below the city
                 Fit("tender", 351.7f, 716.75f, 88); for (int i = -1; i < 20; i++) Prop("rail_track", new V2(309 + i * 6, 715.2f + i * .21f), 88 * D2R);
-                float low = 1e9f; for (int i = 0; i < 18; i++) low = MathF.Min(low, Bi(H, 580 + i * 16, 548)); for (int i = 0; i < 18; i++) { var p = new V2(580 + i * 16, 548); Prop("viaduct_arch", p, 0, 1, 0, 0, low - Bi(H, p.X, p.Z)); Solid(p, 8, 2.7f, 0); Take(p, 9); }
+                float low = 1e9f; for (int i = 0; i < 18; i++) low = MathF.Min(low, Bi(H, 580 + i * 16, 548)); for (int i = -7; i < 18; i++) { var p = new V2(580 + i * 16, 548); Prop("viaduct_arch", p, 0, 1, 0, 0, low - Bi(H, p.X, p.Z)); Solid(p, 8, 2.7f, 0); Take(p, 9); }
                 // the chair lift climbs from the hairpin towards the hotel and beyond
                 for (int i = 0; i < 6; i++) { var p = new V2(196 - i * 7, 634 + i * 27); if (RoadGap(p.X, p.Z) > 3) { Prop("pylon", p, -15 * D2R, 1, 1.4f); Take(p, 3); } }
                 foreach (var (x, z, yaw) in new[] { (152f, 572f, 130f), (158, 580, 130), (146, 564, 130), (322, 574, 178), (334, 574, 182), (432, 722, 190), (446, 720, 185), (470, 899, 180), (486, 899, 178) }) if (Free(x, z, 1)) { Prop("avalanche_fence", new V2(x, z), yaw * D2R); Take(new V2(x, z), 3); }

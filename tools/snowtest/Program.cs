@@ -84,6 +84,10 @@ static class Program
         // pictures
         { var k = new SnowField(c); Drive(k, Std(angle: .42f), Snake(90, 40, 5, 40), 70, 10, 60); Drive(k, Std(3.7f, 1.4f, angle: .42f), Line(105, 40, .5f), 45, 10, 60); Drive(k, Std(angle: .42f), Line(120, 40, -1.2f), 45, 14, 60); Pic(k, "skew", 280, 140, 300, 300); }
         { var g = new SnowField(c); Paint(g); Pic(g, "paint", 160, 140, 420, 300); Pic(g, "close", 330, 200, 130, 90, 8); var w = new SnowField(Fake(2.2f)); Drive(w, new Blade { Width = 3.4f, Bite = 3, Throw = 2, Vee = true, Cast = Cast.Both }, Snake(60, 30, 5, 45), 80, 10, 60); Drive(w, new Blade { Width = 3f, Bite = 3, Throw = 10, Cast = Cast.Far }, Line(90, 30, .25f), 80, 10, 60); Drive(w, new Blade { Width = 3f, Bite = 1.2f, Throw = 1, Cast = Cast.Right }, Line(120, 30, -.1f), 70, 10, 60); Drive(w, Std(3, 3), Snake(150, 30, 4, 60), 70, 10, 60); Pic(w, "deep", 160, 100, 520, 360, 3); }
+        { // the whole outfit: rotary, wings on both sides, brine behind; then a second lane whose bank reaches the clean one
+            var g = new SnowField(Fake(1.5f)); var at = Line(60, 40, 1.26f); var m = new Blade { Width = 5.2f, Bite = 7, Throw = 22, Cast = Cast.Far, Scrape = true }; for (float s = 0; s < 60; s += .2f) { V2 p = at(s), q = at(s + .2f), fw = V2.Dir(1.26f); g.Sweep(m, p, 1.26f, q, 1.26f); foreach (int k in new[] { 1, -1 }) g.Sweep(new Blade { Width = 1.8f, Bite = 3, Throw = 3, Cast = k > 0 ? Cast.Right : Cast.Left }, p + fw.Right * (3.4f * k) - fw * 1.2f, 1.26f, q + fw.Right * (3.4f * k) - fw * 1.2f, 1.26f); g.Melt(q - fw * 8.2f, 3.6f, .55f, 1 / 50f); }
+            Drive(g, Std(cast: Cast.Left), Line(60, 28.5f, 1.2f), 60, 9, 60); Pic(g, "outfit", 240, 100, 260, 160, 6);
+        }
         Console.WriteLine(fails == 0 ? "all good" : fails + " failures"); return fails;
     }
     static void Paint(SnowField f)

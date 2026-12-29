@@ -10,7 +10,7 @@ half3 FxSunCol() { return lerp(Luma(_TF_SunCol.rgb).xxx, _TF_SunCol.rgb, .5); }
 /// What a flat bit of clean snow next to it would show: the measure for how bright anything loose may get.
 half FxWhite(half3 lamp) { return Luma(_TF_SunCol.rgb)*(.16+.75*saturate(_TF_SunDir.y))+Luma(Ambient(half3(0, 1, 0)))*.9+Luma(lamp)*.8+.004; }
 /// Powder is snow, not a lamp: brighter than the ground where it faces the sun, never a white hole.
-half3 FxTame(half3 lit, half white) { half x = Luma(lit)/white; half y = x < .85 ? x : .85+.62*(1-exp(-(x-.85)*.75)); lit *= y/max(x, 1e-3); return lit; }
+half3 FxTame(half3 lit, half white) { half x = Luma(lit)/white; half y = x < .85 ? x : .85+.40*(1-exp(-(x-.85)*1.2)); lit *= y/max(x, 1e-3); return lit; }
 /// Every warm lamp in reach, and which way the light comes from.
 void FxLamps(float3 p, inout half3 col, inout float3 from)
 {

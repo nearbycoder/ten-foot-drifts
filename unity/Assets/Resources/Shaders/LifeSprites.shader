@@ -27,7 +27,7 @@ Shader "TenFoot/LifeSprites"
             half4 Frag(V i) : SV_Target
             {
                 float2 q = i.u.xy; float r = dot(q, q); half4 c = i.c; half k = i.u.z; float n = SAMPLE_TEXTURE2D(_TF_Noise, sampler_TF_Noise, q*.16+i.u.w).r;
-                if (k < .5) { half a = saturate(1-r); a = smoothstep(0, 1, a*(.45+n*1.1)); a *= c.a; half3 col = lerp(_TF_FogCol.rgb, c.rgb*(1.06-.22*saturate(-q.y)), i.fog); return half4(col*a, a); }
+                if (k < .5) { half m = SAMPLE_TEXTURE2D(_TF_Noise, sampler_TF_Noise, q*.42-i.u.w*3.1).g; half a = smoothstep(0, .85, 1-sqrt(r)+(n-.5)*1.1+(m-.5)*.6)*saturate((1-r)*2.5); a *= c.a; /* a rag of mist, not a ball */ half3 col = lerp(_TF_FogCol.rgb, c.rgb*(1.06-.22*saturate(-q.y)), i.fog); return half4(col*a, a); }
                 if (k < 1.5) { half a = saturate(1-sqrt(r)); a = a*a*(.35+.65*a)*c.a*i.fog; return half4(c.rgb*a, 0); }               // a glow, only adds
                 if (k < 2.5) { half a = saturate(1-r); a = a*a*c.a*i.fog; return half4(c.rgb*a, 0); }                                  // light lying on the ground
                 // a wing: two rounded lobes with a dark edge and a spot

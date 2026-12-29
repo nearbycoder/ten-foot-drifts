@@ -43,6 +43,8 @@ namespace TenFoot
 
         // ---------------------------------------------------------------- regions and spring
         public float RegionProgress(int r) { if (r < 0 || r > 4) return 0; if (S.Thawed[r]) return 1; if (mainArea[r] <= 0) return RegionDug(r); float a = 0; foreach (var g in C.Segments) if (g.Main && (int)g.Region == r && S.SegOpen[g.Id]) a += g.Area; return Mth.Clamp01(a / mainArea[r]); }
+        /// <summary>For the sign at the top: like RegionProgress, but a road that is half cleared counts for half, so the bar moves from the first metre. The last one per cent waits until every piece is open.</summary>
+        public float RegionShown(int r) { float k = RegionProgress(r); if (k > .999f || r < 0 || r > 4 || mainArea[r] <= 0) return k; float a = 0; foreach (var g in C.Segments) if (g.Main && (int)g.Region == r && !S.SegOpen[g.Id]) a += g.Area * Math.Min(1, Snow.SegmentDone(g.Id)); return Math.Min(.99f, k + a / mainArea[r]); }
         public float RegionDug(int r) { if (r < 0 || r > 4 || allArea[r] <= 0) return 0; float a = 0; foreach (var g in C.Segments) if ((int)g.Region == r && S.SegOpen[g.Id]) a += g.Area; foreach (var t in C.Sites) if ((int)t.Region == r && !t.NeedsThaw && t.Kind != SiteKind.Depot && S.SiteOpen[t.Id]) a += t.Area; return Mth.Clamp01(a / allArea[r]); }
         /// <summary>How much of everything has to be out before a place can have its spring.</summary>
         public const float ThawNeed = .6f; public bool CanThaw(int r) => r >= 0 && r < 4 && !S.Thawed[r] && !S.Ended && S.ThawRegion < 0 && RegionProgress(r) > .999f && RegionDug(r) >= ThawNeed;

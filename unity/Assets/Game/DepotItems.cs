@@ -142,7 +142,7 @@ namespace TenFoot
         }
         readonly Transform[] motes = new Transform[3];
         /// <summary>Specks that hang about in the beam.</summary>
-        static Mesh Dust(int k) { var b = new Models.Batch(); uint c = Models.Col(k == 0 ? 0xA8BCD8u : 0xE8C88Cu, .10f), u = Models.Surf(16, 0, .1f); for (int i = 0; i < 70; i++) { var p = new Vector3(Noise.Hash(i, 1, k) - .5f, Noise.Hash(i, 2, k) - .5f, Noise.Hash(i, 3, k) - .5f); p = Vector3.Scale(p, new Vector3(5.6f, 3.2f, 5)); float r = .0016f + .0022f * Noise.Hash(i, 4, k); b.Rod(p - Vector3.up * r, p + Vector3.up * r, r, r * .6f, 4, c, u); } return b.Build("dust"); }
+        static Mesh Dust(int k) { var b = new Models.Batch(); uint c = Models.Col(k == 0 ? 0xA8BCD8u : 0xE8C88Cu, .10f), u = Models.Surf(16, 0, .1f); for (int i = 0; i < 70; i++) { var p = new Vector3(Noise.Hash(i, 1, k) - .5f, Noise.Hash(i, 2, k) - .5f, Noise.Hash(i, 3, k) - .5f); p = Vector3.Scale(p, new Vector3(5.6f, 3.2f, 5)); float r = .0009f + .0012f * Noise.Hash(i, 4, k); b.Rod(p - Vector3.up * r, p + Vector3.up * r, r, r * .6f, 4, c, u); } return b.Build("dust"); }
         void Drift() { if (Calm) return; for (int i = 0; i < 3; i++) if (motes[i]) { motes[i].localRotation = Quaternion.Euler(Mathf.Sin(clock * .11f + i) * 7, clock * (i == 1 ? -1.7f : 1.4f), Mathf.Cos(clock * .09f + i) * 6); var p = motes[i].localPosition; p.y = 1.9f + Mathf.Sin(clock * .17f + i * 2) * .22f; motes[i].localPosition = p; } }
         static Mesh Stove()
         {

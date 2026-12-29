@@ -83,7 +83,7 @@ namespace TenFoot
         }
         void Places()
         {
-            var props = G.C.Props ?? Array.Empty<Prop>(); items = new Item[props.Length + 512]; itemN = 0; for (int i = 0; i < props.Length; i++) { var p = props[i]; if (string.IsNullOrEmpty(p.Model) || !Models.Has(Cast(p.Model))) continue; Put(p.Model, p.Pos, p.Yaw, p.Scale <= 0 ? 1 : p.Scale, p.Paint, (int)p.Region, p.Y); }
+            var props = G.C.Props ?? Array.Empty<Prop>(); items = new Item[props.Length + 512]; itemN = 0; for (int i = 0; i < props.Length; i++) { var p = props[i]; if (string.IsNullOrEmpty(p.Model) || p.Model == "tender" /* Life draws it: it leaves with the train */ || !Models.Has(Cast(p.Model))) continue; Put(p.Model, p.Pos, p.Yaw, p.Scale <= 0 ? 1 : p.Scale, p.Paint, (int)p.Region, p.Y); }
         }
         /// <summary>Puts one more thing in the county. Call Sort afterwards.</summary>
         int Put(string model, V2 at, float yaw, float scale, uint paint, int region, float up)

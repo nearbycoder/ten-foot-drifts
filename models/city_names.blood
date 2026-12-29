@@ -1,6 +1,6 @@
 /// What Great Mither is made of, by name.
 namespace bloodshot.tfd
-pub const CITY: [str; 43] = ["block_a", "block_a_far", "block_b", "block_b_far", "block_c", "block_c_far", "block_d", "block_d_far", "hotel_grand", "hotel_grand_far", "store", "store_far", "cinema", "cinema_far", "clock_tower", "clock_tower_far", "library", "library_far", "station_hall", "station_hall_far", "chimney", "chimney_far", "gasworks", "gasworks_far", "viaduct_arch", "viaduct_arch_far", "tram", "bus", "taxi", "statue", "fountain", "kiosk", "traffic_light", "city_lamp", "billboard", "roof_tank", "roof_shed", "skylight", "aerial_set", "flagpole", "tram_wire_post", "arcade_gate", "market_stall"]
+pub const CITY: [str; 44] = ["block_a", "block_a_far", "block_b", "block_b_far", "block_c", "block_c_far", "block_d", "block_d_far", "hotel_grand", "hotel_grand_far", "store", "store_far", "cinema", "cinema_far", "clock_tower", "clock_tower_far", "library", "library_far", "station_hall", "station_hall_far", "chimney", "chimney_far", "gasworks", "gasworks_far", "viaduct_arch", "viaduct_arch_far", "tram", "bus", "taxi", "statue", "fountain", "kiosk", "traffic_light", "city_lamp", "billboard", "billboard_far", "roof_tank", "roof_shed", "skylight", "aerial_set", "flagpole", "tram_wire_post", "arcade_gate", "market_stall"]
 pub fn make_city(name: str) -> Option<Model> {
     if name == "block_a" { return .Some(block_a(false)) }
     if name == "block_a_far" { return .Some(block_a(true)) }
@@ -36,6 +36,7 @@ pub fn make_city(name: str) -> Option<Model> {
     if name == "kiosk" { return .Some(kiosk()) }
     if name == "traffic_light" { return .Some(traffic_light()) }
     if name == "city_lamp" { return .Some(city_lamp()) }
+    if name == "billboard_far" { return .Some(billboard_far()) }
     if name == "billboard" { return .Some(billboard()) }
     if name == "roof_tank" { let l = Lot {}; l.join(water_tank(false), at(0.0, 0.0, 0.0)); return .Some(l.done("roof_tank", 0.4)) }
     if name == "roof_shed" { return .Some(roof_shed()) }

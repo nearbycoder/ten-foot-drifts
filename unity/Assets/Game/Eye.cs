@@ -70,7 +70,7 @@ namespace TenFoot
             var lk = G.Inp != null ? G.Inp.Look : Vector2.zero; if (lk.sqrMagnitude > 1e-5f && !title) { orbYaw = Mathf.Repeat(orbYaw + lk.x + 180, 360) - 180; orbPitch = Mathf.Clamp(orbPitch - lk.y, -24, 42); orbT = 0; } else orbT += ud;
             if (orbT > (av > 1.5f ? 1.3f : 6)) { float k = D(av > 1.5f ? 1.9f : .8f, dt); orbYaw -= orbYaw * k; orbPitch -= orbPitch * k; }
             // how far and how high
-            slow = Mathf.Lerp(slow, Mathf.Clamp01(deep * .8f + (1 - Mathf.Clamp01(av / 5)) * .45f), D(1.3f, dt)); float hi = Mathf.Clamp(tr.BladeTall - 1.7f, 0, 2.6f), back = 12.8f + fast * 2.2f + wide * .75f + hi * .6f - slow * .9f, up = 8.6f + fast * .8f + wide * .55f + hi * 1.2f - slow * .4f; back += tallK * .6f; up += tallK * 5.5f; back += kick * 1.6f;
+            slow = Mathf.Lerp(slow, Mathf.Clamp01(deep * .8f + (1 - Mathf.Clamp01(av / 5)) * .45f), D(1.3f, dt)); float hi = Mathf.Clamp(tr.BladeTall - 1.7f, 0, 2.6f), back = 12.8f + fast * 2.2f + wide * .75f + hi * .6f - slow * .9f, up = 8.6f + fast * .8f + wide * .45f + hi * .8f - slow * .4f; back += tallK * .6f; up += tallK * 5.5f; back += kick * 1.6f;
             float wantD = Mathf.Sqrt(back * back + up * up), wantE = Mathf.Atan2(up, back) * Mathf.Rad2Deg; dist = Mathf.Lerp(dist, wantD, D(2.4f, dt)); elev = Mathf.Lerp(elev, wantE, D(2.4f, dt)); kick = Mathf.MoveTowards(kick, 0, dt * 1.5f);
             // a little to the side the snow is not thrown to: the bank grows in the picture, and the clean strip runs out of the corner of it
             var bl = G.R.T.Blade; float wantS = -14 * (bl.Cast == Cast.Left ? -1 : 1) * (1 - tallK * .45f); side = Mathf.Lerp(side, wantS, D(1.1f, dt));

@@ -19,11 +19,11 @@ namespace TenFoot
         {
             new(VertexAttribute.Position), new(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4), new(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4), new(VertexAttribute.TexCoord0, VertexAttributeFormat.UNorm8, 4)
         };
-        static readonly Dictionary<string, Model> models = new(); static readonly Dictionary<(string, string, uint), Mesh> meshes = new(); static Model crate;
+        static readonly Dictionary<string, Model> models = new(); static readonly Dictionary<(string, string, uint), Mesh> meshes = new(); static Model crate; static readonly HashSet<string> missed = new();
         const MeshUpdateFlags Quiet = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontNotifyMeshUsers;
 
         // the editor can keep statics between plays; destroyed meshes must not come back
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Forget() { models.Clear(); meshes.Clear(); crate = null; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Forget() { models.Clear(); meshes.Clear(); missed.Clear(); crate = null; }
 
         // ---------------------------------------------------------------- what the others use
         public static bool Has(string name, string node = null)
@@ -37,7 +37,7 @@ namespace TenFoot
         public static Mesh Get(string name, string node = null, uint paint = 0)
         {
             var key = (name ?? "", node, paint & 0xFFFFFF); if (meshes.TryGetValue(key, out var mesh) && mesh) return mesh;
-            var m = Find(name); if (paint != 0 && !AnyPaint(m, node)) { mesh = Get(name, node); meshes[key] = mesh; return mesh; }
+            var m = Find(name); if (!m.Real && m.Name.Length > 0 && missed.Add(m.Name)) Debug.LogWarning($"No model called {m.Name}. A crate stands in for it."); if (paint != 0 && !AnyPaint(m, node)) { mesh = Get(name, node); meshes[key] = mesh; return mesh; }
             if (node != null && m.Real) { bool there = false; foreach (var p in m.Parts) there |= p.Node == node; if (!there) { meshes[key] = null; return null; } }
             if (node != null && !m.Real && Special(node)) return null;
             var b = new Batch(); foreach (var p in m.Parts) if (node == null ? !Special(p.Node) : p.Node == node || !m.Real) b.Add(p, Matrix4x4.identity, paint);
@@ -64,7 +64,7 @@ namespace TenFoot
             name ??= ""; if (models.TryGetValue(name, out var m)) return m;
             try { var t = name.Length > 0 ? Resources.Load<TextAsset>("Models/" + name) : null; if (t) { m = Read(name, t.bytes); Resources.UnloadAsset(t); } }
             catch (Exception e) { Debug.LogWarning($"Model {name} is damaged: {e.Message}"); m = null; }
-            if (m == null) { if (name.Length > 0 && !name.EndsWith("_far")) Debug.LogWarning($"No model called {name}. A crate stands in for it."); crate ??= Crate(); m = new Model { Name = name, Parts = crate.Parts, B = crate.B, Nodes = crate.Nodes, Real = false }; }
+            if (m == null) { crate ??= Crate(); m = new Model { Name = name, Parts = crate.Parts, B = crate.B, Nodes = crate.Nodes, Real = false }; }
             models[name] = m; return m;
         }
         static bool AnyPaint(Model m, string node) { foreach (var p in m.Parts) if (p.Painted && (node == null || p.Node == node)) return true; return false; }

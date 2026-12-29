@@ -152,7 +152,7 @@ namespace TenFoot
         /// <summary>The same for what drives past every second: the first roads have to be worth hearing about.</summary>
         public static readonly double[] RegionTraffic = { 3, 5, 9, 19, 50 };
         public static readonly float[] Cold = { 1, 1.2f, 1.5f, 1.6f, 2.1f };
-        public static double FirstPounds = 12, SpringPay = 2.2, /* she pulls this much harder after every thaw, so the next place is quicker straight away */ SpringPush = 3.8, Inflation = 8, WhipRound = 80, OpenBonus = .8, SiteBonus = 1.3, Traffic = .2, BusPerMetre = .012, DriverPerMetre = .3, FundPay = 1.2; public static float FirstTank = 75, EnginePush = 1.27f; /// <summary>How heavy the snow lies by region: wind packs it.</summary>
-        public static double[] Heavy = { .72, 2.6, 40, 350, 1300 };
+        public static double FirstPounds = 12, SpringPay = 2.2, /* she pulls this much harder after every thaw, so the next place is quicker straight away */ SpringPush = 3.8, Inflation = 10, WhipRound = 70, OpenBonus = .8, SiteBonus = 1.3, Traffic = .2, BusPerMetre = .012, DriverPerMetre = .3, FundPay = 1.2; public static float FirstTank = 75, EnginePush = 1.27f; /// <summary>How heavy the snow lies by region: wind packs it.</summary>
+        public static double[] Heavy = { .74, 3.1, 45, 400, 1150 };
     }
 }

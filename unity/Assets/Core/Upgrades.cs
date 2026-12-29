@@ -30,7 +30,7 @@ namespace TenFoot
             U("sledge", "Passenger Sledge", "Carries people home. They bring biscuits, and they tell people about you.", Slot.Back, 8500, big: true, from: Region.Lake, model: "sledge"),
             U("ballast", "Ballast", "Two tonnes of sandbags. She stops bouncing off things.", Slot.Back, 90, 4, 2.7, tune: true, model: "ballast"),
             // ---- engine
-            U("engine", "Engine Tune", "She coughs less, and pushes more.", Slot.Engine, 45, 8, 2.1, tune: true),
+            U("engine", "Engine Tune", "She coughs less, and pushes more.", Slot.Engine, 45, 8, 2.15, tune: true),
             U("gearbox", "Gearbox", "Finds third. Third was behind the seat.", Slot.Engine, 60, 6, 2.3, tune: true),
             U("boost", "Run-Up", "Hold to wind her up, let go to hit the drift like you mean it.", Slot.Engine, 220, big: true, model: "stack"),
             U("boost_long", "Bigger Run-Up", "You may want to warn the drift.", Slot.Engine, 500, 3, 2.6, needs: "boost", tune: true),
