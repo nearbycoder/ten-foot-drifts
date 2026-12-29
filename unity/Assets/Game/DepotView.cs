@@ -39,7 +39,7 @@ namespace TenFoot
         /// <summary>Go in. From anywhere: the truck is brought along.</summary>
         public void Enter()
         {
-            if (phase != Phase.Off || G.R == null || !Cam) return; phase = Phase.In; t = 0; swapped = false; G.Boot.Mode = Mode.Depot; Measure(); outside = from = cam = Here(); savedNear = Cam.nearClipPlane; clock = 0; shake = 0; truckZ = 5.2f; truckV = 0; try { G.Snow.Clear(G.C.Depot, 7.4f); G.Snow.Clear(G.C.Depot + V2.Dir(G.C.DepotYaw) * 9, 3.6f); } catch (Exception e) { Debug.LogException(e); }
+            if (phase != Phase.Off || G.R == null || !Cam) return; phase = Phase.In; t = 0; swapped = false; G.Boot.Mode = Mode.Depot; Measure(); outside = from = cam = Here(); savedNear = Cam.nearClipPlane; clock = 0; shake = 0; truckZ = 5.2f; truckV = 0; try { G.Snow.Clear(G.C.Depot, 7.4f); for (int i = 0; i < 4; i++) { var w = root.TransformPoint(new Vector3((i & 1) * 10 - 5, 0, (i >> 1) * 8 - 4)); G.Snow.Clear(new V2(w.x, w.z), 3.4f); } /* the corners too: it does not snow in here */ G.Snow.Clear(G.C.Depot + V2.Dir(G.C.DepotYaw) * 9, 3.6f); } catch (Exception e) { Debug.LogException(e); }
             G.Truck.Speed = 0; Play("whoosh", .8f); BuildCards(); Shade(new Color(.03f, .035f, .05f), 0);
         }
         /// <summary>The set goes up while the screen is dark for a moment.</summary>
@@ -97,10 +97,14 @@ namespace TenFoot
         void Roll(float dt)
         {
             if (phase != Phase.Out) { float was = truckZ; truckZ = Mth.Damp(truckZ, 0, 6.5f, dt); if (Mathf.Abs(truckZ) < .01f) truckZ = 0; if (was > .12f && truckZ <= .12f) { shake += .12f; Play("clunk", .35f, 1.2f); } doorUp = Mathf.MoveTowards(doorUp, clock > .8f ? .12f : .8f, dt * 1.6f); }
-            var d = V2.Dir(G.C.DepotYaw); if (truckZ != stood) { stood = truckZ; G.Truck.Place(G.C.Depot + d * (truckZ + Mark), G.C.DepotYaw); var sl = G.Truck.Part("sledge"); if (sl) sl.gameObject.SetActive(false); /* it waits outside: there is a wall there */ }
+            var d = V2.Dir(G.C.DepotYaw); if (truckZ != stood) { stood = truckZ; G.Truck.Place(G.C.Depot + d * (truckZ + Mark), G.C.DepotYaw); Wheels(); var sl = G.Truck.Part("sledge"); if (sl) sl.gameObject.SetActive(false); /* it waits outside: there is a wall there */ }
             if (G.Truck.Body && !Calm) { float tick = Mathf.Sin(clock * 71) * .0011f + Mathf.Sin(clock * 53) * .0008f; G.Truck.Body.position += Vector3.up * (tick - ticked); ticked = tick; }
             if (door) door.localPosition = doorHome + Vector3.up * (doorUp * 3.6f);
         }
+
+        static readonly string[] Hubs = { "hub0", "hub1", "hub2", "hub3" };
+        /// <summary>Set down afresh every frame, her wheels would slide: turn them by how far she still has to go.</summary>
+        void Wheels() { if (!G.Truck.Body) return; var q = Quaternion.Euler(truckZ / Truck.Wheel * Mathf.Rad2Deg % 360, 0, 0); foreach (var h in Hubs) { var hub = G.Truck.Body.Find(h); var w = hub ? hub.Find("roll") : null; if (w) w.localRotation *= q; } }
 
         // ---------------------------------------------------------------- the camera
         float Aspect => Mathf.Clamp(Cam.pixelWidth / Mathf.Max(1f, Cam.pixelHeight), .3f, 4); bool Tall => Aspect < .85f;

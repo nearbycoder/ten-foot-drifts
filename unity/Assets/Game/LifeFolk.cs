@@ -112,7 +112,7 @@ namespace TenFoot
 
         void RebuildFolk()
         {
-            for (int i = 0; i < folk.Length; i++) Drop(folk[i]); Array.Clear(siteLive, 0, siteLive.Length); Array.Clear(warmLive, 0, warmLive.Length); folkN = 0; if (line != null) { Array.Clear(lineAt, 0, lineAt.Length); StepLine(true); return; } for (int i = 0; i < G.C.Sites.Length; i++) Scan(i, true); for (int i = 0; i < 24; i++) AddStroller(true); for (int i = 0; i < 12; i++) AddSkater(true);
+            for (int i = 0; i < folk.Length; i++) Drop(folk[i]); Array.Clear(siteLive, 0, siteLive.Length); Array.Clear(warmLive, 0, warmLive.Length); folkN = 0; if (line != null) { Array.Clear(lineAt, 0, lineAt.Length); StepLine(true); return; } for (int i = 0; i < G.C.Sites.Length; i++) Scan(i, true); int walk = 0, ice = 0; for (int i = 0; i < openSegs.Count; i++) if (TruckDist(G.C.Segments[openSegs[i]].Mid) < farFolk) walk++; for (int i = 0; i < iceSegs.Count; i++) if (TruckDist(G.C.Segments[iceSegs[i]].Mid) < farFolk + 40) ice++; walk = Mathf.Min(maxFolk / 3, walk * 3 / 2); ice = Mathf.Min(maxFolk / 4, ice * 2); for (int i = 0; i < walk; i++) AddStroller(true); for (int i = 0; i < ice; i++) AddSkater(true);
         }
         void Scan(int i, bool now)
         {

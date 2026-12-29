@@ -4,9 +4,10 @@
 #   NOBAKE=1 models/build.sh ...         only the .bsm files
 R="$(cd "$(dirname "$0")/.." && pwd)"; G="$1"; shift
 [ -f "$R/models/$G.blood" ] || { echo "no models/$G.blood"; exit 1; }
-B="$R/build/bs-$G"; O="$R/build/models"; D="$B/src/examples/studies/tfd_$G"; mkdir -p "$O" "$R/build"
+B="$R/build/bs-$G"; [ -w /dev/shm ] && B="/dev/shm/tfd-bs-$G/bs"   # in memory: the disk is slow when the machine is busy
+O="$R/build/models"; D="$B/src/examples/studies/tfd_$G"; mkdir -p "$O" "$R/build"
 exec 9>"$R/build/.lock-$G"; flock 9
-[ -d "$B/.toolchain" ] || { rm -rf "$B"; cp -a --reflink=auto "$R/build/bloodshot" "$B"; }
+[ -d "$B/.toolchain" ] || { rm -rf "$B"; mkdir -p "$(dirname "$B")"; cp -a --reflink=auto "$R/build/bloodshot" "$B"; rm -rf "$B/.git" "$B/target/celadon" "$B"/target/cup.*; }
 mkdir -p "$D"; UP="$(echo "$G" | tr a-z A-Z)"
 main() { cat <<BLOOD
 /// Writes the $G models of Ten Foot Drifts. Made by models/build.sh.
@@ -27,6 +28,7 @@ put() { cmp -s "$1" "$2" || cp "$1" "$2"; }
 main > "$B/main.tmp"; put "$B/main.tmp" "$D/main.blood"; put "$R/models/kit.blood" "$D/kit.blood"
 for f in "$R/models/$G.blood" "$R/models/${G}"_*.blood; do [ -f "$f" ] && put "$f" "$D/$(basename "$f")"; done
 for f in "$D"/*.blood; do n="$(basename "$f")"; [ "$n" = main.blood ] || [ -f "$R/models/$n" ] || rm "$f"; done
+[ "${B#/dev/shm}" = "$B" ] || { export BLOOD_CACHE_DIR="$(dirname "$B")/cache"; mkdir -p -m 700 "$BLOOD_CACHE_DIR"; }
 export WGPU_HOME="$HOME/.local/opt/wgpu-29"
 cd "$B"; H="$(cat "$D"/*.blood | sha1sum)"   # the compiler is slow when the machine is busy: only when something changed
 if [ ! -x "target/tfd_$G" ] || [ "$H" != "$(cat .made 2>/dev/null)" ]; then rm -f .made; ./scripts/bloodshot build "tfd_$G" || { echo "BUILD FAILED: $G"; exit 1; }; echo "$H" >.made; fi

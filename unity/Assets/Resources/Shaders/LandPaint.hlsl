@@ -147,7 +147,7 @@ half3 LandColour(float3 ws, float3 info, float4 cs)
     [branch] if (sss > .1 && dist < 60 && l.y > .02 && k > .5)
     {   // how much snow is there between this point and the sun? A crest lets it through, a bank does not
         float2 d = _TF_SunDir.xz; float len = max(length(d), .05), rise = _TF_SunDir.y/len; d /= len; float path = 0, y0 = (float)deep; [unroll] for (int i = 1; i <= 4; i++) { float t = i*i*.075+.04; path += saturate((Lying(p+d*t, k).x*melt-y0-t*rise)*5+.3)*(i*.15); } 
-        half lit = SunShadow(ws+_TF_SunDir.xyz*(path*1.6+.5)+n0*.15); half3 pass = (half3)exp(-path*float3(5.2, 2.5, 1.75)); half back = saturate(dot(v, -l)*.6+.4), wrap = saturate(.62-nl); c += f.albedo*sun*pass*lit*wrap*sss*(.22+back*back*.85)*half3(.62, .90, 1.0);
+        half lit = SunShadow(ws+_TF_SunDir.xyz*(path*1.6+.5)+n0*.15); half3 thru = (half3)exp(-path*float3(5.2, 2.5, 1.75)); half back = saturate(dot(v, -l)*.6+.4), wrap = saturate(.62-nl); c += f.albedo*sun*thru*lit*wrap*sss*(.22+back*back*.85)*half3(.62, .90, 1.0);
     }
     #endif
     half3 hv = normalize(v+l); half rough = max(f.rough, .055); c += Spec(n, v, l, rough, half3(.04, .04, .04)*(1-f.snow*.35))*sun*sh;
@@ -155,7 +155,7 @@ half3 LandColour(float3 ws, float3 info, float4 cs)
     [branch] if (f.ice > .01)
     {   // the lake: a black mirror with the whole sky in it
         half3 m = lerp(amb, sky, gloss); 
-        [branch] if (_TF_MirrorOn.x > .5 && TF_ON(7) > .5) { float2 uv = cs.xy/_ScreenParams.xy+n.xz*float2(.045, .09)*(1+saturate(dist*.02)); half blur = (1-f.polish); half3 q = SAMPLE_TEXTURE2D_LOD(_TF_Mirror, sampler_TF_Mirror, uv, blur*4).rgb;
+        [branch] if (_TF_MirrorOn.x > .5 && TF_ON(7) > .5) { float2 uv = GetNormalizedScreenSpaceUV(cs)+n.xz*float2(.045, .09)*(1+saturate(dist*.02)); half blur = (1-f.polish); half3 q = SAMPLE_TEXTURE2D_LOD(_TF_Mirror, sampler_TF_Mirror, uv, blur*4).rgb;
             #if !defined(_LOW)
             if (blur > .08) { float o = blur*.012; q = (q+SAMPLE_TEXTURE2D_LOD(_TF_Mirror, sampler_TF_Mirror, uv+float2(0, o), blur*4).rgb+SAMPLE_TEXTURE2D_LOD(_TF_Mirror, sampler_TF_Mirror, uv-float2(0, o*1.6), blur*4).rgb)*.3333; }
             #endif

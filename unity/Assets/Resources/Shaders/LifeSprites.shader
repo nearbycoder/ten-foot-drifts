@@ -17,7 +17,7 @@ Shader "TenFoot/LifeSprites"
             struct V { float4 p : SV_POSITION; half4 c : COLOR; float4 u : TEXCOORD0; half fog : TEXCOORD1; };
             V Vert(A i)
             {
-                V o; o.p = TransformWorldToHClip(i.p); o.u = i.u; half4 c = i.c; float d = distance(i.p, _WorldSpaceCameraPos); o.fog = exp(-max(0, d-_TF_Fog.w)*max(0, _TF_Fog.x));
+                V o; o.p = TransformWorldToHClip(i.p); o.u = i.u; half4 c = i.c; float3 w = i.p-_WorldSpaceCameraPos; float d = max(length(w), .01); o.fog = 1-FogAmount(_WorldSpaceCameraPos, w/d, d)*(half)TF_ON(10); if (i.u.z > 2.5) c.rgb = ToLinear(c.rgb);
                 if (i.u.z < .5 || i.u.z > 2.5) // things that are lit
                 {
                     half3 l = _TF_SkyMid.rgb*.55+_TF_SunCol.rgb*.42+_TF_GroundBounce.rgb*.2; for (int k = 0; k < min(_TF_LampN, 6); k++) { float3 q = _TF_Lamp[k].xyz-i.p; float r = max(.5, _TF_Lamp[k].w); l += _TF_LampCol[k].rgb*saturate(1-dot(q, q)/(r*r))*.6; } c.rgb *= max(l, .06);
@@ -26,8 +26,8 @@ Shader "TenFoot/LifeSprites"
             }
             half4 Frag(V i) : SV_Target
             {
-                float2 q = i.u.xy; float r = dot(q, q); half4 c = i.c; half k = i.u.z;
-                if (k < .5) { float n = SAMPLE_TEXTURE2D(_TF_Noise, sampler_TF_Noise, q*.16+i.u.w).r; half a = saturate(1-r); a = smoothstep(0, 1, a*(.45+n*1.1)); a *= c.a; half3 col = lerp(_TF_FogCol.rgb, c.rgb*(1.06-.22*saturate(-q.y)), i.fog); return half4(col*a, a); }
+                float2 q = i.u.xy; float r = dot(q, q); half4 c = i.c; half k = i.u.z; float n = SAMPLE_TEXTURE2D(_TF_Noise, sampler_TF_Noise, q*.16+i.u.w).r;
+                if (k < .5) { half a = saturate(1-r); a = smoothstep(0, 1, a*(.45+n*1.1)); a *= c.a; half3 col = lerp(_TF_FogCol.rgb, c.rgb*(1.06-.22*saturate(-q.y)), i.fog); return half4(col*a, a); }
                 if (k < 1.5) { half a = saturate(1-sqrt(r)); a = a*a*(.35+.65*a)*c.a*i.fog; return half4(c.rgb*a, 0); }               // a glow, only adds
                 if (k < 2.5) { half a = saturate(1-r); a = a*a*c.a*i.fog; return half4(c.rgb*a, 0); }                                  // light lying on the ground
                 // a wing: two rounded lobes with a dark edge and a spot

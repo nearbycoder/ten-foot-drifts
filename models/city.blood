@@ -43,6 +43,7 @@ pub fn fb(mut m: bloodshot.Mesh3D, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, 
 }
 /// The same with its front edges knocked off.
 pub fn pad(mut m: bloodshot.Mesh3D, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32, b: f32) {
+    if z1 - z0 < 0.105 { rect(mut m, x0 + b, y0 + b, x1 - b, y1 - b, z1); q4(mut m, v(x0, y0, z0), v(x1, y0, z0), v(x1 - b, y0 + b, z1), v(x0 + b, y0 + b, z1)); q4(mut m, v(x1, y0, z0), v(x1, y1, z0), v(x1 - b, y1 - b, z1), v(x1 - b, y0 + b, z1)); q4(mut m, v(x1, y1, z0), v(x0, y1, z0), v(x0 + b, y1 - b, z1), v(x1 - b, y1 - b, z1)); q4(mut m, v(x0, y1, z0), v(x0, y0, z0), v(x0 + b, y0 + b, z1), v(x0 + b, y1 - b, z1)); return }
     let w = z1 - b; rect(mut m, x0 + b, y0 + b, x1 - b, y1 - b, z1)
     q4(mut m, v(x0, y0, w), v(x1, y0, w), v(x1 - b, y0 + b, z1), v(x0 + b, y0 + b, z1)); q4(mut m, v(x1, y0, w), v(x1, y1, w), v(x1 - b, y1 - b, z1), v(x1 - b, y0 + b, z1)); q4(mut m, v(x1, y1, w), v(x0, y1, w), v(x0 + b, y1 - b, z1), v(x1 - b, y1 - b, z1)); q4(mut m, v(x0, y1, w), v(x0, y0, w), v(x0 + b, y0 + b, z1), v(x0 + b, y1 - b, z1))
     q4(mut m, v(x0, y0, z0), v(x0, y0, w), v(x0, y1, w), v(x0, y1, z0)); q4(mut m, v(x1, y0, w), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, w)); q4(mut m, v(x0, y1, w), v(x1, y1, w), v(x1, y1, z0), v(x0, y1, z0)); q4(mut m, v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, w), v(x0, y0, w))
@@ -69,7 +70,7 @@ pub fn Lot.band(mut l: Lot, mat: str, hx: f32, z0: f32, z1: f32, y: f32, pr: [(f
 }
 @derive(Copy)
 pub struct Hole { pub x0: f32, pub y0: f32, pub x1: f32, pub y1: f32, pub rise: f32 = 0.0 }
-pub fn arc_n(h: Hole) -> u64 { if h.rise <= 0.0 { 0u64 } else if h.rise > (h.x1 - h.x0) * 0.35 { 10u64 } else { 5u64 } }
+pub fn arc_n(h: Hole) -> u64 { if h.rise <= 0.0 { 0u64 } else if h.rise > (h.x1 - h.x0) * 0.35 { if h.x1 - h.x0 > 3.0 { 14u64 } else { 8u64 } } else { 4u64 } }
 pub fn arc_p(h: Hole, g: f32, t: f32, z: f32) -> bloodshot.V3 { let a = 3.14159265 * (1.0 - t); let c = (h.x0 + h.x1) * 0.5; v(c + ((h.x1 - h.x0) * 0.5 + g) * cs(a), h.y1 + (h.rise + g) * sn(a), z) }
 /// A piece of wall with a hole in it, and the sides of the hole.
 pub fn Lot.cell(mut l: Lot, mat: str, x0: f32, y0: f32, x1: f32, y1: f32, h: Hole, deep: f32) {
@@ -139,17 +140,17 @@ pub fn Lot.heap(mut l: Lot, x0: f32, x1: f32, y: f32, z0: f32, z1: f32, h: f32, 
 /// Skin over a table of points, na rows of nb.
 pub fn quilt(ps: Vec<bloodshot.V3>, na: u64, nb: u64, crease: f32) -> bloodshot.Mesh3D { let m = mesh(); for a in 0..(na - 1) { for b in 0..(nb - 1) { let s = ps[a * nb + b]; let t = ps[a * nb + b + 1]; let u = ps[(a + 1) * nb + b + 1]; let o = ps[(a + 1) * nb + b]; flat3(mut m, s, t, u); flat3(mut m, s, u, o) } }; m.creased_normals(crease) }
 pub fn Lot.heap_on(mut l: Lot, x0: f32, x1: f32, z0: f32, z1: f32, h: f32, n: u64, seed: u64, f: (f32) -> f32) {
-    if l.far { return }; let i = l.at("snow", "snow"); let k: [(f32, f32); 5] = [(0.0, 1.0), (0.52, 1.02), (0.90, 0.78), (1.06, 0.32), (1.0, -0.10)]; let m = mesh(); let w = z1 - z0
-    let ps: Vec<bloodshot.V3> = []; for a in 0..(n + 1) { let t = a.to_f32() / n.to_f32(); let e = mn(1.0, mn(t, 1.0 - t) * n.to_f32() * 0.9 + 0.12); let hh = h * (0.72 + 0.5 * rnd(seed * 17 + a)) * e; let x = x0 + (x1 - x0) * t; let y = f(x); for b in 0..5 { let q = k[b]; ps.push(v(x, y + q.1 * hh, z0 + w * q.0 + (if b >= 2 { 0.05 * (rnd(seed * 5 + a) - 0.4) } else { 0.0 }) * mn(1.0, w * 3.0))) } }
-    l.parts[i].mesh.push_mesh(quilt(ps, n + 1, 5, 75.0), at(0.0, 0.0, 0.0))
+    if l.far { return }; let i = l.at("snow", "snow"); let free = z0 < -0.24 || (z0 < 0.0 && z1 - z0 < 0.2); let k: Vec<(f32, f32)> = []; if free { k.push((0.0, -0.10)); k.push((-0.06, 0.40)); k.push((0.10, 0.86)) } else { k.push((0.0, 1.0)) }; k.push((0.52, 1.02)); k.push((0.90, 0.78)); k.push((1.06, 0.32)); k.push((1.0, -0.10)); let nb = k.len(); let m = mesh(); let w = z1 - z0
+    let ps: Vec<bloodshot.V3> = []; for a in 0..(n + 1) { let t = a.to_f32() / n.to_f32(); let e = mn(1.0, mn(t, 1.0 - t) * n.to_f32() * 0.9 + 0.12); let hh = h * (0.72 + 0.5 * rnd(seed * 17 + a)) * e; let x = x0 + (x1 - x0) * t; let y = f(x); for b in 0..nb { let q = k[b]; ps.push(v(x, y + q.1 * hh, z0 + w * q.0 + (if b + 3 >= nb { 0.05 * (rnd(seed * 5 + a) - 0.4) } else { 0.0 }) * mn(1.0, w * 3.0))) } }
+    l.parts[i].mesh.push_mesh(quilt(ps, n + 1, nb, 75.0), at(0.0, 0.0, 0.0))
 }
 pub fn edge_line(k: u64, n: u64, a: f32, b: f32, h: f32, far: bool) -> (f32, f32) {
-    let r = mn(h * 0.9, (b - a) * 0.22); if far { return ([a, a + r, b - r, b][k], [0.0f32, 1.0, 1.0, 0.0][k]) }
+    let r = mn(h * 0.9, (b - a) * 0.22); if far { if n == 3 { return ([a, a + r, b - r, b][k], [0.0f32, 1.0, 1.0, 0.0][k]) }; let g = (b - a) * 0.25; return ([a, a + r, a + g, a + g * 2.0, b - g, b - r, b][k], [0.0f32, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0][k]) }
     if k == 0 { (a - 0.03 * mn(1.0, h * 4.0), -0.10) } else if k == 1 { (a - 0.16 * h, 0.40) } else if k == 2 { (a + 0.28 * r, 0.84) } else if k == n { (b + 0.03 * mn(1.0, h * 4.0), -0.10) } else if k == n - 1 { (b + 0.16 * h, 0.40) } else if k == n - 2 { (b - 0.28 * r, 0.84) } else { let t = (k - 3).to_f32() / mx(1.0, (n - 6).to_f32()); (a + r + (b - a - 2.0 * r) * t, 1.0) }
 }
 /// A blanket over a roof or a table: rounded edges that hang over a little. f gives the height of what it lies on.
 pub fn Lot.blanket(mut l: Lot, x0: f32, z0: f32, x1: f32, z1: f32, h: f32, step: f32, seed: u64, f: (f32, f32) -> f32) {
-    let i = l.at("snow", "snow"); let nx = mx(1.0, (x1 - x0) / step).to_u64() + 5; let nz = mx(1.0, (z1 - z0) / step).to_u64() + 5; if l.far { nx = 3u64; nz = 3u64 }; let far = l.far
+    let i = l.at("snow", "snow"); let nx = mx(1.0, (x1 - x0) / step).to_u64() + 5; let nz = mx(1.0, (z1 - z0) / step).to_u64() + 5; if l.far { nx = if x1 - x0 > 5.0 { 6u64 } else { 3u64 }; nz = if z1 - z0 > 8.0 { 6u64 } else { 3u64 } }; let far = l.far
     let ps: Vec<bloodshot.V3> = []; for a in 0..(nx + 1) { for b in 0..(nz + 1) {
         let (x, ex) = edge_line(a, nx, x0, x1, h, far); let (z, ez) = edge_line(b, nz, z0, z1, h, far); let e = mn(ex, ez) * (if ex < 1.0 && ez < 1.0 { 0.86f32 } else { 1.0 }); let pull = if ex < 0.9 && ez < 0.9 { 0.10f32 * mn(1.0, h * 3.0) } else { 0.0 }; let hh = h * (0.92 + 0.34 * fuzz(v(x + seed.to_f32() * 3.7, 0.0, z), 0.9) + 0.12 * fuzz(v(x, 0.0, z), 2.9))
         let sx = if x > (x0 + x1) * 0.5 { -1.0f32 } else { 1.0 }; let sz = if z > (z0 + z1) * 0.5 { -1.0f32 } else { 1.0 }; ps.push(v(x + pull * sx, f(mx(x0, mn(x1, x)), mx(z0, mn(z1, z))) + e * hh, z + pull * sz)) } }
@@ -181,8 +182,8 @@ pub fn Lot.railing(mut l: Lot, a: bloodshot.V3, b: bloodshot.V3, h: f32, gap: f3
 }
 pub fn Lot.escape(mut l: Lot, x0: f32, x1: f32, y0: f32, floors: u64, fh: f32) {
     if l.far { for k in 0..floors { l.fb("iron", x0, y0 + fh * k.to_f32() - 0.08, 0.0, x1, y0 + fh * k.to_f32(), 1.1) }; return }
-    for k in 0..floors { let y = y0 + fh * k.to_f32(); let w = 1.10f32; for s in 0..5 { let z = 0.12 + 0.22 * s.to_f32(); l.fb("iron", x0, y - 0.04, z - 0.08, x1, y, z + 0.08) }; for x in [x0, (x0 + x1) * 0.5, x1] { l.strut("iron", v(x, y - 0.07, 0.0), v(x, y - 0.07, w), 0.05, 0.07); l.strut("iron", v(x, y - 0.9, 0.02), v(x, y - 0.10, w - 0.1), 0.04, 0.04) }
-        l.railing(v(x0, y, w), v(x1, y, w), 1.0, 0.30, "iron"); l.railing(v(x0, y, 0.0), v(x0, y, w), 1.0, 0.30, "iron"); l.railing(v(x1, y, 0.0), v(x1, y, w), 1.0, 0.30, "iron"); l.blanket(x0 + 0.02, 0.05, x1 - 0.75, w - 0.03, 0.16, 0.5, 3 + k, |a, b| y)
+    for k in 0..floors { let y = y0 + fh * k.to_f32(); let w = 1.10f32; for s in 0..3 { let z = 0.20 + 0.36 * s.to_f32(); l.fb("iron", x0, y - 0.04, z - 0.15, x1, y, z + 0.15) }; for x in [x0, (x0 + x1) * 0.5, x1] { l.strut("iron", v(x, y - 0.07, 0.0), v(x, y - 0.07, w), 0.05, 0.07); l.strut("iron", v(x, y - 0.9, 0.02), v(x, y - 0.10, w - 0.1), 0.04, 0.04) }
+        l.railing(v(x0, y, w), v(x1, y, w), 1.0, 0.42, "iron"); l.railing(v(x0, y, 0.0), v(x0, y, w), 1.0, 0.42, "iron"); l.railing(v(x1, y, 0.0), v(x1, y, w), 1.0, 0.42, "iron"); l.blanket(x0 + 0.02, 0.05, x1 - 0.75, w - 0.03, 0.16, 0.5, 3 + k, |a, b| y)
         if k + 1 < floors { let up = y + fh; let flip = k % 2 == 1; let a = if flip { x1 - 0.35 } else { x0 + 0.35 }; let b = if flip { x0 + 0.95 } else { x1 - 0.95 }; for z in [0.34f32, 0.86] { l.strut("iron", v(a, y, z), v(b, up, z), 0.03, 0.14); l.strut("iron", v(a, y + 0.85, z), v(b, up + 0.85, z), 0.03, 0.03) }; for s in 1..13 { let t = s.to_f32() / 13.0; let x = a + (b - a) * t; l.bar("iron", v(x - 0.11, y + fh * t - 0.02, 0.34), v(x + 0.11, y + fh * t, 0.86), 0.0) } } }
 }
 /// Corner stones up both sides of an edge at x = +-hx on the front (z1) and the sides.
@@ -199,6 +200,15 @@ pub fn Lot.parapet(mut l: Lot, mat: str, hx: f32, z0: f32, z1: f32, y: f32, top:
     l.blanket(-hx + 0.34, z0 + 0.34, hx - 0.34, z1 - 0.34, deep, 1.6, 5, |a, b| y + 0.55 * ramp(2.2, 0.0, b - z0) * 0.8 + 0.30 * ramp(1.2, 0.0, hx - std.f32.abs(a)))
     if !l.far { for (o, len, w) in [(front(z1), hx, 1u64), (back(z0), hx, 2u64), (right(hx, (z0 + z1) * 0.5), (z1 - z0) * 0.5, 3u64), (left(-hx, (z0 + z1) * 0.5), (z1 - z0) * 0.5, 4u64)] { let q = Lot {}; let n = (len * 1.1).to_u64() + 2; q.heap(-len - 0.02, len + 0.02, top + 0.13, -0.42, 0.09, 0.26, n, w * 9); l.join(q, o) } }
 }
+/// Throws away whatever is wholly inside a box: the parts of a turret nobody can see.
+pub fn Lot.cull(mut l: Lot, lo: bloodshot.V3, hi: bloodshot.V3) {
+    for i in 0..l.parts.len() { let o = mesh(); let d: Vec<u32> = []; let k = 0u64; let nn = l.parts[i].mesh.indices.len(); let dd = l.parts[i].dye.len()
+        while k + 2 < nn { let hid = true; for j in 0..3 { let q = l.parts[i].mesh.positions[l.parts[i].mesh.indices[k + j].to_u64()]; if q.x < lo.x || q.y < lo.y || q.z < lo.z || q.x > hi.x || q.y > hi.y || q.z > hi.z { hid = false } }
+            if !hid { let a = l.parts[i].mesh.indices[k].to_u64(); let b = l.parts[i].mesh.indices[k + 1].to_u64(); let c = l.parts[i].mesh.indices[k + 2].to_u64(); smooth3(mut o, l.parts[i].mesh.positions[a], l.parts[i].mesh.positions[b], l.parts[i].mesh.positions[c], l.parts[i].mesh.normals[a], l.parts[i].mesh.normals[b], l.parts[i].mesh.normals[c]); for q in [a, b, c] { d.push(if q < dd { l.parts[i].dye[q] } else { 0u32 }) } }; k += 3 }
+        l.parts[i].mesh = move o; l.parts[i].dye = move d }
+}
+/// A cat on a sill, seen against the light. It has been told about the snow.
+pub fn Lot.cat(mut l: Lot, x: f32, y: f32, z: f32, flip: f32) { if l.far { return }; l.put("root", "plain_black", slab([pt(-0.13 * flip, 0.0), pt(0.30 * flip, 0.0), pt(0.36 * flip, 0.05), pt(0.28 * flip, 0.07), pt(0.12 * flip, 0.06), pt(0.13 * flip, 0.18), pt(0.07 * flip, 0.28), pt(0.09 * flip, 0.40), pt(0.045 * flip, 0.36), pt(-0.02 * flip, 0.36), pt(-0.065 * flip, 0.41), pt(-0.07 * flip, 0.28), pt(-0.12 * flip, 0.16)], 0.02, 0.0), at(x, y, z)) }
 /// The three sides nobody poses for.
 pub fn Lot.others(mut l: Lot, mat: str, stone: str, hx: f32, z0: f32, z1: f32, lv: [f32], w: f32, nside: u64, nback: u64) {
     let hz = (z1 - z0) * 0.5; let cz = (z0 + z1) * 0.5
@@ -228,7 +238,7 @@ pub fn block_a(far: bool) -> Model {
         if door { let d = Hole { x0: h.x0, x1: h.x1, y0: 0.45, y1: 2.55 }; f.door(d, "paint_green", true, 0.5); f.window(Hole { x0: h.x0, x1: h.x1, y0: 2.60, y1: 2.62, rise: 0.98 }, Win { deep: 0.5, sill: false, head: .Arch, cols: 4, rows: 1, stone: st.clone() }, 6) } else { f.window(h, Win { deep: 0.5, head: .Arch, cols: 3, rows: 3, stone: st.clone(), sash: "paint_black" }, 20 + i) }
         for k in 0..6 { let y = 0.55 + 0.52 * k.to_f32(); if k < 4 { for s in [-1.0f32, 1.0] { let a = c + s * (hw + 0.06); let b = c + s * (bw * 0.5 - 0.02); f.pad(st, mn(a, b), y, 0.0, mx(a, b), y + 0.47, 0.09, 0.03) } } } }
     for (y, w, o) in [(0.0f32, 1.9f32, 0.9f32), (0.15, 1.7, 0.6), (0.30, 1.5, 0.3)] { f.bar("ashlar_dark", v(-w, y, 0.0), v(w, y + 0.15, o), 0.02) }; f.pad(st, -9.0, 0.0, 0.0, -1.9, 0.5, 0.14, 0.04); f.pad(st, 1.9, 0.0, 0.0, 9.0, 0.5, 0.14, 0.04)
-    let x0 = -8.75f32; let x1 = 8.75f32
+    let x0 = -8.75f32; let x1 = 8.75f32; f.cat(-2.45, 11.88, -0.23, 1.0); f.cat(5.35, 8.54, -0.23, 1.0)
     f.row(Row { mat: st.clone(), x0: -9.0, x1: 9.0, y0: 4.3, y1: 7.7, n: 7, w: 1.15, sill: 0.95, head: 2.80, seed: 3 }, Win { head: .Hood, jamb: 0.14, cols: 2 })
     f.row(Row { mat: st.clone(), x0: -9.0, x1: 9.0, y0: 7.7, y1: 11.1, n: 7, w: 1.15, sill: 0.80, head: 2.50, seed: 5 }, Win { head: .Gable, jamb: 0.14, cols: 2, rows: 4 })
     f.row(Row { mat: st.clone(), x0: -9.0, x1: 9.0, y0: 11.1, y1: 14.5, n: 7, w: 1.25, sill: 0.75, head: 2.95, rise: 0.625, seed: 7 }, Win { head: .Arch, cols: 2, rows: 3 })

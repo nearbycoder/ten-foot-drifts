@@ -79,6 +79,7 @@ namespace TenFoot
         public static void PointerUsed(Btn b) { Sel = b; showRing = false; b.OnSelect?.Invoke(); }
         /// <summary>Chooses this one now (a screen's first choice).</summary>
         public static void Choose(Btn b) { Sel = b; b?.OnSelect?.Invoke(); }
+        /// <summary>The page being chosen from. The depot and the end card have keys of their own.</summary>
         VisualElement Top => Page != "" ? card != null ? card : layers["screen"] : null;
         static bool Alive(Btn b, VisualElement under) { if (b == null || b.panel == null) return false; for (VisualElement e = b; e != null; e = e.hierarchy.parent) { if (e.resolvedStyle.display == DisplayStyle.None || !e.visible) return false; if (e == under) return true; } return false; }
         static void Gather(VisualElement e, List<Btn> to) { if (e.resolvedStyle.display == DisplayStyle.None || !e.visible) return; if (e is Btn b) { to.Add(b); return; } int n = e.hierarchy.childCount; for (int i = 0; i < n; i++) Gather(e.hierarchy[i], to); }
@@ -87,9 +88,9 @@ namespace TenFoot
             var top = Top; if (top == null || Page == "title") { showRing = false; return; } if (Typing) return; var k = Keyboard.current; var p = Gamepad.current; int x = 0, y = 0; bool ok = false;
             if (k != null) { if (k.leftArrowKey.isPressed || k.aKey.isPressed) x--; if (k.rightArrowKey.isPressed || k.dKey.isPressed) x++; if (k.upArrowKey.isPressed || k.wKey.isPressed) y--; if (k.downArrowKey.isPressed || k.sKey.isPressed) y++; ok = k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame; holdOk = k.enterKey.isPressed || k.spaceKey.isPressed; }
             if (p != null) { var s = p.leftStick.ReadValue(); var d = p.dpad.ReadValue(); if (s.x < -.55f || d.x < -.5f) x--; if (s.x > .55f || d.x > .5f) x++; if (s.y > .55f || d.y > .5f) y--; if (s.y < -.55f || d.y < -.5f) y++; ok |= p.buttonSouth.wasPressedThisFrame; holdOk |= p.buttonSouth.isPressed; }
-            var dir = new Vector2Int(Math.Sign(x), Math.Sign(y)); bool go = false; if (dir != lastDir) { lastDir = dir; held = -.38f; go = dir != Vector2Int.zero; } else if (dir != Vector2Int.zero) { held += dt; if (held > .11f) { held = 0; go = true; } }
+            if (G.Inp.Device == "pad" && !Alive(Sel, top) && pageT > .05f) { First(top); showRing = true; } if (p != null && scroll != null && Page != "map" && Mathf.Abs(p.rightStick.y.ReadValue()) > .2f) scroll.scrollOffset -= new Vector2(0, p.rightStick.y.ReadValue() * 900 * dt); var dir = new Vector2Int(Math.Sign(x), Math.Sign(y)); bool go = false; if (dir != lastDir) { lastDir = dir; held = -.38f; go = dir != Vector2Int.zero; } else if (dir != Vector2Int.zero) { held += dt; if (held > .11f) { held = 0; go = true; } }
             if (go) { showRing = true; if (!Alive(Sel, top)) First(top); else if (dir.x != 0 && dir.y == 0 && Sel.Nudge != null) { Sel.Nudge(dir.x); G.Snd.Play("ui_tick", .4f); } else if (Page == "map" && card == null && MapPan(dir)) { } else Shift(top, dir); }
-            if (ok && Time.unscaledTime - pageAt > .12f) { if (!showRing && G.Inp.Device == "pad") showRing = true; if (Alive(Sel, top)) { if (showRing || G.Inp.Device == "pad") Sel.Press(); else showRing = true; } else { First(top); showRing = true; } }
+            if (ok && Time.unscaledTime - pageAt > .12f) { if (!showRing && G.Inp.Device == "pad") showRing = true; if (Alive(Sel, top)) { showRing = true; Sel.Press(); } else { First(top); showRing = true; } }
         }
         static bool holdOk; void First(VisualElement top) { found.Clear(); Gather(top, found); Btn b = null; foreach (var f in found) if (b == null || f.Tone == Tone.Go && b.Tone != Tone.Go && f.Able) b = f; Choose(b); }
         void Shift(VisualElement top, Vector2Int d)
@@ -99,7 +100,7 @@ namespace TenFoot
                 if (f == Sel) continue; var b = f.worldBound; if (b.width < 1) continue; float along = d.x != 0 ? (d.x > 0 ? b.xMin - a.xMax : a.xMin - b.xMax) : d.y > 0 ? b.yMin - a.yMax : a.yMin - b.yMax; var c = b.center - a.center; float fwd = d.x != 0 ? c.x * d.x : c.y * d.y; if (fwd < 4) continue;
                 float side = d.x != 0 ? Mathf.Max(0, Mathf.Max(b.yMin - a.yMax, a.yMin - b.yMax)) : Mathf.Max(0, Mathf.Max(b.xMin - a.xMax, a.xMin - b.xMax)); float off = d.x != 0 ? Mathf.Abs(c.y) : Mathf.Abs(c.x); float s = Mathf.Max(0, along) + side * 3.2f + off * .22f + (along < -8 ? 200 : 0); if (s < score) { score = s; best = f; }
             }
-            if (best == null) { G.Snd.Play("ui_no", .2f); return; } Choose(best); G.Snd.Play("ui_tick", .4f); for (var e = best.hierarchy.parent; e != null; e = e.hierarchy.parent) if (e is ScrollView v) { v.ScrollTo(best); break; }
+            if (best == null) { if (d.y != 0 && scroll != null) scroll.scrollOffset += new Vector2(0, d.y * 90); return; } Choose(best); G.Snd.Play("ui_tick", .4f); for (var e = best.hierarchy.parent; e != null; e = e.hierarchy.parent) if (e is ScrollView v) { var o = v.contentContainer.WorldToLocal(best.worldBound); float vh = v.contentViewport.layout.height, y = v.scrollOffset.y; if (o.yMin - 44 < y) y = o.yMin - 44; if (o.yMax + 44 > y + vh) y = o.yMax + 44 - vh; v.scrollOffset = new Vector2(0, Mathf.Max(0, y)); break; }
         }
         void StepRing(float dt)
         {

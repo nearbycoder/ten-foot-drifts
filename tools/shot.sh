@@ -2,6 +2,8 @@
 # Pictures of the REAL game (a Linux player, no window):
 #   tools/shot.sh <folder-under-build> "wait 1; play; drive 0 3; shot first; lab 7 off; shot nomirror" [-res 1280x720] [-quality 2] [-new 1]
 # Rebuilds the player when sources are newer (one build at a time, everybody else waits), falls back to the last good one if somebody's file does not compile. Commands: see Assets/Game/Shots.cs. NOBUILD=1 skips the check.
+[ -z "${XAUTHORITY:-}" ] && for a in "/run/user/$(id -u)"/xauth_*; do [ -r "$a" ] && export XAUTHORITY="$a"; done   # started outside the desktop session: the cookie of our own display
+[ -z "${DISPLAY:-}" ] && [ -S /tmp/.X11-unix/X0 ] && export DISPLAY=:0
 export TMPDIR="$(cd "$(dirname "$0")/.." && pwd)/build/tmp"; mkdir -p "$TMPDIR"
 R="$(cd "$(dirname "$0")/.." && pwd)"; O="$R/build/$1"; S="$2"; shift 2; mkdir -p "$O" "$R/build/logs"; P="$R/build/out/dev/TenFootDrifts.x86_64"; ST="$R/build/out/.devstamp"
 if [ -z "$NOBUILD" ]; then

@@ -12,6 +12,7 @@ namespace TenFoot
     /// Pictures of the real game for the people building it:  -do "wait 2; play; drive 0 3; at 330 170 0; pose 330 30 170 45 10; lab 7 off; shot lake"  -out folder  -res 1600x900
     /// Commands: wait s · play · title · drive heading s · stick x y s · at x z yaw · pose x y z yaw pitch [fov] · follow · money n · biscuits n · buy id · all (every upgrade) · open n (first n segments) · openregion r · thaw r (at once) · dothaw r (the real thing) · depot · map · menu · mood r · lab k on|off · quality n · hud on|off · haste n · horn · boost s · flame s · stat · shot name · film name seconds fps · end
     /// </summary>
+    [DefaultExecutionOrder(32000)]
     public class Shots : MonoBehaviour
     {
         public static bool Running; public static Vector2 Stick; public static bool Steering, Boost, Flame; public static bool Posed; public static Vector3 PoseAt; public static Quaternion PoseRot; public static float PoseFov = 55; RenderTexture rt; string dir; int w = 1600, h = 900; bool hud = true;
@@ -65,7 +66,8 @@ namespace TenFoot
 #endif
         }
         void Target() { rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "Shots" }; rt.Create(); if (G.Eye.Cam) G.Eye.Cam.targetTexture = rt; foreach (var d in FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) if (d.panelSettings) { d.panelSettings.targetTexture = rt; d.panelSettings.clearColor = false; } }
-        void LateUpdate() { if (Posed && G.Eye.Cam) { G.Eye.Cam.transform.SetPositionAndRotation(PoseAt, PoseRot); G.Eye.Cam.fieldOfView = PoseFov; } foreach (var d in FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) if (d.panelSettings) { if (d.panelSettings.targetTexture != rt) { d.panelSettings.targetTexture = rt; d.panelSettings.clearColor = false; } if (d.rootVisualElement != null) d.rootVisualElement.style.display = hud ? DisplayStyle.Flex : DisplayStyle.None; } }
+/// <summary>A player without a window draws no cameras by itself: ask for every frame. The panels are drawn after this, on top.</summary>
+        void LateUpdate() { if (rt && G.Eye && G.Eye.Cam && G.Eye.Cam.targetTexture != rt) G.Eye.Cam.targetTexture = rt; if (Posed && G.Eye.Cam) { G.Eye.Cam.transform.SetPositionAndRotation(PoseAt, PoseRot); G.Eye.Cam.fieldOfView = PoseFov; } foreach (var d in FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) if (d.panelSettings) { if (d.panelSettings.targetTexture != rt) { d.panelSettings.targetTexture = rt; d.panelSettings.clearColor = false; } if (d.rootVisualElement != null) d.rootVisualElement.style.display = hud ? DisplayStyle.Flex : DisplayStyle.None; } if (rt && G.Eye && G.Eye.Cam && Application.isBatchMode) { var rq = new RenderPipeline.StandardRequest { destination = rt }; if (RenderPipeline.SupportsRenderRequest(G.Eye.Cam, rq)) RenderPipeline.SubmitRenderRequest(G.Eye.Cam, rq); else G.Eye.Cam.Render(); } }
         void Snap(string file, bool log = true)
         {
             var o = RenderTexture.active; RenderTexture.active = rt; var t = new Texture2D(w, h, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply(); RenderTexture.active = o; File.WriteAllBytes(file, file.EndsWith("jpg") ? t.EncodeToJPG(92) : t.EncodeToPNG()); Destroy(t); if (log) Debug.Log("SHOT " + file);

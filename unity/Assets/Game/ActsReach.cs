@@ -26,7 +26,7 @@ namespace TenFoot
             if (G.Boot == null || !G.Boot.Ready) return; var t = Shader.GetGlobalVector(idTime); if (Hang <= 0 && Plumb <= 0)
             {
                 // the sky clears a little with every road you open: less in the air, and further to see
-                holding = false; if (cleared < .01f) return; var f = Shader.GetGlobalVector(idFog); if (t == wroteT && f == wroteF) return; wroteT = new Vector4(t.x, t.y * (1 - .6f * cleared), t.z, t.w); wroteF = new Vector4(f.x * (1 - .45f * cleared), f.y, f.z, f.w); Shader.SetGlobalVector(idTime, wroteT); Shader.SetGlobalVector(idFog, wroteF); return;
+                holding = false; if (cleared < .01f) return; var f = Shader.GetGlobalVector(idFog); if (t != wroteT) Shader.SetGlobalVector(idTime, wroteT = new Vector4(t.x, t.y * (1 - .6f * cleared), t.z, t.w)); if (f != wroteF) Shader.SetGlobalVector(idFog, wroteF = new Vector4(f.x * (1 - .45f * cleared), f.y, f.z, f.w)); return;   // each on its own: whoever did not write this frame must not be thinned twice
             }
             var d = Shader.GetGlobalVector(idDrift); if (!holding) { holding = true; still = d; fell = 0; } if (Plumb > 0 && Hang < 1) fell += Time.deltaTime * 1.9f * (1 - Hang);
             Shader.SetGlobalVector(idDrift, new Vector4(still.x, still.y + fell, still.z, Mathf.Min(still.w, .08f))); var w = Shader.GetGlobalVector(idWind); Shader.SetGlobalVector(idWind, new Vector4(w.x * .02f, 0, w.z * .02f, 0)); Shader.SetGlobalVector(idTime, new Vector4(t.x, Snowfall, t.z, t.w));

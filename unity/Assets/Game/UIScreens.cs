@@ -16,7 +16,7 @@ namespace TenFoot
             if (deeper && Page != "") trail.Push(Page); else if (!deeper) trail.Clear(); Page = page; pageAt = Time.unscaledTime; pageT = 0; if (page != "title") G.Snd.Play("paper", .4f); Make(0);
         }
         void Reopen() { float y = scroll != null ? scroll.scrollOffset.y : 0; string key = Sel?.Key; Make(y); if (key != null) { found.Clear(); Gather(layers["screen"], found); foreach (var b in found) if (b.Key == key) Choose(b); } }
-        void Close() { Page = ""; trail.Clear(); card = null; pageStep = null; holding = null; Typing = false; Kids(layers["screen"]).pickingMode = PickingMode.Ignore; Sel = null; showRing = false; }
+        void Close() { Page = ""; scroll = null; trail.Clear(); card = null; pageStep = null; holding = null; Typing = false; Kids(layers["screen"]).pickingMode = PickingMode.Ignore; Sel = null; showRing = false; }
         bool CloseCard() { if (card == null) return false; card.RemoveFromHierarchy(); card = null; Sel = null; G.Snd.Play("ui_close", .4f); return true; }
         /// <summary>One step back, from anywhere.</summary>
         public void Back()
@@ -147,7 +147,7 @@ namespace TenFoot
         readonly Func<float> get; readonly Action<float> set; readonly Pic pic; bool drag; int id;
         public Slide(Func<float> g, Action<float> s) : base(null, Tone.Plain)
         {
-            get = g; set = s; Hush = 1; Back.See(false); pic = new Pic(Paint).Fill(); Add(pic); Nudge = d => Put(Mathf.Round(get() * 20 + d) / 20); RegisterCallback<PointerDownEvent>(e => { id = e.pointerId; drag = true; this.CapturePointer(id); To(e.localPosition.x); }); RegisterCallback<PointerMoveEvent>(e => { if (drag && e.pointerId == id) { To(e.localPosition.x); e.StopPropagation(); } }); RegisterCallback<PointerUpEvent>(_ => End()); RegisterCallback<PointerCaptureOutEvent>(_ => drag = false);
+            get = g; set = s; Hush = 1; Back.See(false); pic = new Pic(Paint).Fill(); Add(pic); Nudge = d => Put(Mathf.Round(get() * 20 + d) / 20); RegisterCallback<PointerDownEvent>(e => { id = e.pointerId; drag = true; this.CapturePointer(id); To(e.localPosition.x); e.StopPropagation(); }); RegisterCallback<PointerMoveEvent>(e => { if (drag && e.pointerId == id) { To(e.localPosition.x); e.StopPropagation(); } }); RegisterCallback<PointerUpEvent>(_ => End()); RegisterCallback<PointerCaptureOutEvent>(_ => drag = false);
         }
         void End() { if (drag && this.HasPointerCapture(id)) this.ReleasePointer(id); drag = false; } void To(float x) { float w = layout.width; if (w > 60) Put(Mathf.Round(Mathf.Clamp01((x - 20) / (w - 40)) * 20) / 20); } void Put(float v) { v = Mathf.Clamp01(v); if (Mathf.Abs(v - get()) < .001f) return; set(v); pic.Again(); }
         void Paint(Painter2D p, float w, float h)

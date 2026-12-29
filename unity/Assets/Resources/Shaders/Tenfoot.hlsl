@@ -81,14 +81,14 @@ half3 AirGlow(float3 o, float3 d, float len)
         float3 q = o-_TF_Lamp[i].xyz; float b = dot(q, d), s2 = max(dot(q, q)-b*b, .02), r = _TF_Lamp[i].w*.8, k = saturate(1-s2/(r*r)); if (k <= 0 || b > r) continue;
         float s = sqrt(s2+.12); c += _TF_LampCol[i].rgb*(half)(_TF_LampCol[i].w*k*k*(atan((b+len)/s)-atan(b/s))/s);
     }
-    c *= .035;
+    c *= .034;
     if (_TF_BeamCol[0].w+_TF_BeamCol[1].w+Luma(_TF_BeamCol[0].rgb) > .001) for (int j = 0; j < 2; j++)
     {   // where the ray passes closest to the middle of the beam, and how thick the beam is there
         float3 L = _TF_Beam[j*2].xyz, D = _TF_Beam[j*2+1].xyz, w = o-L; float range = _TF_Beam[j*2].w, b = dot(d, D), e = dot(d, w), f = dot(D, w), den = max(1-b*b, .02);
         float t = clamp((b*f-e)/den, 0, len), s = clamp(f+b*t, .15, range); t = clamp(dot(L+D*s-o, d), 0, len); float3 g = o+d*t-L-D*s; float r = .16+s*.26, h2 = dot(g, g)/(r*r);
         float path = r/sqrt(den+.03), fall = (1-s/range); c += _TF_BeamCol[j].rgb*(half)(exp(-h2*2.2)*path*fall*fall/(1+s*s*.035)*.055);
     }
-    return c*(half)saturate(_TF_Fog.x*60+.25+_TF_Time.y*.5);
+    return c*(half)min(_TF_Fog.x*45+.25+_TF_Time.y*.25, .75);
 }
 /// How much haze there is between the eye and a place, 0..1.
 half FogAmount(float3 o, float3 d, float len)

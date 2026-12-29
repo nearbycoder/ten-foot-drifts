@@ -23,7 +23,7 @@ namespace TenFoot
         void Awake()
         {
             if (I && I != this) { Destroy(this); return; } I = this; shade = Resources.Load<Shader>("Shaders/Shafts"); if (!shade || !shade.isSupported) { Debug.LogWarning("TFD shafts: shader missing or not supported"); return; }
-            m = new Material(shade) { hideFlags = HideFlags.HideAndDontSave }; pass = new Walk { renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing, M = m }; RenderPipelineManager.beginCameraRendering += Begin; hooked = true;
+            m = new Material(shade) { hideFlags = HideFlags.HideAndDontSave }; pass = new Walk { requiresIntermediateTexture = true, renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing, M = m }; RenderPipelineManager.beginCameraRendering += Begin; hooked = true;
         }
         void OnDestroy() { if (hooked) RenderPipelineManager.beginCameraRendering -= Begin; if (I == this) { I = null; foreach (var a in tints.Values) Destroy(a); foreach (var a in shapes.Values) Destroy(a); tints.Clear(); shapes.Clear(); } if (m) Destroy(m); }
         public void Init() { } public void Step(float dt) { }

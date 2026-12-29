@@ -68,7 +68,7 @@ namespace TenFoot
             }
             if (Flaming && T.Flame) { float m = Snow.Melt(b + fb * (1.2f + T.MeltRadius), T.MeltRadius, T.MeltRate, dt); w.Paid += m; w.Bared += m; S.Heat = MathF.Min(1, S.Heat + dt * .03f); }
             int r = (int)C.RegionOf(b.X, b.Z); double rate = PayRate(r), pay = w.Paid * rate * (1 + .45 * Math.Max(0, w.Depth - .6)); if (T.SnowPrice > 0) pay += w.Volume * T.SnowPrice * rate; if (w.Polished > 0) { pay += w.Polished * rate * T.IceRate; S.Polished += w.Polished; }
-            if (pay > 0) { Earn(pay); payFrame += pay; } S.Bared += w.Bared; S.Volume += w.Volume;
+            if (S.TotalPounds < 20) pay *= 2.2; /* the first minute of the first day */ if (pay > 0) { Earn(pay); payFrame += pay; } S.Bared += w.Bared; S.Volume += w.Volume;
             loadGoal = MathF.Max(loadGoal, Mth.Clamp01(Resist(w.Depth, r) * .42f + (w.Volume / dt) * .012f / MathF.Max(1, T.Push * .5f)));
             float half = T.Blade.Width * .5f + (T.WingR || T.WingL ? T.WingWidth : 0); for (int i = -2; i <= 2; i++) { V2 p = b + fb.Right * (half * .5f * i); Look(C.OwnerAt(p.X, p.Z)); }
             if (T.Brine) { V2 p = b - fb * 8.2f; Look(C.OwnerAt(p.X, p.Z)); } return w;
@@ -150,7 +150,7 @@ namespace TenFoot
         /// <summary>Worth of a square metre by region, before springs and upgrades.</summary>
         public static readonly double[] RegionPay = { 1, 2.6, 7, 19, 50 };
         public static readonly float[] Cold = { 1, 1.2f, 1.5f, 1.6f, 2.1f };
-        public static double SpringPay = 2.2, Inflation = 4, OpenBonus = .6, SiteBonus = 1.1, Traffic = .2, BusPerMetre = .012, DriverPerMetre = .1, FundPay = 1.2; public static float FirstTank = 75, EnginePush = 1.27f; /// <summary>How heavy the snow lies by region: wind packs it.</summary>
-        public static double[] Heavy = { .88, 1.15, 1.8, 2.4, 3.2 };
+        public static double SpringPay = 2.2, Inflation = 5, WhipRound = 40, OpenBonus = .6, SiteBonus = 1.1, Traffic = .2, BusPerMetre = .012, DriverPerMetre = .1, FundPay = 1.2; public static float FirstTank = 75, EnginePush = 1.27f; /// <summary>How heavy the snow lies by region: wind packs it.</summary>
+        public static double[] Heavy = { .62, 1.5, 2.8, 4.2, 6 };
     }
 }

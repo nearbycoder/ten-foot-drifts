@@ -62,7 +62,7 @@ Shader "TenFoot/World"
             {
                 float3 T = normalize(cross(float3(0, 1, 0), (float3)n)+1e-4), To = normalize(cross(float3(0, 1, 0), (float3)on)+1e-4); float2 p = float2(dot(os, To), os.y); float2 par = -float2(dot(v, T), v.y)/max(dot(v, n), .22); float side = dot(on, float3(3.7, 0, 9.1));
                 half4 who = Noise4L(float2(p.x*.061+side*.13, floor(p.y/2.7)*.37+side*.21), 0); half home = smoothstep(.34, .42, who.r), warm = saturate((who.g-.3)*2.2);
-                float2 q = p+par*1.7; float2 cell = float2(q.x/2.9+side, q.y/2.7); float2 f = frac(cell)-.5; half pool = (half)exp(-dot(f*float2(2.0, 2.6)-float2(0, .55), f*float2(2.0, 2.6)-float2(0, .55))*1.5); half3 lamp = lerp(half3(1.0, .50, .17), half3(1.0, .74, .42), warm);
+                float2 q = p+par*1.7; float2 cell = float2(q.x/2.9+side, q.y/2.7); float2 f = frac(cell)-.5; half pool = (half)exp(-dot(f*float2(2.0, 2.6)-float2(0, .55), f*float2(2.0, 2.6)-float2(0, .55))*1.5); half3 lamp = lerp(half3(1.0, .36, .075), half3(1.0, .60, .24), warm);
                 half3 wall = lamp*(.20+1.15*pool)*(.8+.4*Noise4L(q*.21, 0).g); half h = Noise4L(float2(q.x*.17+side, .3), 0).r*.72+.12*step(.5, frac(q.x*.83)); half fur = smoothstep(.02, -.02, frac(q.y/2.7)-h*.62); wall *= 1-.78*fur;
                 #if !defined(_LOW)
                 float2 z = p+par*.14; half4 cn = Noise4L(float2(z.x*.13+side, floor(p.y/2.7)*.29+.7), 0); half cur = smoothstep(.55, .60, cn.g)*.9; half fold = (half)(.72+.28*sin(z.x*46+cn.r*20+sin(z.y*1.3)*.6)); wall = lerp(wall, lamp*(.42+.35*pool)*fold*lerp(half3(1, .82, .7), half3(1, .55, .45), saturate(cn.b*2)), cur);
@@ -92,7 +92,7 @@ Shader "TenFoot/World"
                 else if (L == 22) { glow = s.albedo*(1.2+i.col.a*10)*i.at.w; snowy = .3; }
                 else if (L == 19)
                 {
-                    half3 base = s.albedo; half fz = 1-thaw, fr = saturate(wn.g*1.6-.62+shut*.8)*fz; glow += Room(i.os, on, gn, v, life, base)*(1.5+1.5*_TF_Time.z)*(1-fr*.35); s.albedo = lerp(half3(.012, .018, .028), half3(.45, .54, .64), fr*.5*(1-life*.7)); s.rough = .05+fr*.5; s.metal = .1; s.n = normalize(gn+(wn.rga-.5)*.02); snowy = .35;
+                    half3 base = s.albedo; half fz = 1-thaw, fr = saturate(wn.g*1.6-.62+shut*.8)*fz; glow += Room(i.os, on, gn, v, life, base)*(1.35+1.0*_TF_Time.z)*(1-fr*.35); s.albedo = lerp(half3(.012, .018, .028), half3(.45, .54, .64), fr*.5*(1-life*.7)); s.rough = .05+fr*.5; s.metal = .1; s.n = normalize(gn+(wn.rga-.5)*.02); snowy = .35;
                 }
                 // years of weather: dirt where the air never moves, streaks down walls, splashes near the ground
                 half wall = saturate(1-abs(gn.y)*1.6);

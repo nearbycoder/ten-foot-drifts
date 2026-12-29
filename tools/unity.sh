@@ -5,6 +5,7 @@
 #   GFX=0          -nographics (compile, import, tests; not for captures)      MAX=60  how many lines to show
 #   XVFB_NUM=141   the first private display number to try on a machine without a screen (never xvfb-run -a: parallel runs clash)
 #   tools/unity.sh -            only compile and import
+[ -z "${XAUTHORITY:-}" ] && for a in "/run/user/$(id -u)"/xauth_*; do [ -r "$a" ] && export XAUTHORITY="$a"; done   # started outside the desktop session: the cookie of our own display
 export TMPDIR="${KIT_TMP:-$(cd "$(dirname "$0")/.." && pwd)/build/tmp}"; mkdir -p "$TMPDIR"   # the shared temp folder can hold thousands of files and Unity lists it at every start
 set -uo pipefail
 R="$(cd "$(dirname "$0")/.." && pwd)"

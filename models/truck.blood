@@ -99,7 +99,7 @@ priv fn front(q: bloodshot.V3) -> f32 {
 }
 pub fn smile_top(t: f32) -> f32 { 1.205 + 0.060 * t * t }
 pub fn smile_low(t: f32) -> f32 { 0.940 + 0.215 * pw(ab(t), 2.3) }
-priv fn smile(g: f32) -> Vec<bloodshot.Point2> { let o: Vec<bloodshot.Point2> = []; for i in 0..13 { let t = i.to_f32() / 6.0 - 1.0; o.push(pt(t * (0.455 + g * 0.6), smile_low(t) - g)) }; o.push(pt(0.488 + g, 1.180)); o.push(pt(0.496 + g, 1.212)); o.push(pt(0.488 + g, 1.244)); for i in 0..13 { let t = 1.0 - i.to_f32() / 6.0; o.push(pt(t * (0.455 + g * 0.6), smile_top(t) + g)) }; o.push(pt(-0.488 - g, 1.244)); o.push(pt(-0.496 - g, 1.212)); o.push(pt(-0.488 - g, 1.180)); o }
+priv fn smile(g: f32) -> Vec<bloodshot.Point2> { let o: Vec<bloodshot.Point2> = []; for i in 0..13 { let t = i.to_f32() / 6.0 - 1.0; o.push(pt(t * (0.455 + g * 0.6), smile_low(t) - g)) }; o.push(pt(0.477 + g, 1.178)); o.push(pt(0.484 + g, 1.211)); o.push(pt(0.477 + g, 1.244)); for i in 0..13 { let t = 1.0 - i.to_f32() / 6.0; o.push(pt(t * (0.455 + g * 0.6), smile_top(t) + g)) }; o.push(pt(-0.477 - g, 1.244)); o.push(pt(-0.484 - g, 1.211)); o.push(pt(-0.477 - g, 1.178)); o }
 priv fn win_side() -> Vec<bloodshot.Point2> { soft([pt(1.15, 1.80), pt(2.14, 1.80), pt(1.98, 2.37), pt(1.88, 2.43), pt(1.15, 2.43)], 0.07) }
 priv fn win_front(s: f32) -> Vec<bloodshot.Point2> { soft([pt(0.040 * s, 1.845), pt(0.845 * s, 1.865), pt(0.795 * s, 2.375), pt(0.040 * s, 2.405)], 0.065) }
 priv fn win_back() -> Vec<bloodshot.Point2> { soft([pt(-0.50, 1.95), pt(0.50, 1.95), pt(0.46, 2.36), pt(-0.46, 2.36)], 0.06) }
@@ -251,7 +251,7 @@ priv fn hopper(mut m: Model, mut k: Bag) {
     })
     // the inside, sandblasted by forty winters of salt
     let inn = mesh(); for s in [-1.0f32, 1.0f32] { put(mut inn, sheet(12u64, 8u64, false, 34.0, |a, b| { let q = walk(hv, b); v((q.x - 0.028) * s, q.y, if s > 0.0 { z0 + (z1 - z0) * a } else { z1 + (z0 - z1) * a }) }), zero()) }; m.dyed("body", "steel", move inn, |q, n| ink(0x7A4A2A, 0.35 + 0.4 * ramp(-0.2, 0.7, fuzz(q, 7.0))))
-    let st = sheet(20u64, 30u64, false, 60.0, |a, b| { let x = -1.155 + 2.31 * a; let z = z1 - 0.05 + (z0 - z1 + 0.10) * b; let y = 1.72 + 0.34 * pw(1.0 - ab(x) / 1.25, 0.9) * (0.72 + 0.28 * cs((z + 1.7) * 2.1)) + 0.030 * fuzz(v(x, 0.0, z), 8.0) + 0.016 * fuzz(v(x, 1.0, z), 21.0); v(x, y, z) }); m.dyed("body", "rock", move st, |q, n| ink(if fuzz(q, 33.0) > 0.2 { 0xB98A72 } else { 0x9A6A52 }, 0.85))
+    let st = sheet(16u64, 24u64, false, 60.0, |a, b| { let x = -1.155 + 2.31 * a; let z = z1 - 0.05 + (z0 - z1 + 0.10) * b; let y = 1.72 + 0.34 * pw(1.0 - ab(x) / 1.25, 0.9) * (0.72 + 0.28 * cs((z + 1.7) * 2.1)) + 0.030 * fuzz(v(x, 0.0, z), 8.0) + 0.016 * fuzz(v(x, 1.0, z), 21.0); v(x, y, z) }); m.dyed("body", "rock", move st, |q, n| ink(if fuzz(q, 33.0) > 0.2 { 0xB98A72 } else { 0x9A6A52 }, 0.85))
     // the rail round the top, the grid the lumps get stuck on
     for s in [-1.0f32, 1.0f32] { bar(mut k.cream, v(1.20 * s - 0.055, 2.165, z0 - 0.02), v(1.20 * s + 0.055, 2.235, z1 + 0.02), 0.018) }; for z in [z0 + 0.02, z1 - 0.02] { bar(mut k.cream, v(-1.20, 2.165, z - 0.045), v(1.20, 2.235, z + 0.045), 0.018) }
     for i in 0..5 { let z = z0 + 0.62 + i.to_f32() * 0.60; bar(mut k.steel, v(-1.17, 2.135, z - 0.016), v(1.17, 2.165, z + 0.016), 0.0) }; for i in 0..3 { let x = -0.6 + i.to_f32() * 0.6; bar(mut k.steel, v(x - 0.014, 2.105, z0 + 0.05), v(x + 0.014, 2.137, z1 - 0.05), 0.0) }
@@ -267,7 +267,7 @@ priv fn hopper(mut m: Model, mut k: Bag) {
 priv fn rear(mut m: Model, mut k: Bag, mut red: bloodshot.Mesh3D, mut amb: bloodshot.Mesh3D) {
     let am = mesh()
     for s in [-1.0f32, 1.0f32] { // guards over the twins: rolled edge, stays, a flap
-        let g = sheet(26u64, 8u64, true, 40.0, |a, b| { let t = -0.12 + a * 3.44; let pr = [pt(0.70, 0.655), pt(0.71, 0.695), pt(0.76, 0.712), pt(0.95, 0.716), pt(1.14, 0.712), pt(1.215, 0.695), pt(1.245, 0.660), pt(1.250, 0.615), pt(1.238, 0.600)]; let i = (b * 7.999).to_u64(); let u = b * 8.0 - i.to_f32(); let x = pr[i].x + (pr[i + 1].x - pr[i].x) * u; let r = pr[i].y + (pr[i + 1].y - pr[i].y) * u; v(x * s, 0.55 + sn(t) * r * 0.94, -1.75 + cs(t) * r) }); put(mut am, g, zero())
+        let g = sheet(22u64, 8u64, true, 40.0, |a, b| { let t = -0.12 + a * 3.44; let pr = [pt(0.70, 0.655), pt(0.71, 0.695), pt(0.76, 0.712), pt(0.95, 0.716), pt(1.14, 0.712), pt(1.215, 0.695), pt(1.245, 0.660), pt(1.250, 0.615), pt(1.238, 0.600)]; let i = (b * 7.999).to_u64(); let u = b * 8.0 - i.to_f32(); let x = pr[i].x + (pr[i + 1].x - pr[i].x) * u; let r = pr[i].y + (pr[i + 1].y - pr[i].y) * u; v(x * s, 0.55 + sn(t) * r * 0.94, -1.75 + cs(t) * r) }); put(mut am, g, zero())
         for a in [0.35f32, 1.57, 2.80] { strut(mut k.iron, v(0.44 * s, 0.80, -1.75 + cs(a) * 0.45), v(0.90 * s, 0.55 + sn(a) * 0.655, -1.75 + cs(a) * 0.69), 0.035, 0.022) }
         put(mut k.rubber, bloodshot.Mesh3D.slab_segs(v(0.54, 0.52, 0.018), 0.006, 1), turn(v(1.0, 0.0, 0.0), 7.0, v(0.97 * s, 0.40, -2.56))); bar(mut k.steel, v(0.97 * s - 0.28, 0.625, -2.555), v(0.97 * s + 0.28, 0.66, -2.525), 0.006); put(mut k.white, signed("M", 0.20), turn(v(0.0, 1.0, 0.0), 180.0, v(0.97 * s, 0.32, -2.582)))
         put(mut k.rubber, bloodshot.Mesh3D.slab_segs(v(0.40, 0.34, 0.016), 0.006, 1), at(0.98 * s, 0.36, 1.44))
@@ -283,7 +283,7 @@ priv fn rear(mut m: Model, mut k: Bag, mut red: bloodshot.Mesh3D, mut amb: blood
 
 pub fn maureen() -> Model {
     let m = Model { name: "truck" }; let so = Maud { k: .Solid }; let k = bag(); let glass = mesh(); let lens = mesh(); let red = mesh(); let amb = mesh(); let gap = mesh(); let gw = 0.011f32
-    m.dyed("body", "amber", carve(Maud { k: .Shell }, v(-1.34, 0.36, 0.84), v(1.34, 2.60, 3.48), 0.019, 13000u64), |q, n| wear(Maud { k: .Shell }, q, n, 0x5A3420))
+    m.dyed("body", "amber", carve(Maud { k: .Shell }, v(-1.34, 0.36, 0.84), v(1.34, 2.60, 3.48), 0.019, 11500u64), |q, n| wear(Maud { k: .Shell }, q, n, 0x5A3420))
     m.dyed("body", "cream", carve(Maud { k: .Roof }, v(-1.12, 2.44, 0.84), v(1.12, 2.86, 2.72), 0.0165, 2300u64), |q, n| { let g = fuzz(q, 10.0) * 0.5 + fuzz(q, 27.0) * 0.5; let e = ramp(2.56, 2.50, q.y + 0.03 * g); if n.y < -0.5 { ink(0x6E6250, 0.5) } else { ink(0x8A5A34, 0.50 * e * ramp(-0.1, 0.5, g) + 0.10 * ramp(0.3, 0.7, g)) } })
     chassis(mut k); lockers(mut k); hopper(mut m, mut k); rear(mut m, mut k, mut red, mut amb)
 
@@ -308,6 +308,8 @@ pub fn maureen() -> Model {
         let lid = mesh(); let n = 16u64; for i in 0..n { let a0 = 0.30 + i.to_f32() / n.to_f32() * 2.54; let a1 = 0.30 + (i + 1).to_f32() / n.to_f32() * 2.54; let f0 = 0.165 * pw(sn((a0 - 0.30) / 2.54 * 3.14159), 0.6); let f1 = 0.165 * pw(sn((a1 - 0.30) / 2.54 * 3.14159), 0.6); let c = v(hx, hy, hz)
             quad(mut lid, onring(c, a0, f0, 0.217, -0.03), onring(c, a0, f0, 0.212, 1.0), onring(c, a1, f1, 0.212, 1.0), onring(c, a1, f1, 0.216, -0.02)); quad(mut lid, onring(c, a0, f0, 0.200, -0.02), onring(c, a1, f1, 0.200, -0.02), onring(c, a1, f1, 0.198, 1.0), onring(c, a0, f0, 0.198, 1.0)); quad(mut lid, onring(c, a0, f0, 0.198, 1.0), onring(c, a1, f1, 0.198, 1.0), onring(c, a1, f1, 0.212, 1.0), onring(c, a0, f0, 0.212, 1.0)) }
         put(mut k.amber, lid.creased_normals(40.0), zero())
+        // half a lid, so that she looks pleased to see you and not surprised
+        let ey = sheet(14u64, 5u64, true, 60.0, |a, b| { let y = 0.110 - 0.026 * (2.0 * a - 1.0) * (2.0 * a - 1.0) - 0.014 * (2.0 * a - 1.0) * s; let w = std.f32.sqrt(mx(0.0, 0.0292 - y * y)); let x = (2.0 * a - 1.0) * w * 0.985; let top = std.f32.sqrt(mx(0.0, 0.0292 - x * x)); let h = mn(top, y) + (top - mn(top, y)) * b; let r2 = x * x + h * h; v(hx + x, hy + h, hz + 0.086 - 1.95 * r2 - 0.012 * b) }); put(mut k.amber, ey, zero()); let el: Vec<bloodshot.V3> = []; for i in 0..13 { let u = i.to_f32() / 6.0 - 1.0; let y = 0.110 - 0.026 * u * u - 0.014 * u * s; let x = u * std.f32.sqrt(mx(0.0, 0.0292 - y * y)) * 0.985; el.push(v(hx + x, hy + y, hz + 0.087 - 1.95 * (x * x + y * y))) }; pipe(mut k.amber, el.view_of(), 0.0085, 0.0085, 6u64, 1u64)
         // side lamps riding on the guards
         put(mut k.chrome, lathe([p(0.0, -0.075), p(0.018, -0.060), p(0.036, -0.020), p(0.040, 0.020), p(0.036, 0.030)], 16u32), to_z(1.02 * s, 1.395, 2.36)); put(mut amb, lathe([p(0.0, 0.052), p(0.020, 0.046), p(0.034, 0.030)], 14u32), to_z(1.02 * s, 1.395, 2.36)); cone(mut k.chrome, v(1.02 * s, 1.33, 2.34), v(1.02 * s, 1.38, 2.35), 0.022, 0.012, 10u64)
         // the step, worn bright

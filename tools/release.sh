@@ -49,7 +49,7 @@ rmdir "$D/stage" 2>/dev/null || true
 C=$(cd "$D" && ls "$N-$V"-* | grep -cE '\.(zip|apk)$'); [ "$C" = 4 ] || echo "NOTE: $C of 4 downloads: something is not built"
 
 if [ -d "$B/web" ]; then
-  G="$D/pages"; rm -rf "$G"; mkdir -p "$G/play"; [ -d "$ROOT/site" ] && rsync -a --exclude play "$ROOT/site/" "$G/"; rsync -a "$B/web/" "$G/play/"; touch "$G/.nojekyll"
+  G="$D/pages"; rm -rf "$G"; mkdir -p "$G/play"; [ -d "$ROOT/site" ] && rsync -a --exclude play --exclude play-template --exclude PLACEHOLDERS.md "$ROOT/site/" "$G/"; rsync -a "$B/web/" "$G/play/"; touch "$G/.nojekyll"
   [ -f "$G/index.html" ] || printf '<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=play/"><title>%s</title><a href="play/">Play</a>\n' "$TT" > "$G/index.html"
   grep -q '"phone":' "$G/play/index.html" || echo "NOTE: the browser game has no textures for phones: build web without --quick before the real release"
   du -sh --apparent-size "$G" | awk '{print $1 "  site and browser game in dist/pages"}'

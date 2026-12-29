@@ -1,58 +1,96 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="__KIT_BACK__">
-<meta name="description" content="__KIT_DESC__">
-<title>__KIT_TITLE__</title>
+<meta name="theme-color" content="#33496B">
+<meta name="description" content="It snowed for ninety days, and you have the only working snowplough. Play Ten Foot Drifts in the browser, free.">
+<title>Ten Foot Drifts</title>
 <link rel="icon" type="image/png" href="TemplateData/favicon.png">
 <link rel="apple-touch-icon" href="TemplateData/touch-icon.png">
 <link rel="manifest" href="TemplateData/app.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="__KIT_TITLE__">
+<meta name="apple-mobile-web-app-title" content="Ten Foot Drifts">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- YOURS TO CHANGE: put TemplateData/cover.webp (or .jpg, .png; a dark, calm picture, 1920x1080) and TemplateData/logo.svg or logo.png next to this file, and texts and colours in kit.json under "web". -->
+<link rel="preload" as="image" href="TemplateData/logo.svg">
+<link rel="preload" as="image" href="TemplateData/maureen-top.svg">
+<link rel="preload" as="font" type="font/woff2" href="TemplateData/HammersmithOne-Regular.woff2" crossorigin>
+<!-- The loading page of the web build. Snow lies over the title; how far Maureen has ploughed is how far the download is. Everything after "progress and words" is the kit's loader, unchanged:
+     WebPack.cs fills in the two slots PACK and KIT. To change the words, edit LINES below, or "web": {"lines": [...]} in kit.json. -->
 <style>
-:root { --accent: __KIT_ACCENT__; --back: __KIT_BACK__; --text: __KIT_TEXT__; }
-html, body { margin: 0; height: 100%; background: var(--back); color: var(--text); overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; width: 100%; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-#unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--back); outline: none; touch-action: none; }
-#cover { position: fixed; inset: 0; z-index: 2; overflow: hidden; background: var(--back); transition: opacity .7s ease; }
-#cover::before { content: ""; position: absolute; inset: -2%; background: __KIT_COVER__ 50% 45% / cover; animation: drift 24s ease-in-out infinite alternate; }
-#cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(0, 0, 0, .62)); }
+@font-face { font-family: "Hammersmith One"; src: url(TemplateData/HammersmithOne-Regular.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Besley; src: url(TemplateData/Besley-wght.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+:root { --ink: #16222F; --enamel: #FBF8EF; --green: #1F5A41; --amber: #E8871E; --road: "Hammersmith One", "Gill Sans", "Trebuchet MS", sans-serif; }
+html, body { margin: 0; height: 100%; background: #E6EEF9; color: var(--ink); overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; width: 100%; font: 18px/1.4 var(--road); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+#unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #C9D8EC; outline: none; touch-action: none; }
+#cover { position: fixed; inset: 0; z-index: 2; overflow: hidden; background: radial-gradient(90% 70% at 50% 42%, #4A5561, #2D353F 78%, #242B34); transition: opacity .7s ease; }
 #cover.gone { opacity: 0; pointer-events: none; }
-@keyframes drift { to { transform: scale(1.06); } }
-.words { position: absolute; z-index: 1; left: max(6vw, calc(env(safe-area-inset-left, 0px) + 20px)); right: max(6vw, calc(env(safe-area-inset-right, 0px) + 20px)); bottom: max(6vh, calc(env(safe-area-inset-bottom, 0px) + 22px)); text-shadow: 0 1px 14px rgba(0, 0, 0, .55); }
-.words h1 { margin: 0; font-size: clamp(34px, 7vw, 104px); line-height: .98; letter-spacing: -.02em; font-weight: 800; text-wrap: balance; } .words h1 img { display: block; max-width: min(70vw, 720px); max-height: 38vh; }
-#tag { margin: .5em 0 0; font-size: clamp(16px, 1.7vw, 24px); opacity: .88; max-width: 40em; } #tag:empty { display: none; }
-#bar { height: 6px; margin: 26px 0 12px; border-radius: 3px; background: rgba(255, 255, 255, .18); overflow: hidden; } #bar i { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: 3px; transform: scaleX(0); transform-origin: 0 50%; }
-.row { display: flex; gap: 18px; justify-content: space-between; align-items: baseline; font-size: 15px; } #say { margin: 0; } #more { margin: 0; opacity: .75; font-variant-numeric: tabular-nums; }
-.words.note .row { display: block; margin-top: 22px; } .words.note #say { font-size: 1.5em; font-weight: 700; } .words.note #more { font-size: 1.05em; max-width: 44em; opacity: .9; margin-top: .3em; } .words.note #bar { display: none; }
-#go { all: unset; display: inline-block; box-sizing: border-box; min-height: 48px; margin-top: 18px; padding: 13px 28px; border-radius: 999px; background: var(--accent); color: #111; font-weight: 700; font-size: 18px; text-shadow: none; cursor: pointer; } #go:hover { filter: brightness(1.1); } #go:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
-#turn { display: none; position: fixed; inset: 0; z-index: 3; place-items: center; text-align: center; background: var(--back); color: var(--text); font-size: 22px; font-weight: 600; } #turn svg { width: 92px; display: block; margin: 0 auto 18px; animation: turn 2.4s ease-in-out infinite; }
-@keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(var(--turn, 90deg)); } }
-@media (orientation: portrait) and (pointer: coarse) { body.up[data-orient=landscape] #turn { display: grid; } }
-@media (orientation: landscape) and (pointer: coarse) and (max-height: 520px) { body.up[data-orient=portrait] #turn { display: grid; --turn: -90deg; } }
+#title { --w: min(86vw, 118vh, 1040px); position: absolute; margin: 0; left: 50%; top: 42%; width: var(--w); aspect-ratio: 1109 / 463; transform: translate(-50%, -50%); } #title img { width: 100%; height: 100%; display: block; }
+#snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+#lorry { position: absolute; left: 0; top: 0; aspect-ratio: 380 / 200; transform-origin: 44.7% 50%; will-change: transform; visibility: hidden; } #lorry img { position: absolute; inset: 0; width: 100%; height: 100%; } #lorry .cast { filter: brightness(0) blur(6px); opacity: .34; }
+.words { position: absolute; z-index: 1; left: 50%; bottom: max(5.5vh, calc(env(safe-area-inset-bottom, 0px) + 18px)); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(33em, calc(100vw - 36px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); padding: .72em 1.15em .62em; background: linear-gradient(#FFFEF9, #EFEBDD); border: 3px solid var(--ink); outline: 5px solid var(--enamel); border-radius: 7px; box-shadow: 0 0 0 6px rgba(22, 34, 47, .18), 0 14px 26px rgba(30, 50, 92, .42); }
+.row { display: flex; gap: 1.4em; justify-content: space-between; align-items: baseline; } #say { margin: 0; font-size: 1.22em; line-height: 1.2; } #more { margin: 0; color: #40505F; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#bar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.words.note { text-align: left; } .words.note .row { display: block; } .words.note #say { font-size: 1.55em; } .words.note #more { margin-top: .35em; white-space: normal; font-size: 1.04em; }
+#go { all: unset; position: relative; display: block; box-sizing: border-box; width: fit-content; min-height: 60px; margin: 16px 0 8px; padding: 15px 58px 12px 24px; color: #fff; font: 1.6em/1.2 var(--road); cursor: pointer; background: linear-gradient(#2A7253, var(--green) 55%, #184A35); clip-path: polygon(6px 0, calc(100% - 34px) 0, 100% 50%, calc(100% - 34px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); } #go:hover { background: #2F7F5C; } #go:focus-visible { background: var(--amber); color: var(--ink); }
+#turn { display: none; position: fixed; inset: 0; z-index: 3; place-items: center; text-align: center; background: #E6EEF9; font-size: 22px; } #turn svg { width: 92px; display: block; margin: 0 auto 18px; }
 [hidden] { display: none !important; }
-@media (prefers-reduced-motion: reduce) { #cover::before, #turn svg { animation: none; } }
+@media (max-width: 480px) { html, body { font-size: 16px; } #title { top: 38%; } }
+@media (max-height: 460px) { html, body { font-size: 15px; } #title { top: 37%; --w: min(80vw, 122vh); } .words { bottom: max(10px, env(safe-area-inset-bottom, 0px)); padding: .5em 1em .4em; } #go { min-height: 48px; margin: 8px 0 4px; padding-block: 11px 8px; } }
+/* no lorry for people who asked for less movement: the title stands clear and a bar fills */
+body.calm #snow, body.calm #lorry { display: none; } body.calm #cover { background: linear-gradient(#5E7FB2, #DCE7F5); } body.calm #bar { position: static; clip-path: none; width: auto; height: 10px; margin-top: 10px; background: #CFC8B2; border-radius: 3px; } body.calm #bar i { display: block; height: 100%; background: var(--amber); transform-origin: 0 50%; border-radius: 3px; } body.calm #cover { transition: none; }
 </style>
 </head>
-<body data-orient="__KIT_ORIENT__">
-<canvas id="unity-canvas" tabindex="0" aria-label="__KIT_TITLE__"></canvas>
-<div id="cover"><div class="words" id="words"><h1 id="title">__KIT_TITLE__</h1><p id="tag"></p><div id="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i></div><div class="row"><p id="say" role="status"></p><p id="more"></p></div><button id="go" hidden></button></div></div>
-<div id="turn" role="status"><div><svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="17" y="6" width="26" height="48" rx="5"/><path d="M27 48h6"/></svg>Turn your phone</div></div>
-<noscript><style>#cover .row, #bar { display: none } .words::after { content: "JavaScript is off. The game needs it to run."; }</style></noscript>
+<body data-orient="any">
+<canvas id="unity-canvas" tabindex="0" aria-label="Ten Foot Drifts, a game about a snowplough"></canvas>
+<div id="cover"><h1 id="title"><img src="TemplateData/logo.svg" alt="Ten Foot Drifts" draggable="false"></h1><canvas id="snow" aria-hidden="true"></canvas><div id="lorry" aria-hidden="true"><img class="cast" src="TemplateData/maureen-top.svg" alt=""><img src="TemplateData/maureen-top.svg" alt=""></div>
+<div class="words" id="words"><div class="row"><p id="say" role="status"></p><p id="more"></p></div><div id="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i></div><button id="go" hidden></button></div></div>
+<div id="turn" role="status"><div>Turn your phone</div></div>
+<noscript><style>#snow, .words .row { display: none } .words::after { content: "JavaScript is off. The game needs it to run."; }</style></noscript>
 <script>
 (function () {
   "use strict";
-  var $ = function (id) { return document.getElementById(id); }, canvas = $("unity-canvas"), cover = $("cover"), running = false, stopped = false, SLUG = "__KIT_SLUG__", ORIENT = "__KIT_ORIENT__";
+  var $ = function (id) { return document.getElementById(id); }, canvas = $("unity-canvas"), cover = $("cover"), running = false, stopped = false, SLUG = "ten-foot-drifts", ORIENT = "any";
   var KIT = /*KIT*/null || {};                   // kit.json "web": tagline, lines
   var PACK = /*PACK*/null;                       // filled in by WebPack.cs: {data: [[file, gzipped bytes, raw bytes], ...], phone: the same with ASTC textures, code: [...]}
   // Flags for tests: ?dev=-autopilot+-speed_20 become command line arguments of the game. ?pack=phone or ?pack=desk overrules the choice of textures. ?direct=1 skips the start button on phones.
   var query = new URLSearchParams(location.search), wish = query.get("pack"), flags = (query.get("dev") || "").split(/[ +]/).filter(Boolean);
-  $("tag").textContent = KIT.tagline || ""; var lines = KIT.lines && KIT.lines.length ? KIT.lines : ["Loading"];
-  ["logo.svg", "logo.png"].reduce(function (p, f) { return p.catch(function () { return new Promise(function (ok, no) { if (!/*LOGO*/false) return no(); var i = new Image(); i.onload = function () { i.alt = document.title; $("title").replaceChildren(i); ok(); }; i.onerror = no; i.src = "TemplateData/" + f; }); }); }, Promise.reject()).catch(function () { });
+  var LINES = ["Looking for the keys", "Scraping the windscreen, inside and out", "She starts on the third go", "Letting her warm up", "Moving the cat", "Blade down"];
+  var lines = KIT.lines && KIT.lines.length ? KIT.lines : LINES, calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; if (calm) document.body.classList.add("calm");
+
+  // ---------------------------------------------------------------- the snow over the title: two lanes, there and back, and what has been ploughed is what has been downloaded
+  var plough = (function () {
+    var cv = $("snow"), g = cv.getContext("2d"), lorry = $("lorry"), cast = lorry.firstChild, snow = document.createElement("canvas"), dark = document.createElement("canvas"), W, H, Q, R, L, way, len, clods, last = -1;
+    function rnd(s) { return function () { s = s * 16807 % 2147483647; return s / 2147483647; }; }
+    function ball(stops) { var c = document.createElement("canvas"), n = c.width = c.height = 64, x = c.getContext("2d"), f = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); stops.forEach(function (q) { f.addColorStop(q[0], q[1]); }); x.fillStyle = f; x.fillRect(0, 0, n, n); return c; }
+    var under = ball([[0, "#94B2DF"], [.8, "#9FBAE3"], [1, "rgba(159,186,227,0)"]]), clod = ball([[0, "#fff"], [.62, "#FCFDFF"], [.88, "#F1F6FD"], [1, "rgba(241,246,253,0)"]]);
+    function set() {
+      W = innerWidth; H = innerHeight; Q = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(2.6e6 / (W * H))); [cv, snow, dark].forEach(function (c) { c.width = Math.round(W * Q); c.height = Math.round(H * Q); });
+      var t = $("title"), w = t.offsetWidth, h = t.offsetHeight, x0 = t.offsetLeft - w / 2, y0 = t.offsetTop - h / 2, r = rnd(5), i; R = h * .275; L = R * 2 / .47; lorry.style.width = L + "px"; lorry.style.height = L * 200 / 380 + "px";
+      var y1 = y0 + h * .235, y2 = y0 + h * .755, turn = (y2 - y1) / 2, xe = Math.min(x0 + w + R * .15, W - turn - R * .55), a = Math.max(0, xe + L * .1), arc = Math.PI * turn; len = [a, arc, a + L * .55];
+      way = function (s) { if (s < len[0]) return [s - L * .1, y1, 0]; s -= len[0]; if (s < len[1]) { var q = s / turn - Math.PI / 2; return [xe + Math.cos(q) * turn, y1 + turn + Math.sin(q) * turn, q + Math.PI / 2]; } s -= len[1]; return [xe - s, y2, Math.PI]; }; len.all = len[0] + len[1] + len[2];
+      // the undisturbed snow, painted once
+      var p = snow.getContext("2d"); p.setTransform(Q, 0, 0, Q, 0, 0); var f = p.createLinearGradient(0, 0, W * .4, H); f.addColorStop(0, "#F8FBFF"); f.addColorStop(1, "#DDE8F6"); p.fillStyle = f; p.fillRect(0, 0, W, H); var U = Math.max(W, H);
+      for (i = 0; i < 150; i++) { var bx = r() * W, by = r() * H, br = U * (.03 + r() * r() * .16); [["rgba(120,158,214,", .10, br * .12, br * .2], ["rgba(255,255,255,", .30, 0, 0]].forEach(function (z) { p.save(); p.translate(bx + z[2], by + z[3]); p.rotate(-.18); p.scale(1, .42); var e = p.createRadialGradient(0, 0, 0, 0, 0, br); e.addColorStop(0, z[0] + z[1] + ")"); e.addColorStop(.62, z[0] + z[1] * .55 + ")"); e.addColorStop(1, z[0] + "0)"); p.fillStyle = e; p.fillRect(-br, -br, br * 2, br * 2); p.restore(); }); }
+      for (i = 0; i < 1100; i++) { p.fillStyle = r() < .5 ? "rgba(140,172,222,.16)" : "rgba(255,255,255,.55)"; p.beginPath(); p.arc(r() * W, r() * H, .6 + r() * 1.7, 0, 7); p.fill(); }
+      clods = []; for (var s = 0; s < len.all; s += R * .055) for (var side = -1; side < 2; side += 2) { if (side > 0 && s > len[0] - R * .4 && s < len[0] + len[1] + R * .4) continue; var o = way(s), off = side * R * (.97 + r() * .30), c = R * (.07 + r() * r() * .15), x = o[0] - Math.sin(o[2]) * off, y = o[1] + Math.cos(o[2]) * off, end = 1e9, bad = false; for (var q = 0; q < len.all; q += R * .3) { var z = way(q); if (Math.hypot(z[0] - x, z[1] - y) < R * .93) { if (q < s) bad = true; else end = Math.min(end, q - R * .3); } } if (!bad) clods.push([s, x, y, c, end]); }
+      last = -1;
+    }
+    function lane(c, s) { c.beginPath(); for (var d = 0; ; d += 9) { var o = way(Math.min(d, s)); d ? c.lineTo(o[0], o[1]) : c.moveTo(-R, o[1]); if (d >= s) break; } c.stroke(); }
+    function draw(v) {
+      if (calm) return; if (!W) set(); var s = Math.max(1, v * len.all); if (Math.abs(s - last) < .4) return; last = s; var o = way(s), i, k;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(snow, 0, 0); g.setTransform(Q, 0, 0, Q, 0, 0); g.lineJoin = "round"; g.lineWidth = R * 2; g.globalCompositeOperation = "destination-out"; lane(g, s);
+      // the snow's own shadow on the tarmac: everything that is not lane, moved down and to the right
+      var d = dark.getContext("2d"); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = "source-over"; d.clearRect(0, 0, dark.width, dark.height); d.fillStyle = "rgba(8,15,34,.55)"; d.fillRect(0, 0, dark.width, dark.height); d.setTransform(Q, 0, 0, Q, R * .07 * Q, R * .13 * Q); d.globalCompositeOperation = "destination-out"; d.lineJoin = "round"; for (i = 0; i < 3; i++) { d.lineWidth = R * (2.02 - i * .05); d.globalAlpha = .45 + i * .2; lane(d, s + R * .1); } d.globalAlpha = 1;
+      g.globalCompositeOperation = "destination-over"; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(dark, 0, 0); g.setTransform(Q, 0, 0, Q, 0, 0); g.globalCompositeOperation = "source-over";
+      var heap = []; for (i = 0; i < clods.length && clods[i][0] < s; i++) { var c = clods[i]; if (s < c[4]) heap.push([c[1], c[2], c[3] * Math.min(1, (s - c[0]) / (R * .25) + .25)]); }
+      for (k = -9; k <= 9; k++) { var u = k / 9, out = R * (.06 + .12 * Math.cos(u * 1.4)) + R * .04 * Math.sin(s * .09 + k * 2.4), rr = R * (.15 + .05 * Math.sin(k * 3.1 + s * .05)); heap.push([o[0] + Math.cos(o[2]) * out - Math.sin(o[2]) * u * R, o[1] + Math.sin(o[2]) * out + Math.cos(o[2]) * u * R, rr]); }
+      heap.forEach(function (h) { var z = h[2] * 1.06; g.drawImage(under, h[0] - z + R * .035, h[1] - z + R * .06, z * 2, z * 2); }); heap.forEach(function (h) { var z = h[2]; g.drawImage(clod, h[0] - z, h[1] - z, z * 2, z * 2); });
+      var nose = L * .43, tx = o[0] - Math.cos(o[2]) * nose, ty = o[1] - Math.sin(o[2]) * nose; lorry.style.visibility = "visible"; lorry.style.transform = "translate(" + (tx - L * .447) + "px," + (ty - L * 100 / 380) + "px) rotate(" + o[2] + "rad)"; var co = Math.cos(-o[2]), si = Math.sin(-o[2]), e1 = L * .03, e2 = L * .045; cast.style.transform = "translate(" + (e1 * co - e2 * si) + "px," + (e1 * si + e2 * co) + "px)";
+    }
+    addEventListener("resize", function () { if (calm || !cover.isConnected) return; var v = seen; set(); draw(v); }); return draw;
+  })();
 
   // ---------------------------------------------------------------- progress and words
   var got = 0, size = 0, boot = 0, shown = 0, seen = 0;
@@ -63,13 +101,13 @@ html, body { margin: 0; height: 100%; background: var(--back); color: var(--text
   function level() { return PACK ? 0.86 * (size ? got / size : 0) + 0.14 * boot : boot; }
   function paint() {
     if (stopped) return; shown = Math.max(shown, level()); seen += (shown - seen) * 0.14; if (shown - seen < 0.002) seen = shown;
-    $("fill").style.transform = "scaleX(" + seen + ")"; $("bar").setAttribute("aria-valuenow", Math.round(seen * 100)); var line = lines[Math.min(lines.length - 1, Math.floor(shown * lines.length))]; if ($("say").textContent !== line) $("say").textContent = line;
-    var left = Math.max(0, size - got) / 1048576; $("more").textContent = PACK && left > 0.5 ? Math.ceil(left) + " MB to go" : Math.round(seen * 100) + "%"; setTimeout(paint, 40);
+    $("fill").style.transform = "scaleX(" + seen + ")"; plough(seen); $("bar").setAttribute("aria-valuenow", Math.round(seen * 100)); var line = lines[Math.min(lines.length - 1, Math.floor(shown * lines.length))]; if ($("say").textContent !== line) $("say").textContent = line;
+    var left = Math.max(0, size - got) / 1048576; $("more").textContent = PACK && left > 0.5 ? Math.ceil(left) + " MB to go" : Math.round(seen * 100) + "%"; setTimeout(paint, 33);
   }
   function note(title, body, label, act) { stopped = true; $("words").classList.add("note"); $("say").textContent = title; $("more").textContent = body; var b = $("go"); b.hidden = !label; b.textContent = label || ""; b.onclick = act || null; cover.classList.remove("gone"); if (!cover.isConnected) document.body.appendChild(cover); if (label) b.focus({ preventScroll: true }); }
   function again() { location.reload(); }
-  function failed(message) { console.error(message); if (running || stopped) return; note("It could not start", "The game stopped while starting in this browser. Try again, or use a recent Chrome, Edge, Firefox or Safari.", "Try again", again); }
-  function lost(message) { console.error(message); if (running || stopped) return; note("The connection dropped", "Part of the game did not arrive. What has arrived is kept, so trying again is quick.", "Try again", again); }
+  function failed(message) { console.error(message); if (running || stopped) return; note("She will not start", "The game stopped while starting in this browser. Try again, or use a recent Chrome, Edge, Firefox or Safari.", "Try again", again); }
+  function lost(message) { console.error(message); if (running || stopped) return; note("The line is down", "Part of the game did not arrive. What did is kept, so trying again is quick.", "Try again", again); }
 
   // Safari wipes by hand every buffer the engine says it may forget, which costs 20 ms a frame. It is only a hint, so it is kept from Safari.
   if (window.WebGL2RenderingContext && /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent)) WebGL2RenderingContext.prototype.invalidateFramebuffer = WebGL2RenderingContext.prototype.invalidateSubFramebuffer = function () { };
@@ -131,7 +169,7 @@ html, body { margin: 0; height: 100%; background: var(--back); color: var(--text
   canvas.addEventListener("auxclick", function (e) { e.preventDefault(); });
   function focus() { window.focus(); canvas.focus({ preventScroll: true }); } ["pointerdown", "mousedown"].forEach(function (n) { canvas.addEventListener(n, focus); });
   window.addEventListener("focus", function () { if (running && document.activeElement !== canvas) canvas.focus({ preventScroll: true }); }); window.addEventListener("gamepadconnected", function () { if (running) focus(); });
-  canvas.addEventListener("webglcontextlost", function () { if (!running) return; running = false; stopped = false; try { window.kit.save(); } catch (e) { } note("The picture went away", "The graphics card let go of the game, which happens when a device is low on memory. Your progress is saved.", "Start again", again); });
+  canvas.addEventListener("webglcontextlost", function () { if (!running) return; running = false; stopped = false; try { window.kit.save(); } catch (e) { } note("The windscreen went dark", "The graphics card let go of the game, which happens when a device is low on memory. Your progress is saved.", "Start again", again); });
 
   // ---------------------------------------------------------------- sound: browsers hold it back until the first touch, click or key, and phones cut it off whenever the game is put away
   var horns = [], Horn = window.AudioContext || window.webkitAudioContext;
@@ -195,10 +233,11 @@ html, body { margin: 0; height: 100%; background: var(--back); color: var(--text
     });
   }
 
-  var able = webgl2(); choose();
-  if (!able) note("This browser cannot draw the game", "It needs WebGL 2, which is missing here or switched off. Recent versions of Chrome, Edge, Firefox and Safari all have it.", "", null);
+  var able = webgl2(); choose(); plough(0);
+  var look = query.get("preview"); if (look === "note") { plough(.35); failed("preview"); } else if (look === "phone") note("There is a game under here", "The first visit downloads 41 MB, once.", "Dig it out", function () { }); else if (look) { boot = seen = shown = Math.min(1, +look || 0); size = 0; PACK = null; paint(); }
+  else if (!able) note("This browser cannot draw snow", "The game needs WebGL 2, which is missing here or switched off. Recent versions of Chrome, Edge, Firefox and Safari all have it.", "", null);
   else if (PACK && !window.DecompressionStream) note("This browser is a little old", "Update it, or use a recent Chrome, Edge, Firefox or Safari, and it will run.", "", null);
-  else if (handheld() && !query.get("direct")) note(sank ? "It ran out of room" : "Ready when you are", sank ? "The phone closed the game to free some memory. Close other tabs and apps, then try again. Your progress is saved." : PACK ? "The first visit downloads " + Math.max(1, Math.round(size / 1048576)) + " MB, once." : "", "Play", function () { if (!document.fullscreenElement) whole(); start(); });
+  else if (handheld() && !query.get("direct")) note(sank ? "It ran out of room" : "There is a game under here", sank ? "The phone closed the game to free some memory. Close other tabs and apps, then try again. Your progress is saved." : PACK ? "The first visit downloads " + Math.max(1, Math.round(size / 1048576)) + " MB, once." : "", "Dig it out", function () { if (!document.fullscreenElement) whole(); start(); });
   else start();
 })();
 </script>

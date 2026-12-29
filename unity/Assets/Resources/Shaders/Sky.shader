@@ -45,7 +45,7 @@ Shader "TenFoot/Sky"
                     float hue = Hash(floor(d*34)+5); c += st*up*lerp(float3(1, .84, .68), float3(.72, .84, 1.15), hue)*1.5;
                 }
                 // the sun, or the moon with its seas
-                [branch] if (_Cloud.w < .01) c += _TF_SunCol.rgb*(smoothstep(.99962, .99982, s)*7+smoothstep(.9975, 1, s)*.25)*saturate(L.y*14+.9)*(1-night);
+                [branch] if (_Cloud.w < .01) c += _TF_SunCol.rgb*(smoothstep(.99982, .99992, s)*9+smoothstep(.9975, 1, s)*.25)*saturate(L.y*14+.9)*(1-night);
                 else { float3 r = normalize(cross(float3(0, 1, 0), L)), u = cross(L, r); float2 m = float2(dot(d, r), dot(d, u))/_Cloud.w; float q = dot(m, m); if (q < 1.2 && dot(d, L) > 0) { float z = sqrt(max(1-q, 0)); half sea = Noise4L(m*.13+.37, 0).r*.65+Noise4L(m*.31+.1, 0).g*.35; float lit = saturate(dot(normalize(float3(m, z)), normalize(float3(-.35, .25, .9)))); c = lerp(c, lerp(half3(.95, .97, 1.0), half3(.42, .47, .56), smoothstep(.42, .60, sea))*lit*2.4, smoothstep(1, .93, q)); } c += _TF_SunCol.rgb*(pow(s, 900)*.8+pow(s, 60)*.10); }
                 // aurora: curtains hung along a wandering line, walked through from the bottom up
                 [branch] if (_TF_Time.w > .01 && d.y > .03)

@@ -95,8 +95,8 @@
   // the first drive: across the words, round, and park
   Zone.prototype.tour = function () {
     var W = this.W, H = this.H, t = this.truck, r = this.rects, y; if (this.kind === 0) { var c = r[0] || [W * .3, H * .5, 200, 80]; y = c[1] + c[3] * .3; t.x = -this.len; t.y = y; t.a = 0; this.path = W < 760 ? [[W * .62, y], [W * .9, y - H * .2], [W * .55, H * .13], [W * .3, H * .13]] : [[Math.min(W * .5, c[0] + c[2]), y], [W * .72, y + H * .03], [W * .88, y - H * .16], [W * .74, H * .2], [W * .6, H * .24]]; }
-    else if (this.kind === 1) { var f = this.el.querySelectorAll("[data-photo]"), z = this.el.getBoundingClientRect(), g = f[0].getBoundingClientRect(); y = g.top - z.top + g.height * .5; t.x = -this.len; t.y = y; t.a = 0; this.path = W < 760 ? [[W + this.len * 1.6, y]] : [[g.right - z.left - 40, y - 10], [W - this.len * .55, y + g.height * .3], [W * .8, y + g.height * .62 + 60]]; }
-    else { t.x = W + this.len; t.y = Math.min(90, H * .08); t.a = Math.PI; this.path = [[W * .5, Math.min(80, H * .08)], [this.len * .8, 110], [this.len * .7, H * .35]]; }
+    else if (this.kind === 1) { var f = this.el.querySelectorAll("[data-photo]"), z = this.el.getBoundingClientRect(), g = f[0].getBoundingClientRect(); y = g.top - z.top + g.height * .5; t.x = -this.len; t.y = y; t.a = 0; this.path = W < 1000 ? [[W + this.len * 1.6, y]] : [[g.right - z.left - 40, y - 10], [W - this.len * .55, y + g.height * .3], [W * .8, y + g.height * .62 + 60]]; }
+    else { t.x = W + this.len; t.y = Math.min(90, H * .08); t.a = Math.PI; this.path = W < 1300 ? [[-this.len * 1.6, t.y]] : [[W * .5, Math.min(80, H * .08)], [this.len * .8, 110], [this.len * .7, H * .35]]; if (W < 1300) t.y = 34; }
   };
   Zone.prototype.drive = function (dt) {
     var t = this.truck, L = this.len, to = this.goal, top = Math.max(430, Math.min(1050, this.W * .62)); if (!to && this.path) { to = this.path[0]; if (Math.hypot(to[0] - t.x, to[1] - t.y) < L * .75) { this.path.shift(); if (!this.path.length) this.path = null; } }

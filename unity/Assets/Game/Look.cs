@@ -45,7 +45,7 @@ namespace TenFoot
             m = Base(); // 3 the city: violet dusk and sodium
             m.Dir = Aim(-48, 8); m.Sun = V(1.50f, .58f, .50f); m.Top = V(.020f, .034f, .145f); m.Mid = V(.085f, .080f, .255f); m.Low = V(.58f, .235f, .235f); m.Bounce = V(.065f, .070f, .185f); m.Fog = V(.150f, .105f, .235f); m.Glow = V(.90f, .25f, .13f); m.Lit = V(.68f, .28f, .30f); m.Dark = V(.070f, .066f, .175f); m.Hills = V(.034f, .036f, .105f); m.Dens = .0044f; m.Fall = .022f; m.Base = 62; m.Night = .80f; m.Snow = .30f; m.Exp = .42f; m.Bloom = .62f; m.Con = 8; m.Vig = .28f; m.Lift = V(.98f, .97f, 1.05f); cold[3] = m;
             m = Base(); // 4 the station: a blizzard at night
-            m.Dir = Aim(24, 34); m.Sun = V(.22f, .34f, .60f); m.Top = V(.008f, .017f, .052f); m.Mid = V(.032f, .056f, .115f); m.Low = V(.062f, .090f, .165f); m.Bounce = V(.030f, .046f, .090f); m.Fog = V(.052f, .080f, .145f); m.Glow = V(.05f, .08f, .13f); m.Lit = V(.10f, .14f, .22f); m.Dark = V(.020f, .030f, .058f); m.Hills = V(.018f, .028f, .055f); m.Dens = .0150f; m.Fall = .004f; m.Base = 100; m.Start = 5; m.FogMix = .75f; m.Night = 1; m.Snow = 1; m.Exp = .72f; m.Bloom = .7f; m.Cover = .72f; m.Moon = .030f; m.Wind = 11; m.Vig = .33f; m.Sat = 6; m.Lift = V(.97f, .99f, 1.05f); cold[4] = m;
+            m.Dir = Aim(24, 34); m.Sun = V(.22f, .34f, .60f); m.Top = V(.008f, .017f, .052f); m.Mid = V(.032f, .056f, .115f); m.Low = V(.062f, .090f, .165f); m.Bounce = V(.030f, .046f, .090f); m.Fog = V(.052f, .080f, .145f); m.Glow = V(.05f, .08f, .13f); m.Lit = V(.10f, .14f, .22f); m.Dark = V(.020f, .030f, .058f); m.Hills = V(.018f, .028f, .055f); m.Dens = .0150f; m.Fall = .004f; m.Base = 100; m.Start = 5; m.FogMix = .75f; m.Night = 1; m.Snow = 1; m.Exp = .60f; m.Bloom = .7f; m.Cover = .72f; m.Moon = .030f; m.Wind = 11; m.Vig = .33f; m.Sat = 6; m.Lift = V(.97f, .99f, 1.05f); cold[4] = m;
 
             m = Base(); // spring, each with a hour of its own
             m.Dir = Aim(62, 40); m.Sun = V(3.0f, 2.45f, 1.66f); m.Top = V(.055f, .205f, .64f); m.Mid = V(.24f, .46f, .80f); m.Low = V(.78f, .74f, .60f); m.Bounce = V(.18f, .22f, .10f); m.Fog = V(.52f, .64f, .78f); m.Glow = V(.70f, .48f, .16f); m.Lit = V(1.35f, 1.26f, 1.12f); m.Dark = V(.40f, .48f, .64f); m.Hills = V(.075f, .15f, .13f); m.Dens = .0019f; m.Fall = .025f; m.Base = 20; m.Cover = .40f; m.Sat = 12; m.Night = .04f; m.Exp = -.10f; m.Bloom = .42f; m.Gain = V(1.02f, 1.01f, .98f); warm[0] = m;
@@ -128,13 +128,15 @@ namespace TenFoot
         public int Lamp(Vector3 at, float range, Color colour)
         {
             int i = lampFree; if (i >= 0) { lampFree = (int)lamps[i].Range; } else { if (lampTop == lamps.Length) Array.Resize(ref lamps, lampTop * 2); i = lampTop++; }
-            lamps[i] = new LampRec { At = at, Range = Mathf.Max(.5f, range), Col = V(colour.r, colour.g, colour.b), Goal = 1, Level = G.Boot && G.Boot.Ready ? 0 : 1, Phase = i * 1.731f % 6.283f, Used = true }; return i;
+            lamps[i] = new LampRec { At = at, Range = Mathf.Max(.5f, range), Col = Amber(colour), Goal = 1, Level = G.Boot && G.Boot.Ready ? 0 : 1, Phase = i * 1.731f % 6.283f, Used = true }; return i;
         }
+        /// <summary>Warm light on blue snow goes grey unless it is a good deal more amber than one would think.</summary>
+        static Vector3 Amber(Color c) { float a = Mathf.Max(.0001f, Mathf.Max(c.r, Mathf.Max(c.g, c.b))); return V(Mathf.Pow(c.r / a, 1.55f), Mathf.Pow(c.g / a, 1.55f), Mathf.Pow(c.b / a, 1.55f)) * a; }
         public void LampOff(int id) { if (id < 0 || id >= lampTop || !lamps[id].Used) return; lamps[id] = new LampRec { Range = lampFree }; lampFree = id; }
         public void LampMove(int id, Vector3 at) { if (id >= 0 && id < lampTop && lamps[id].Used) lamps[id].At = at; }
         /// <summary>How bright, 0..1 (glides there).</summary>
         public void LampLevel(int id, float level) { if (id >= 0 && id < lampTop && lamps[id].Used) lamps[id].Goal = level; }
-        public void LampSet(int id, float range, Color colour) { if (id >= 0 && id < lampTop && lamps[id].Used) { lamps[id].Range = Mathf.Max(.5f, range); lamps[id].Col = V(colour.r, colour.g, colour.b); } }
+        public void LampSet(int id, float range, Color colour) { if (id >= 0 && id < lampTop && lamps[id].Used) { lamps[id].Range = Mathf.Max(.5f, range); lamps[id].Col = Amber(colour); } }
         void Lamps(float dt)
         {
             int max = LampMax, n = 0; Vector3 eye = Vector3.zero; if (G.Eye && G.Eye.Cam) { var t = G.Eye.Cam.transform; Vector3 f = t.forward; f.y = 0; eye = t.position + (f.sqrMagnitude > .01f ? f.normalized : Vector3.forward) * 16; } else if (G.Truck) eye = G.At(G.Truck.Pos, 2);
@@ -144,7 +146,7 @@ namespace TenFoot
                 int j = n <= max ? n++ : n - 1; while (j > 0 && nearD[j - 1] > d) { nearD[j] = nearD[j - 1]; near[j] = near[j - 1]; j--; } nearD[j] = d; near[j] = i;
             }
             // the first one that does not fit is the measure: everything has faded out by the time it is that far away
-            float rim = n > max ? nearD[max] : 170; int halos = Tier == 0 ? 4 : 10; float hrim = n > halos ? nearD[halos] : 170; int m = Mathf.Min(n, max); float power = Mathf.Lerp(1.5f, 5.2f, cur.Night), t0 = clock;
+            float rim = n > max ? nearD[max] : 170; int halos = Tier == 0 ? 4 : 10; float hrim = n > halos ? nearD[halos] : 170; int m = Mathf.Min(n, max); float power = Mathf.Lerp(.85f, 3.5f, cur.Night), t0 = clock;
             for (int i = 0; i < 24; i++)
             {
                 if (i >= m) { lp[i] = new Vector4(0, -900, 0, 1); lc[i] = Vector4.zero; continue; }
@@ -164,7 +166,7 @@ namespace TenFoot
         void DefaultBeams()
         {
             if (!G.Truck || Time.frameCount - beamFrame <= 1) return; var t = G.Truck.Body; Vector3 f, r, o; if (t) { f = t.forward; r = t.right; o = t.position; } else { float y = G.Truck.Yaw; f = V(Mathf.Sin(y), 0, Mathf.Cos(y)); r = V(f.z, 0, -f.x); o = G.At(G.Truck.Pos); }
-            Vector3 u = Vector3.Cross(f, r), a = o + f * 3.15f + u * 1.25f; float range = 38; if (G.R != null && G.R.T.LightRange > 5) range = G.R.T.LightRange; int was = beamFrame; Beams(a - r * .78f, a + r * .78f, f - u * .10f - r * .03f, f - u * .10f + r * .03f, range, new Color(6.2f, 5.0f, 3.4f)); beamFrame = was;
+            Vector3 u = Vector3.Cross(f, r), a = o + f * 3.15f + u * 1.25f; float range = 38; if (G.R != null && G.R.T.LightRange > 5) range = G.R.T.LightRange; int was = beamFrame; Beams(a - r * .78f, a + r * .78f, f - u * .10f - r * .03f, f - u * .10f + r * .03f, range, new Color(4.6f, 3.4f, 2.0f)); beamFrame = was;
         }
 
         // ---------------------------------------------------------------- every frame

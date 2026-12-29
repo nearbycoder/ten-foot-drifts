@@ -81,17 +81,17 @@ namespace TenFoot
         }
         Mesh Outline(Upgrade u, Matrix4x4 at, float fit)
         {
-            var parts = new List<(Models.Part, Matrix4x4)>(); int tris = 0; if (Real(u)) foreach (var p in Models.Find(u.Model).Parts) if (!Models.Special(p.Node)) { parts.Add((p, at)); tris += p.I.Length / 3; }
+            var parts = new List<(Models.Part, Matrix4x4)>(); int tris = 0; if (Real(u)) foreach (var p in Models.Find(Shape(u)).Parts) if (!Models.Special(p.Node)) { parts.Add((p, at)); tris += p.I.Length / 3; }
             if (parts.Count == 0) { var m = Kit("part " + Alias(u.Id), () => DepotKit.Part(Alias(u.Id))); if (m.isReadable) parts.Add((Loose(m), at)); }
             if (tris > 14000) { return Kit("nothing", () => { var b = new Models.Batch(); b.Tri(b.Point(default), b.Point(default), b.Point(default)); return b.Build("nothing"); }); } string key = $"shadow {u.Id} {fit:0.00}"; return Kit(key, () => DepotKit.Shadow(parts, .014f));
         }
         static Models.Part Loose(Mesh m) { var p = m.vertices; var v = new Models.Vert[p.Length]; for (int i = 0; i < v.Length; i++) v[i].P = p[i]; return new Models.Part { Node = "x", V = v, I = m.triangles, B = m.bounds }; }
-        static bool Real(Upgrade u) => u.Model != null && Models.Has(u.Model); static string Alias(string id) => id;
+        static bool Real(Upgrade u) { string m = Shape(u); return m != null && Models.Has(m); } /* the ones that are not on the truck's list, but do exist as things */ static string Shape(Upgrade u) => u.Model ?? (u.Id == "market" ? "market_stall" : null); static string Alias(string id) => id;
 
         Item Make(Upgrade u, int k, bool person = false)
         {
             var it = new Item { U = u, St = k, Kind = person ? Kind.Person : k == 5 ? Kind.Map : Kind.Bolt, Phase = items.Count * 1.7f, Pivot = new GameObject(u.Id).transform }; it.Pivot.SetParent(set, false);
-            if (Real(u)) { it.Body = Models.Spawn(u.Model, it.Pivot, 0, person); Warm(it.Body); it.B = Models.Bound(u.Model); if (it.Body.transform.Find("snow") is Transform sn) sn.gameObject.SetActive(false); }
+            if (Real(u)) { it.Body = Models.Spawn(Shape(u), it.Pivot, 0, person); Warm(it.Body); it.B = Models.Bound(Shape(u)); if (it.Body.transform.Find("snow") is Transform sn) sn.gameObject.SetActive(false); }
             else { var m = Kit("part " + u.Id, () => DepotKit.Part(u.Id)); it.Body = Piece("body", m, Vector3.zero, Quaternion.identity, it.Pivot).gameObject; it.B = m.bounds; }
             it.Body.transform.localPosition = person || it.Kind == Kind.Map ? Vector3.zero : -it.B.center; bool own = Real(u) && new Vector2(it.B.center.x, it.B.center.z).magnitude > .9f; it.TruckAt = u.Id == "wing_r" ? new Vector3(1.2f, .12f, 1.05f) + it.B.center : u.Id == "wing_l" ? new Vector3(-1.2f, .12f, 1.05f) + it.B.center : own ? it.B.center : On(u.Id); items.Add(it); return it;
         }
@@ -137,7 +137,8 @@ namespace TenFoot
             Vector3 w(float x, float y, float z) => root.TransformPoint(new Vector3(x, y, z)); for (int x = -1; x < 2; x += 2) for (int z = 0; z < 2; z++) Shafts.Cone(w(x * 3.6f, 4.0f, z == 0 ? -2.9f : 3.1f), Vector3.down, .16f, 1.7f, 3.6f, new Color(1, .68f, .34f, .16f), set, false, 1); foreach (var s in stations) if (s.Lamp != Vector3.zero) Shafts.Cone(w(s.Lamp.x, s.Lamp.y - .1f, s.Lamp.z), Vector3.down, .08f, .9f, 2.2f, new Color(1, .74f, .42f, .10f), set, false, 1);
             Shafts.Window(w(0, 2.3f, D + 1.2f), root.TransformDirection(new Vector3(.12f, -.13f, -1)), new Vector2(6.6f, 4.2f), 9.5f, new Color(.46f, .66f, 1, .20f), set, false, 1);
             for (int i = 0; i < 3; i++) { int k = i; motes[i] = Piece("dust", Kit("dust " + i, () => Dust(k)), new Vector3(i == 2 ? 2.6f : -.6f, 1.9f, i == 0 ? 4.4f : i == 1 ? 1.2f : -2.6f), Quaternion.identity); motes[i].GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off; }
-            P("dog", new Vector3(5.1f, .05f, -1.9f), 118); P("crate", new Vector3(6.6f, .05f, 1.7f), 12); P("crate", new Vector3(6.7f, .05f, 2.8f), -9, .85f); P("lantern", new Vector3(6.55f, 1.05f, 1.7f), 30); P("sandbag_pile", new Vector3(-5.9f, .05f, 5.0f), 40, .8f);
+            P("dog", new Vector3(5.1f, .05f, -1.9f), 118); if (G.R.Level("cat") == 0) P("cat", new Vector3(4.35f, .05f, .55f), 192); // she has not decided about the lorry yet
+            P("crate", new Vector3(6.6f, .05f, 1.7f), 12); P("crate", new Vector3(6.7f, .05f, 2.8f), -9, .85f); P("lantern", new Vector3(6.55f, 1.05f, 1.7f), 30); P("sandbag_pile", new Vector3(-5.9f, .05f, 5.0f), 40, .8f);
         }
         readonly Transform[] motes = new Transform[3];
         /// <summary>Specks that hang about in the beam.</summary>

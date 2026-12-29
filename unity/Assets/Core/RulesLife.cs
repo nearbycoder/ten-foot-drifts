@@ -61,7 +61,7 @@ namespace TenFoot
             int r = S.ThawRegion; if (r < 0) return; S.Thawing = MathF.Min(1, MathF.Max(0, S.Thawing) + dt / ThawSeconds); V2 from = C.Regions[r].ThawFrom; float wave = S.Thawing >= 1 ? 1e6f : S.Thawing * 1.15f * MathF.Max(60, C.Regions[r].Radius); int k = 0;
             for (int i = 0; i < C.Segments.Length; i++) if (!S.SegOpen[i] && (int)C.Segments[i].Region == r && (C.Segments[i].Mid - from).Len < wave) { OpenSegment(i, false); if (++k > 2 && S.Thawing < 1) break; } k = 0;
             for (int i = 0; i < C.Sites.Length; i++) if (!S.SiteOpen[i] && (int)C.Sites[i].Region == r && C.Sites[i].Kind != SiteKind.Machine && (C.Sites[i].Pos - from).Len < wave) { OpenSite(i, false); if (++k > 1 && S.Thawing < 1) break; }
-            if (S.Thawing < 1) return; Snow.SetThaw(r, 1); /* the view takes it down slowly before this */ S.ThawRegion = -1; S.Thawing = -1; stale = true; FindWarm(); Say(Ev.ThawDone, r, at: from); Radio.Cue("thawed" + r);
+            if (S.Thawing < 1) return; Snow.SetThaw(r, 1); /* the view takes it down slowly before this */ S.ThawRegion = -1; S.Thawing = -1; stale = true; FindWarm(); Say(Ev.ThawDone, r, at: from); Recount(); double gift = Income * Balance.WhipRound + PayRate(Math.Min(4, r + 1)) * 120; Earn(gift); Toast(C.Regions[r].Name + " had a whip-round for you: " + Words.Money(gift) + "."); Radio.Cue("thawed" + r);
         }
 
         // ---------------------------------------------------------------- slopes

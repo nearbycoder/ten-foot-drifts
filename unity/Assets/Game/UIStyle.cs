@@ -119,7 +119,8 @@ namespace TenFoot
     public class Btn : VisualElement
     {
         public Action Go; /// <summary>Left and right while it is chosen (sliders, switches).</summary>
-        public Action<int> Nudge; public Action OnSelect; public readonly Plate Back; public readonly Label Word; public readonly Pic Pict; readonly Tone tone; bool able = true, over, down; public string Key; public float Hush;
+        public Action<int> Nudge; public Action OnSelect; public readonly Plate Back; public readonly Label Word; public readonly Pic Pict; readonly Tone tone; bool able = true, over, down; public string Key; public float Hush; /// <summary>Keeps presses from whatever is underneath (a map that can be dragged).</summary>
+        public bool Stop;
         public bool Able { get => able; set { if (able == value) return; able = value; Look(); } } public Tone Tone => tone;
         /// <summary>A button round any content of your own.</summary>
         public Btn(Action go, Tone t = Tone.Plain) { Go = go; tone = t; style.flexShrink = 0; Back = new Plate(Skin.Enamel, UI.Cream, UI.Ink) { Screws = false }.Fill(); Add(Back); Hook(); Look(); }
@@ -130,7 +131,7 @@ namespace TenFoot
         void Hook()
         {
             RegisterCallback<PointerEnterEvent>(_ => { over = true; Look(); }); RegisterCallback<PointerLeaveEvent>(_ => { over = false; down = false; Look(); });
-            RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) return; down = true; Look(); UI.PointerUsed(this); e.StopPropagation(); }); RegisterCallback<PointerUpEvent>(e => { if (!down) return; down = false; Look(); e.StopPropagation(); Press(); }); RegisterCallback<PointerCancelEvent>(_ => { down = false; Look(); });
+            RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) return; down = true; Look(); UI.PointerUsed(this); if (Stop) e.StopPropagation(); }); RegisterCallback<PointerUpEvent>(e => { if (!down) return; down = false; Look(); e.StopPropagation(); Press(); }); RegisterCallback<PointerCancelEvent>(_ => { down = false; Look(); });
         }
         public void Press() { if (!able) { G.Snd?.Play("ui_no", .5f); return; } G.Snd?.Play("ui_click", .6f * (1 - Hush)); Go?.Invoke(); }
         public void Set(string s) { if (Word != null && Word.text != s) Word.text = s; }
